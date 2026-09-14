@@ -42,7 +42,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Business Dashboard"
+                        android:text="@string/dashboard_title"
                         android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium"
                         android:textColor="@color/white"
                         android:textStyle="bold" />
@@ -51,7 +51,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Real-time insights into your shop's performance."
+                        android:text="@string/dashboard_subtitle"
                         android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                         android:textColor="#B0C4DE" />
                 </LinearLayout>
@@ -73,7 +73,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Sales Trend (Last 7 Days)"
+                        android:text="@string/dashboard_sales_trend"
                         android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                         android:textColor="?attr/colorPrimary"
                         android:textStyle="bold" />
@@ -110,7 +110,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Due Today"
+                            android:text="@string/dashboard_due_today"
                             android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
                             android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -150,7 +150,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Overdue"
+                            android:text="@string/dashboard_overdue"
                             android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
                             android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -194,7 +194,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Total Outstanding Debt"
+                        android:text="@string/dashboard_total_debt_title"
                         android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
                         android:textColor="@color/jewells_on_gold_container" />
 
@@ -225,7 +225,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Priority Debtors"
+                        android:text="@string/dashboard_priority_debtors"
                         android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                         android:textColor="?attr/colorPrimary"
                         android:textStyle="bold" />
@@ -259,12 +259,45 @@
         android:background="@color/jewells_surface"
         app:layout_constraintBottom_toBottomOf="parent">
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/dashboard_btn_generate_bill"
+                style="@style/Widget.Material3.Button.ElevatedButton"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="8dp"
+                android:text="@string/nav_generate_bill"
+                app:icon="@drawable/ic_receipt"
+                app:cornerRadius="16dp"
+                app:backgroundTint="?attr/colorSecondary"
+                android:textColor="@color/white" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/dashboard_btn_return_bill"
+                style="@style/Widget.Material3.Button.ElevatedButton"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:text="@string/nav_return_bill"
+                app:icon="@android:drawable/ic_menu_revert"
+                app:cornerRadius="16dp"
+                app:backgroundTint="@color/jewells_navy"
+                android:textColor="@color/white" />
+        </LinearLayout>
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/restore_from_pdfs_button"
             style="@style/Widget.Material3.Button.ElevatedButton"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:text="Restore from PDFs"
+            android:text="@string/dashboard_restore_pdfs"
             app:icon="@drawable/ic_receipt"
             app:cornerRadius="16dp"
             app:backgroundTint="?attr/colorSecondary"
@@ -283,7 +316,7 @@
                 android:layout_height="56dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="8dp"
-                android:text="Debtors"
+                android:text="@string/dashboard_btn_debtors"
                 app:cornerRadius="16dp" />
 
             <com.google.android.material.button.MaterialButton
@@ -293,7 +326,7 @@
                 android:layout_height="56dp"
                 android:layout_weight="1"
                 android:layout_marginStart="8dp"
-                android:text="Alerts"
+                android:text="@string/dashboard_btn_alerts"
                 app:cornerRadius="16dp" />
         </LinearLayout>
     </LinearLayout>

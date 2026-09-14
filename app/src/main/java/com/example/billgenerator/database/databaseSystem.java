@@ -25,7 +25,7 @@ public class databaseSystem extends SQLiteOpenHelper {
 
     public static final ExecutorService databaseExecutor = Executors.newFixedThreadPool(4);
     private static final String DATABASE_NAME = "my_database.db";
-    private static final int DATABASE_VERSION = 15;
+    private static final int DATABASE_VERSION = 17;
 
     private static final String TABLE_ITEMS = "items";
     private static final String TABLE_CUSTOMERS = "customer";
@@ -40,6 +40,7 @@ public class databaseSystem extends SQLiteOpenHelper {
     private static final String TABLE_BILL_DRAFTS = "bill_drafts";
     private static final String TABLE_WORKERS = "workers";
     private static final String TABLE_WORKER_LOGS = "worker_logs";
+    private static final String TABLE_DEBT_PAYMENTS = "debt_payments";
 
     private static final String COLUMN_ID = "id";
     private static final String COLUMN_NAME = "name";
@@ -70,6 +71,7 @@ public class databaseSystem extends SQLiteOpenHelper {
     private static final String COLUMN_DEBT_AMOUNT = "debt_amount";
     private static final String COLUMN_PDC_DATE = "pdc_date";
     private static final String COLUMN_CUSTOMER_PHOTO = "customer_photo";
+    private static final String COLUMN_BILL_TYPE = "bill_type";
 
     private static final String COLUMN_BILL_ID = "bill_id";
     private static final String COLUMN_ITEM_ID = "item_id";
@@ -125,6 +127,11 @@ public class databaseSystem extends SQLiteOpenHelper {
     private static final String COLUMN_LOG_NOTE = "note";
     private static final String COLUMN_LOG_CREATED_AT = "created_at";
 
+    // Debt Payment Columns
+    private static final String COLUMN_PAYMENT_DEBT_ID = "debt_id";
+    private static final String COLUMN_PAYMENT_AMOUNT_PAID = "amount_paid";
+    private static final String COLUMN_PAYMENT_DATE = "payment_date";
+
     public databaseSystem(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
     }
@@ -168,6 +175,7 @@ public class databaseSystem extends SQLiteOpenHelper {
             + COLUMN_DEBT_DUE_DATE + " TEXT,"
             + COLUMN_DEBT_AMOUNT + " REAL DEFAULT 0.0,"
             + COLUMN_PDC_DATE + " TEXT,"
+            + COLUMN_BILL_TYPE + " TEXT DEFAULT 'Estimate',"
                 + "FOREIGN KEY(" + COLUMN_CUSTOMER_ID + ") REFERENCES " + TABLE_CUSTOMERS + "(" + COLUMN_ID + "))";
         db.execSQL(CREATE_BILLS_TABLE);
 
@@ -263,6 +271,14 @@ public class databaseSystem extends SQLiteOpenHelper {
                 + "FOREIGN KEY(" + COLUMN_LOG_WORKER_ID + ") REFERENCES " + TABLE_WORKERS + "(" + COLUMN_ID + "))";
         db.execSQL(CREATE_WORKER_LOGS_TABLE);
 
+        String CREATE_DEBT_PAYMENTS_TABLE = "CREATE TABLE " + TABLE_DEBT_PAYMENTS + "("
+                + COLUMN_ID + " INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + COLUMN_PAYMENT_DEBT_ID + " INTEGER,"
+                + COLUMN_PAYMENT_AMOUNT_PAID + " REAL,"
+                + COLUMN_PAYMENT_DATE + " DATETIME DEFAULT CURRENT_TIMESTAMP,"
+                + "FOREIGN KEY(" + COLUMN_PAYMENT_DEBT_ID + ") REFERENCES " + TABLE_BILLS + "(" + COLUMN_ID + "))";
+        db.execSQL(CREATE_DEBT_PAYMENTS_TABLE);
+
         Log.i("Database", "Database tables created successfully.");
     }
 
@@ -353,6 +369,41 @@ public class databaseSystem extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE " + TABLE_BILLS + " ADD COLUMN " + COLUMN_PDC_DATE + " TEXT");
             db.execSQL("ALTER TABLE " + TABLE_CUSTOMERS + " ADD COLUMN " + COLUMN_CUSTOMER_PHOTO + " TEXT");
         }
+        if (oldVersion < 16) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_WORKERS + "("
+                    + COLUMN_ID + " INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + COLUMN_NAME + " TEXT,"
+                    + COLUMN_WORKER_PHONE + " TEXT,"
+                    + COLUMN_WORKER_BALANCE_GOLD + " REAL DEFAULT 0.0,"
+                    + COLUMN_WORKER_BALANCE_SILVER + " REAL DEFAULT 0.0)");
+
+            db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_WORKER_LOGS + "("
+                    + COLUMN_ID + " INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + COLUMN_LOG_WORKER_ID + " INTEGER,"
+                    + COLUMN_LOG_TYPE + " TEXT,"
+                    + COLUMN_LOG_METAL_TYPE + " TEXT,"
+                    + COLUMN_LOG_WEIGHT + " REAL,"
+                    + COLUMN_LOG_NOTE + " TEXT,"
+                    + COLUMN_LOG_CREATED_AT + " DATETIME DEFAULT CURRENT_TIMESTAMP,"
+                    + "FOREIGN KEY(" + COLUMN_LOG_WORKER_ID + ") REFERENCES " + TABLE_WORKERS + "(" + COLUMN_ID + "))");
+
+            db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_BILL_DRAFTS + "("
+                    + COLUMN_ID + " INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + COLUMN_DRAFT_CUSTOMER_NAME + " TEXT,"
+                    + COLUMN_DRAFT_JSON_DATA + " TEXT,"
+                    + COLUMN_DRAFT_CREATED_AT + " DATETIME DEFAULT CURRENT_TIMESTAMP)");
+
+            String CREATE_DEBT_PAYMENTS_TABLE = "CREATE TABLE IF NOT EXISTS " + TABLE_DEBT_PAYMENTS + "("
+                    + COLUMN_ID + " INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    + COLUMN_PAYMENT_DEBT_ID + " INTEGER,"
+                    + COLUMN_PAYMENT_AMOUNT_PAID + " REAL,"
+                    + COLUMN_PAYMENT_DATE + " DATETIME DEFAULT CURRENT_TIMESTAMP,"
+                    + "FOREIGN KEY(" + COLUMN_PAYMENT_DEBT_ID + ") REFERENCES " + TABLE_BILLS + "(" + COLUMN_ID + "))";
+            db.execSQL(CREATE_DEBT_PAYMENTS_TABLE);
+        }
+        if (oldVersion < 17) {
+            db.execSQL("ALTER TABLE " + TABLE_BILLS + " ADD COLUMN " + COLUMN_BILL_TYPE + " TEXT DEFAULT 'Estimate'");
+        }
     }
 
     public void insertItem(String name, double weight, String type, String barcode, boolean isSold) {
@@ -390,12 +441,10 @@ public class databaseSystem extends SQLiteOpenHelper {
 
     public Item findItemByBarcode(String barcode) {
         SQLiteDatabase db = this.getReadableDatabase();
-        Cursor cursor = null;
-        try {
-            cursor = db.query(TABLE_ITEMS,
+        try (Cursor cursor = db.query(TABLE_ITEMS,
                     new String[]{COLUMN_ID, COLUMN_NAME, COLUMN_WEIGHT, COLUMN_TYPE, COLUMN_BARCODE},
                     COLUMN_BARCODE + " = ? AND " + COLUMN_IS_SOLD + " = 0",
-                    new String[]{barcode}, null, null, null);
+                    new String[]{barcode}, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) {
                 return new Item(
                         cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_ID)),
@@ -405,8 +454,6 @@ public class databaseSystem extends SQLiteOpenHelper {
                         cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_BARCODE))
                 );
             }
-        } finally {
-            if (cursor != null) cursor.close();
         }
         return null;
     }
@@ -476,10 +523,7 @@ public class databaseSystem extends SQLiteOpenHelper {
         values.put(COLUMN_VILLAGE, village);
         values.put(COLUMN_DEBT, 0.0);
         Log.d("Database", "Attempting to insert new customer: " + name + ", Phone: " + phone);
-        long result = 0;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.FROYO) {
-            result = db.insertWithOnConflict(TABLE_CUSTOMERS, null, values, SQLiteDatabase.CONFLICT_IGNORE);
-        }
+        long result = db.insertWithOnConflict(TABLE_CUSTOMERS, null, values, SQLiteDatabase.CONFLICT_IGNORE);
         if (result == -1) {
             Log.w("Database", "Customer insertion ignored or failed (Phone likely exists): " + phone);
         } else {
@@ -764,7 +808,7 @@ public class databaseSystem extends SQLiteOpenHelper {
         return insertBill(null, customerId, calcGoldRate, calcSilverRate, finalTotalAmount, gstPercent, paymentMode, paymentDetails, items, returnItems, debtDueDate, debtAmount, billedAmount, paidAmount);
     }
 
-    public long insertBill(Integer explicitBillId, long customerId, double calcGoldRate, double calcSilverRate, double finalTotalAmount, double gstPercent, String paymentMode, String paymentDetails, List<SelectedItem> items, List<ReturnItem> returnItems, String debtDueDate, double debtAmount, double billedAmount, double paidAmount, String pdcDate) {
+    public long insertBill(Integer explicitBillId, long customerId, double calcGoldRate, double calcSilverRate, double finalTotalAmount, double gstPercent, String paymentMode, String paymentDetails, List<SelectedItem> items, List<ReturnItem> returnItems, String debtDueDate, double debtAmount, double billedAmount, double paidAmount, String pdcDate, String billType) {
         SQLiteDatabase db = this.getWritableDatabase();
         long billId = -1;
         db.beginTransaction();
@@ -792,6 +836,7 @@ public class databaseSystem extends SQLiteOpenHelper {
             values.put(COLUMN_DEBT_DUE_DATE, debtDueDate);
             values.put(COLUMN_DEBT_AMOUNT, debtAmount);
             values.put(COLUMN_PDC_DATE, pdcDate);
+            values.put(COLUMN_BILL_TYPE, billType);
 
             billId = db.insert(TABLE_BILLS, null, values);
 
@@ -818,7 +863,7 @@ public class databaseSystem extends SQLiteOpenHelper {
     }
 
     public long insertBill(Integer explicitBillId, long customerId, double calcGoldRate, double calcSilverRate, double finalTotalAmount, double gstPercent, String paymentMode, String paymentDetails, List<SelectedItem> items, List<ReturnItem> returnItems, String debtDueDate, double debtAmount, double billedAmount, double paidAmount) {
-        return insertBill(explicitBillId, customerId, calcGoldRate, calcSilverRate, finalTotalAmount, gstPercent, paymentMode, paymentDetails, items, returnItems, debtDueDate, debtAmount, billedAmount, paidAmount, null);
+        return insertBill(explicitBillId, customerId, calcGoldRate, calcSilverRate, finalTotalAmount, gstPercent, paymentMode, paymentDetails, items, returnItems, debtDueDate, debtAmount, billedAmount, paidAmount, null, "Estimate");
     }
 
     private void insertBillReturnItemInternal(SQLiteDatabase db, long billId, ReturnItem item) {
@@ -903,7 +948,8 @@ public class databaseSystem extends SQLiteOpenHelper {
                 "b." + COLUMN_RETURN_ITEM_WEIGHT + ", " +
                 "b." + COLUMN_RETURN_ITEM_DEDUCT_AMOUNT + ", " +
                 "b." + COLUMN_DEBT_DUE_DATE + ", " +
-                "b." + COLUMN_DEBT_AMOUNT +
+                "b." + COLUMN_DEBT_AMOUNT + ", " +
+                "b." + COLUMN_BILL_TYPE +
                 " FROM " + TABLE_BILLS + " b" +
                 " JOIN " + TABLE_CUSTOMERS + " c ON b." + COLUMN_CUSTOMER_ID + " = c." + COLUMN_ID +
                 " WHERE b." + COLUMN_ID + " = ?";
@@ -1003,7 +1049,8 @@ public class databaseSystem extends SQLiteOpenHelper {
                                     double gstPercent,
                                     String paymentMode,
                                     String paymentDetails,
-                                    String billDate) {
+                                    String billDate,
+                                    String billType) {
         ContentValues values = new ContentValues();
         if (explicitBillId != null) {
             values.put(COLUMN_ID, explicitBillId);
@@ -1025,6 +1072,7 @@ public class databaseSystem extends SQLiteOpenHelper {
         values.put(COLUMN_RETURN_ITEM_DEDUCT_AMOUNT, 0.0);
         values.put(COLUMN_DEBT_DUE_DATE, (String) null);
         values.put(COLUMN_DEBT_AMOUNT, 0.0);
+        values.put(COLUMN_BILL_TYPE, billType != null ? billType : "Estimate");
         return db.insert(TABLE_BILLS, null, values);
     }
 
@@ -1280,5 +1328,26 @@ public class databaseSystem extends SQLiteOpenHelper {
     public Cursor fetchWorkerLogs(int workerId) {
         SQLiteDatabase db = this.getReadableDatabase();
         return db.query(TABLE_WORKER_LOGS, null, COLUMN_LOG_WORKER_ID + " = ?", new String[]{String.valueOf(workerId)}, null, null, COLUMN_LOG_CREATED_AT + " DESC");
+    }
+
+    // Debt Payment Methods
+    public long insertDebtPayment(long billId, double amountPaid) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        ContentValues values = new ContentValues();
+        values.put(COLUMN_PAYMENT_DEBT_ID, billId);
+        values.put(COLUMN_PAYMENT_AMOUNT_PAID, amountPaid);
+        return db.insert(TABLE_DEBT_PAYMENTS, null, values);
+    }
+
+    public double getTotalAmountPaidForDebt(long billId) {
+        SQLiteDatabase db = this.getReadableDatabase();
+        String query = "SELECT SUM(" + COLUMN_PAYMENT_AMOUNT_PAID + ") FROM " + TABLE_DEBT_PAYMENTS + " WHERE " + COLUMN_PAYMENT_DEBT_ID + " = ?";
+        Cursor cursor = db.rawQuery(query, new String[]{String.valueOf(billId)});
+        double total = 0;
+        if (cursor != null && cursor.moveToFirst()) {
+            total = cursor.getDouble(0);
+            cursor.close();
+        }
+        return total;
     }
 }

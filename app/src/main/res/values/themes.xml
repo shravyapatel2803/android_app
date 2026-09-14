@@ -54,4 +54,15 @@
         <item name="backgroundTint">?attr/colorSecondary</item>
         <item name="android:textColor">?attr/colorOnSecondary</item>
     </style>
+
+    <style name="Widget.Jewells.NavigationView" parent="Widget.Material3.NavigationView">
+        <item name="itemVerticalPadding">12dp</item>
+        <item name="itemHorizontalPadding">16dp</item>
+        <item name="itemIconPadding">16dp</item>
+        <item name="itemShapeAppearance">@style/ShapeAppearance.Jewells.SmallComponent</item>
+    </style>
+
+    <style name="ShapeAppearance.Jewells.SmallComponent" parent="ShapeAppearance.Material3.SmallComponent">
+        <item name="cornerSize">12dp</item>
+    </style>
 </resources>

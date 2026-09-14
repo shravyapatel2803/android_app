@@ -87,6 +87,7 @@
 
     <com.google.android.material.navigation.NavigationView
         android:id="@+id/navigation_view"
+        style="@style/Widget.Jewells.NavigationView"
         android:layout_width="@dimen/app_drawer_width"
         android:layout_height="match_parent"
         android:layout_gravity="start"
@@ -95,8 +96,8 @@
         app:itemIconTint="@color/nav_item_tint_light"
         app:itemTextColor="@color/nav_item_tint_light"
         app:itemShapeFillColor="@color/jewells_navy_light"
-        app:itemShapeInsetStart="12dp"
-        app:itemShapeInsetEnd="12dp"
+        app:itemShapeInsetStart="8dp"
+        app:itemShapeInsetEnd="8dp"
         app:menu="@menu/main_drawer_menu" />
 
 </androidx.drawerlayout.widget.DrawerLayout>

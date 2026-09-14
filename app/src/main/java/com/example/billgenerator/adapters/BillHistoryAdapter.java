@@ -35,6 +35,7 @@ import com.example.billgenerator.R;
 import com.example.billgenerator.database.databaseSystem;
 import com.example.billgenerator.models.BillHistoryModel;
 import com.example.billgenerator.utils.PdfUtils;
+import com.example.billgenerator.utils.PrinterUtils;
 
 import java.text.NumberFormat;
 import java.text.ParseException;
@@ -140,10 +141,11 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
         toolbar.setTitle("Bill #" + model.billId);
 
         final String[] customerPhone = new String[1];
-        Cursor billCursor = dbHelper.getBillDetails(model.billId);
-        if (billCursor != null && billCursor.moveToFirst()) {
-            Log.d(TAG, "Bill details found for ID: " + model.billId);
-            try {
+        Cursor billCursor = null;
+        try {
+            billCursor = dbHelper.getBillDetails(model.billId);
+            if (billCursor != null && billCursor.moveToFirst()) {
+                Log.d(TAG, "Bill details found for ID: " + model.billId);
                 detailCustomerName.setText(billCursor.getString(billCursor.getColumnIndexOrThrow("name")));
                 customerPhone[0] = billCursor.getString(billCursor.getColumnIndexOrThrow("phone"));
                 detailCustomerPhone.setText(customerPhone[0]);
@@ -176,24 +178,28 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
 
                 if (returnItemType != null && !returnItemType.trim().isEmpty()) {
                     StringBuilder returnInfoBuilder = new StringBuilder();
-                    Cursor returnCursor = dbHelper.getReturnItemsForBill(model.billId);
-                    if (returnCursor != null && returnCursor.moveToFirst()) {
-                        int typeCol = returnCursor.getColumnIndexOrThrow("return_type");
-                        int weightCol = returnCursor.getColumnIndexOrThrow("return_weight");
-                        int deductCol = returnCursor.getColumnIndexOrThrow("return_deduct_amount");
-                        do {
-                            String type = returnCursor.getString(typeCol);
-                            double weight = returnCursor.getDouble(weightCol);
-                            double deduction = returnCursor.getDouble(deductCol);
-                            
-                            if (returnInfoBuilder.length() > 0) returnInfoBuilder.append("\n");
-                            returnInfoBuilder.append(String.format(Locale.getDefault(),
-                                    "Return Item: %s %.3f g | Deduction: %s",
-                                    (type == null || type.isEmpty()) ? "N/A" : type,
-                                    weight,
-                                    currencyFormat.format(deduction)));
-                        } while (returnCursor.moveToNext());
-                        returnCursor.close();
+                    Cursor returnCursor = null;
+                    try {
+                        returnCursor = dbHelper.getReturnItemsForBill(model.billId);
+                        if (returnCursor != null && returnCursor.moveToFirst()) {
+                            int typeCol = returnCursor.getColumnIndexOrThrow("return_type");
+                            int weightCol = returnCursor.getColumnIndexOrThrow("return_weight");
+                            int deductCol = returnCursor.getColumnIndexOrThrow("return_deduct_amount");
+                            do {
+                                String type = returnCursor.getString(typeCol);
+                                double weight = returnCursor.getDouble(weightCol);
+                                double deduction = returnCursor.getDouble(deductCol);
+                                
+                                if (returnInfoBuilder.length() > 0) returnInfoBuilder.append("\n");
+                                returnInfoBuilder.append(String.format(Locale.getDefault(),
+                                        "Return Item: %s %.3f g | Deduction: %s",
+                                        (type == null || type.isEmpty()) ? "N/A" : type,
+                                        weight,
+                                        currencyFormat.format(deduction)));
+                            } while (returnCursor.moveToNext());
+                        }
+                    } finally {
+                        if (returnCursor != null) returnCursor.close();
                     }
                     
                     if (returnInfoBuilder.length() > 0) {
@@ -230,57 +236,52 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
                 }
 
                 detailTotalAmount.setText(String.format("Total: %s", currencyFormat.format(totalAmount)));
-
-            } catch (Exception e) {
-                Log.e(TAG, "Error reading bill details cursor: " + e.getMessage());
-                Toast.makeText(context, "Error reading bill details.", Toast.LENGTH_SHORT).show();
-            } finally {
-                billCursor.close();
+            } else {
+                Log.e(TAG, "Bill details cursor is null or empty for ID: " + model.billId);
+                Toast.makeText(context, "Could not find bill details.", Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
+                return;
             }
-        } else {
-            Log.e(TAG, "Bill details cursor is null or empty for ID: " + model.billId);
-            Toast.makeText(context, "Could not find bill details.", Toast.LENGTH_SHORT).show();
-            if(billCursor != null) billCursor.close();
-            dialog.dismiss();
-            return;
+        } catch (Exception e) {
+            Log.e(TAG, "Error reading bill details cursor: " + e.getMessage());
+            Toast.makeText(context, "Error reading bill details.", Toast.LENGTH_SHORT).show();
+        } finally {
+            if (billCursor != null) billCursor.close();
         }
 
         itemsContainer.removeAllViews();
-        Cursor itemCursor = dbHelper.getItemsForBill(model.billId);
+        Cursor itemCursor = null;
         boolean itemsFound = false;
-        if (itemCursor != null) {
-            Log.d(TAG, "Found " + itemCursor.getCount() + " items for bill ID: " + model.billId);
-            try {
-                if (itemCursor.moveToFirst()) {
-                    itemsFound = true;
-                    int nameCol = itemCursor.getColumnIndexOrThrow("name");
-                    int weightCol = itemCursor.getColumnIndexOrThrow("weight");
-                    int typeCol = itemCursor.getColumnIndexOrThrow("type");
+        try {
+            itemCursor = dbHelper.getItemsForBill(model.billId);
+            if (itemCursor != null && itemCursor.moveToFirst()) {
+                Log.d(TAG, "Found " + itemCursor.getCount() + " items for bill ID: " + model.billId);
+                itemsFound = true;
+                int nameCol = itemCursor.getColumnIndexOrThrow("name");
+                int weightCol = itemCursor.getColumnIndexOrThrow("weight");
+                int typeCol = itemCursor.getColumnIndexOrThrow("type");
 
-                    do {
-                        String name = itemCursor.getString(nameCol);
-                        double weight = itemCursor.getDouble(weightCol);
-                        String type = itemCursor.getString(typeCol);
+                do {
+                    String name = itemCursor.getString(nameCol);
+                    double weight = itemCursor.getDouble(weightCol);
+                    String type = itemCursor.getString(typeCol);
 
-                        TextView itemTextView = new TextView(context);
-                        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                        params.setMargins(0, 4, 0, 4);
-                        itemTextView.setLayoutParams(params);
-                        itemTextView.setText(String.format(Locale.getDefault(), "• %s (%s) - %.3f g", name, type, weight));
-                        itemTextView.setTextAppearance(context, androidx.appcompat.R.style.TextAppearance_AppCompat_Body1);
-                        itemsContainer.addView(itemTextView);
-                        Log.v(TAG, "Added item to dialog view: " + name);
-                    } while (itemCursor.moveToNext());
-                }
-            } catch(Exception e) {
-                Log.e(TAG, "Error reading item cursor: " + e.getMessage());
-                itemsFound = false;
-            } finally {
-                itemCursor.close();
+                    TextView itemTextView = new TextView(context);
+                    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    params.setMargins(0, 4, 0, 4);
+                    itemTextView.setLayoutParams(params);
+                    itemTextView.setText(String.format(Locale.getDefault(), "• %s (%s) - %.3f g", name, type, weight));
+                    itemTextView.setTextAppearance(context, androidx.appcompat.R.style.TextAppearance_AppCompat_Body1);
+                    itemsContainer.addView(itemTextView);
+                    Log.v(TAG, "Added item to dialog view: " + name);
+                } while (itemCursor.moveToNext());
             }
-        } else {
-            Log.w(TAG, "getItemsForBill cursor is null for bill ID: " + model.billId);
+        } catch(Exception e) {
+            Log.e(TAG, "Error reading item cursor: " + e.getMessage());
+            itemsFound = false;
+        } finally {
+            if (itemCursor != null) itemCursor.close();
         }
 
         if (!itemsFound) {
@@ -307,7 +308,7 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
 
         if (printButton != null) {
             printButton.setOnClickListener(v -> {
-                showBluetoothPrinterDialog(model.billId);
+                PrinterUtils.printBill(context, model.billId);
             });
         }
 
@@ -351,26 +352,6 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
         }
     }
 
-    private void showBluetoothPrinterDialog(int billId) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle("Select Bluetooth Printer");
-        
-        // Mock list of printers
-        String[] printers = {"Inner Printer (Built-in)", "BT-Printer-80", "Thermal-P58", "Add New Printer..."};
-        
-        builder.setItems(printers, (dialog, which) -> {
-            if (which == printers.length - 1) {
-                Toast.makeText(context, "Bluetooth discovery started...", Toast.LENGTH_SHORT).show();
-            } else {
-                Toast.makeText(context, "Printing Bill #" + billId + " to " + printers[which], Toast.LENGTH_LONG).show();
-                // In a real app, you would connect to the MAC address and send ESC/POS commands
-                Log.i(TAG, "Bluetooth Print Command Sent for Bill #" + billId);
-            }
-        });
-        
-        builder.setNegativeButton("Cancel", null);
-        builder.show();
-    }
 
     private void generateAndSharePdfBill(int billId, String phoneNumber) {
         LayoutInflater inflater = LayoutInflater.from(context);

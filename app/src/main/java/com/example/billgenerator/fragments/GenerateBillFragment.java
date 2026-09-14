@@ -1,5 +1,6 @@
 package com.example.billgenerator.fragments;
 
+import android.annotation.SuppressLint;
 import android.app.Dialog;
 import android.app.DatePickerDialog;
 import android.content.Context;
@@ -31,7 +32,6 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.widget.ListAdapter;
 import android.widget.Filterable;
 import android.widget.Filter;
 import android.widget.ArrayAdapter;
@@ -70,9 +70,17 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanner;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
 import com.google.mlkit.vision.barcode.common.Barcode;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import androidx.core.content.ContextCompat;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.google.android.gms.common.moduleinstall.ModuleInstall;
+import com.google.android.gms.common.moduleinstall.ModuleInstallClient;
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest;
+import com.google.android.gms.common.api.OptionalModuleApi;
 
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.text.NumberFormat;
@@ -81,14 +89,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -98,8 +99,10 @@ public class GenerateBillFragment extends Fragment {
     private AutoCompleteTextView nameEditText, phoneEditText;
     private TextInputEditText villageEditText;
     private RecyclerView selectedItemsRecyclerView;
-    private Button addItemButton, generateBillButton, scanBarcodeButton;
+    private Button addItemButton;
+    private Button generateBillButton;
     private SwitchMaterial gstSwitch, returnItemSwitch;
+    private com.google.android.material.button.MaterialButtonToggleGroup billTypeToggleGroup;
     private TextInputLayout gstPercentageLayout;
     private TextInputEditText gstPercentageEditText;
     private TextInputEditText manualTotalEditText;
@@ -128,6 +131,7 @@ public class GenerateBillFragment extends Fragment {
     private final ArrayList<CustomerSuggestion> nameSuggestions = new ArrayList<>();
     private final ArrayList<CustomerSuggestion> phoneSuggestions = new ArrayList<>();
     
+    private android.media.ToneGenerator beepGenerator;
     private static ArrayList<item_recycler_model_stocks> cachedStockItems = null;
     private static final Object CACHE_LOCK = new Object();
     private Dialog reusableAddItemDialog;
@@ -137,6 +141,32 @@ public class GenerateBillFragment extends Fragment {
     private int editingBillId = -1;
     private int pendingEditBillId = -1;
 
+    private final ActivityResultLauncher<Intent> kycPhotoLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == android.app.Activity.RESULT_OK && result.getData() != null) {
+                    Bundle extras = result.getData().getExtras();
+                    if (extras != null) {
+                        android.graphics.Bitmap imageBitmap = (android.graphics.Bitmap) extras.get("data");
+                        if (imageBitmap != null) {
+                            if (kycImageView != null) {
+                                kycImageView.setImageBitmap(imageBitmap);
+                                kycImageView.setPadding(0, 0, 0, 0);
+                            }
+                            saveKycPhotoLocally(imageBitmap);
+                        }
+                    }
+                }
+            });
+
+    private final ActivityResultLauncher<String> cameraPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
+                if (isGranted) {
+                    startBarcodeScanning();
+                } else {
+                    Toast.makeText(getContext(), "Camera permission is required to scan barcodes.", Toast.LENGTH_SHORT).show();
+                }
+            });
+
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -145,7 +175,8 @@ public class GenerateBillFragment extends Fragment {
                 .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
                 .enableAutoZoom()
                 .build();
-        scanner = GmsBarcodeScanning.getClient(requireContext(), options);
+        // Use requireActivity() as it's more stable for GMS UI components
+        scanner = GmsBarcodeScanning.getClient(requireActivity(), options);
     }
 
     @Nullable
@@ -209,7 +240,7 @@ public class GenerateBillFragment extends Fragment {
         recentCustomersContainer = view.findViewById(R.id.recent_customers_container);
         selectedItemsRecyclerView = view.findViewById(R.id.item_recycler_view);
         addItemButton = view.findViewById(R.id.add_button_new_item);
-        scanBarcodeButton = view.findViewById(R.id.btn_scan_barcode);
+        Button scanBarcodeButton = view.findViewById(R.id.btn_scan_barcode);
         generateBillButton = view.findViewById(R.id.generate_bill_button);
         gstSwitch = view.findViewById(R.id.gst_switch);
         gstPercentageLayout = view.findViewById(R.id.gst_percentage_layout);
@@ -222,6 +253,7 @@ public class GenerateBillFragment extends Fragment {
         returnItemTypeRadioGroup = view.findViewById(R.id.return_item_type_radio_group);
         returnItemWeightEditText = view.findViewById(R.id.return_item_weight_editText);
         returnItemDeductAmountEditText = view.findViewById(R.id.return_item_deduct_amount_editText);
+        billTypeToggleGroup = view.findViewById(R.id.bill_type_toggle_group);
         generateBillItemsEmpty = view.findViewById(R.id.generate_bill_items_empty);
         returnItemsRecyclerView = view.findViewById(R.id.return_items_recycler_view);
         addReturnItemButton = view.findViewById(R.id.add_return_item_button);
@@ -251,6 +283,7 @@ public class GenerateBillFragment extends Fragment {
         setupGstSwitch();
         setupPaymentMode();
         setupReturnItemSwitch();
+        setupBillTypeToggle();
         setupCustomerAutoFill();
         loadRecentCustomerChips();
         addItemButton.setOnClickListener(v -> showAddItemDialog());
@@ -264,7 +297,7 @@ public class GenerateBillFragment extends Fragment {
 
         generateBillButton.setOnClickListener(v -> validateAndShowFinalizeDialog());
         
-        // Pre-load stock items if not already cached
+        // Preload stock items if not already cached
         preloadStockItems();
 
         if (pendingEditBillId != -1) {
@@ -277,6 +310,8 @@ public class GenerateBillFragment extends Fragment {
     }
 
     private void parkCurrentBill() {
+        if (nameEditText == null || phoneEditText == null || villageEditText == null || manualTotalEditText == null) return;
+        
         String name = nameEditText.getText().toString().trim();
         if (selectedItemsList.isEmpty() && name.isEmpty()) {
             Toast.makeText(getContext(), "Nothing to park", Toast.LENGTH_SHORT).show();
@@ -321,18 +356,24 @@ public class GenerateBillFragment extends Fragment {
 
     private void showDraftsDialog() {
         databaseSystem.databaseExecutor.execute(() -> {
-            Cursor cursor = dbHelper.fetchDrafts();
+            Cursor cursor = null;
             ArrayList<DraftItem> drafts = new ArrayList<>();
-            if (cursor != null) {
-                while (cursor.moveToNext()) {
-                    drafts.add(new DraftItem(
-                        cursor.getInt(cursor.getColumnIndexOrThrow("id")),
-                        cursor.getString(cursor.getColumnIndexOrThrow("customer_name")),
-                        cursor.getString(cursor.getColumnIndexOrThrow("draft_data")),
-                        cursor.getString(cursor.getColumnIndexOrThrow("created_at"))
-                    ));
+            try {
+                cursor = dbHelper.fetchDrafts();
+                if (cursor != null) {
+                    while (cursor.moveToNext()) {
+                        drafts.add(new DraftItem(
+                            cursor.getInt(cursor.getColumnIndexOrThrow("id")),
+                            cursor.getString(cursor.getColumnIndexOrThrow("customer_name")),
+                            cursor.getString(cursor.getColumnIndexOrThrow("draft_data")),
+                            cursor.getString(cursor.getColumnIndexOrThrow("created_at"))
+                        ));
+                    }
                 }
-                cursor.close();
+            } catch (Exception e) {
+                Log.e(TAG, "Error fetching drafts", e);
+            } finally {
+                if (cursor != null) cursor.close();
             }
 
             mainHandler.post(() -> {
@@ -594,9 +635,16 @@ public class GenerateBillFragment extends Fragment {
             return;
         }
 
+        SharedPreferences sp = requireContext().getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
+        String priority = sp.getString("search_priority", "Name first");
+
         Cursor cursor = null;
         try {
-            cursor = dbHelper.searchCustomersByName(queryText, 8);
+            if ("Phone first".equals(priority) && TextUtils.isDigitsOnly(queryText)) {
+                cursor = dbHelper.searchCustomersByPhone(queryText, 8);
+            } else {
+                cursor = dbHelper.searchCustomersByName(queryText, 8);
+            }
             while (cursor != null && cursor.moveToNext()) {
                 nameSuggestions.add(readSuggestionFromCursor(cursor));
             }
@@ -620,9 +668,7 @@ public class GenerateBillFragment extends Fragment {
             return;
         }
 
-        Cursor cursor = null;
-        try {
-            cursor = dbHelper.searchCustomersByPhone(queryText, 8);
+        try (Cursor cursor = dbHelper.searchCustomersByPhone(queryText, 8)) {
             while (cursor != null && cursor.moveToNext()) {
                 phoneSuggestions.add(readSuggestionFromCursor(cursor));
             }
@@ -633,10 +679,6 @@ public class GenerateBillFragment extends Fragment {
             }
         } catch (Exception e) {
             Log.e(TAG, "Error loading phone suggestions", e);
-        } finally {
-            if (cursor != null) {
-                cursor.close();
-            }
         }
     }
 
@@ -884,6 +926,33 @@ public class GenerateBillFragment extends Fragment {
         });
     }
 
+    private void setupBillTypeToggle() {
+        if (billTypeToggleGroup == null) return;
+        
+        SharedPreferences sp = requireContext().getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
+        String defaultType = sp.getString("default_bill_type", "Estimate Bill");
+        
+        if ("GST Bill".equals(defaultType)) {
+            billTypeToggleGroup.check(R.id.btn_type_gst);
+            gstSwitch.setVisibility(View.VISIBLE);
+        } else {
+            billTypeToggleGroup.check(R.id.btn_type_estimate);
+            gstSwitch.setChecked(false);
+            gstSwitch.setVisibility(View.GONE);
+        }
+
+        billTypeToggleGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (isChecked) {
+                if (checkedId == R.id.btn_type_gst) {
+                    gstSwitch.setVisibility(View.VISIBLE);
+                } else {
+                    gstSwitch.setChecked(false);
+                    gstSwitch.setVisibility(View.GONE);
+                }
+            }
+        });
+    }
+
     private void showAddItemDialog() {
         if (reusableAddItemDialog == null) {
             reusableAddItemDialog = new Dialog(requireContext());
@@ -975,22 +1044,17 @@ public class GenerateBillFragment extends Fragment {
 
     private void takeKycPhoto() {
         Intent takePictureIntent = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
-        if (takePictureIntent.resolveActivity(requireActivity().getPackageManager()) != null) {
-            startActivityForResult(takePictureIntent, 1001);
+        try {
+            kycPhotoLauncher.launch(takePictureIntent);
+        } catch (Exception e) {
+            Log.e(TAG, "Error launching camera", e);
+            Toast.makeText(getContext(), "Could not open camera", Toast.LENGTH_SHORT).show();
         }
     }
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == 1001 && resultCode == android.app.Activity.RESULT_OK && data != null) {
-            android.graphics.Bitmap imageBitmap = (android.graphics.Bitmap) data.getExtras().get("data");
-            if (kycImageView != null) {
-                kycImageView.setImageBitmap(imageBitmap);
-                kycImageView.setPadding(0, 0, 0, 0);
-            }
-            saveKycPhotoLocally(imageBitmap);
-        }
     }
 
     private void saveKycPhotoLocally(android.graphics.Bitmap bitmap) {
@@ -1077,7 +1141,9 @@ public class GenerateBillFragment extends Fragment {
         if (window != null) { window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); }
 
         TextView totalTextView = dialog.findViewById(R.id.dialog_bill_total_textview);
-        EditText amountPaidEditText = dialog.findViewById(R.id.dialog_amount_paid_editText);
+        EditText cashPaidEditText = dialog.findViewById(R.id.dialog_cash_paid_editText);
+        EditText onlinePaidEditText = dialog.findViewById(R.id.dialog_online_paid_editText);
+        TextView totalPaidText = dialog.findViewById(R.id.dialog_total_paid_text);
         SwitchMaterial updateTotalSwitch = dialog.findViewById(R.id.dialog_update_total_switch);
         TextView debtTextView = dialog.findViewById(R.id.dialog_debt_textview);
         LinearLayout dueDateContainer = dialog.findViewById(R.id.dialog_due_date_container);
@@ -1096,9 +1162,10 @@ public class GenerateBillFragment extends Fragment {
         boolean showPdc = sp.getBoolean("enable_pdc", true);
         if (pdcContainer != null) pdcContainer.setVisibility(showPdc ? View.VISIBLE : View.GONE);
 
-        if (totalTextView == null || amountPaidEditText == null || updateTotalSwitch == null ||
-                debtTextView == null || dueDateContainer == null || dueDateTextView == null || pickDueDateButton == null ||
-                finalTotalTextView == null || cancelButton == null || saveButton == null) {
+        if (totalTextView == null || cashPaidEditText == null || onlinePaidEditText == null || totalPaidText == null ||
+                updateTotalSwitch == null || debtTextView == null || dueDateContainer == null ||
+                dueDateTextView == null || pickDueDateButton == null || finalTotalTextView == null ||
+                cancelButton == null || saveButton == null) {
             Log.e(TAG, "CRITICAL ERROR: One or more views not found in dialog_finalize_bill.xml. Check IDs.");
             Toast.makeText(getContext(), "Error: Finalize dialog layout invalid.", Toast.LENGTH_LONG).show();
             dialog.dismiss();
@@ -1120,8 +1187,9 @@ public class GenerateBillFragment extends Fragment {
 
         totalTextView.setText(String.format("Original Total: %s", currencyFormat.format(finalTotal)));
 
-        // Setup Indian currency formatting for amount paid in dialog
-        CurrencyUtils.setupAmountFormatter(amountPaidEditText);
+        // Setup Indian currency formatting
+        CurrencyUtils.setupAmountFormatter(cashPaidEditText);
+        CurrencyUtils.setupAmountFormatter(onlinePaidEditText);
 
         final String[] selectedDueDateIso = {null};
         pickDueDateButton.setOnClickListener(v -> showDueDatePicker(selectedDueDateIso, dueDateTextView));
@@ -1135,17 +1203,22 @@ public class GenerateBillFragment extends Fragment {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override public void afterTextChanged(Editable s) {
-                updateDialogDisplay(s.toString(), finalTotal, updateTotalSwitch.isChecked(), debtTextView, dueDateContainer, finalTotalTextView, upiId, shopName, upiQrContainer, upiQrImage);
+                updateSplitPaymentDisplay(cashPaidEditText.getText().toString(), onlinePaidEditText.getText().toString(),
+                        finalTotal, updateTotalSwitch.isChecked(), totalPaidText, debtTextView, dueDateContainer,
+                        finalTotalTextView, upiId, shopName, upiQrContainer, upiQrImage);
             }
         };
-        amountPaidEditText.addTextChangedListener(amountWatcher);
+        cashPaidEditText.addTextChangedListener(amountWatcher);
+        onlinePaidEditText.addTextChangedListener(amountWatcher);
 
         updateTotalSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            Log.d(TAG, "Update Total Switch toggled: " + isChecked);
-            updateDialogDisplay(amountPaidEditText.getText().toString(), finalTotal, isChecked, debtTextView, dueDateContainer, finalTotalTextView, upiId, shopName, upiQrContainer, upiQrImage);
+            updateSplitPaymentDisplay(cashPaidEditText.getText().toString(), onlinePaidEditText.getText().toString(),
+                    finalTotal, isChecked, totalPaidText, debtTextView, dueDateContainer,
+                    finalTotalTextView, upiId, shopName, upiQrContainer, upiQrImage);
         });
 
-        updateDialogDisplay("", finalTotal, false, debtTextView, dueDateContainer, finalTotalTextView, upiId, shopName, upiQrContainer, upiQrImage);
+        updateSplitPaymentDisplay("", "", finalTotal, false, totalPaidText, debtTextView, dueDateContainer,
+                finalTotalTextView, upiId, shopName, upiQrContainer, upiQrImage);
 
 
         cancelButton.setOnClickListener(v -> {
@@ -1155,27 +1228,16 @@ public class GenerateBillFragment extends Fragment {
 
         saveButton.setOnClickListener(v -> {
             Log.d(TAG, "Save button clicked in finalize dialog.");
-            String amountPaidStr = amountPaidEditText.getText().toString().trim();
+            String cashPaidStr = cashPaidEditText.getText().toString().trim().replace(",", "");
+            String onlinePaidStr = onlinePaidEditText.getText().toString().trim().replace(",", "");
             boolean updateBillTotal = updateTotalSwitch.isChecked();
 
-            if (amountPaidStr.isEmpty()) {
-                Log.w(TAG, "Save failed: Amount received is empty.");
-                Toast.makeText(getContext(), "Please enter amount received", Toast.LENGTH_SHORT).show();
-                return;
-            }
+            double cashPaid = cashPaidStr.isEmpty() ? 0.0 : Double.parseDouble(cashPaidStr);
+            double onlinePaid = onlinePaidStr.isEmpty() ? 0.0 : Double.parseDouble(onlinePaidStr);
+            double totalPaid = cashPaid + onlinePaid;
 
-            double amountPaid;
-            try {
-                String cleanAmountPaid = amountPaidStr.replace(",", "");
-                amountPaid = Double.parseDouble(cleanAmountPaid);
-                if (amountPaid < 0) {
-                    Log.w(TAG, "Save failed: Negative amount received.");
-                    Toast.makeText(getContext(), "Amount received cannot be negative", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-            } catch (NumberFormatException e) {
-                Log.w(TAG, "Save failed: Invalid amount received format.");
-                Toast.makeText(getContext(), "Invalid amount received format", Toast.LENGTH_SHORT).show();
+            if (totalPaid <= 0 && !updateBillTotal) {
+                Toast.makeText(getContext(), "Please enter amount received", Toast.LENGTH_SHORT).show();
                 return;
             }
 
@@ -1183,21 +1245,28 @@ public class GenerateBillFragment extends Fragment {
             double debtToAdd = 0.0;
 
             if (updateBillTotal) {
-                finalAmountToSave = amountPaid;
+                finalAmountToSave = totalPaid;
                 debtToAdd = 0.0;
-                Log.d(TAG, "Saving bill with UPDATED total matching amount paid: " + finalAmountToSave + ", No debt added for this transaction.");
             } else {
                 finalAmountToSave = finalTotal;
-                if (finalTotal - amountPaid > 0.001) { 
-                    debtToAdd = finalTotal - amountPaid;
+                if (finalTotal - totalPaid > 0.001) { 
+                    debtToAdd = finalTotal - totalPaid;
                 }
-                Log.d(TAG, "Saving bill with ORIGINAL total: " + finalAmountToSave + ", Debt to add: " + debtToAdd);
             }
 
             if (debtToAdd > 0.001 && TextUtils.isEmpty(selectedDueDateIso[0])) {
                 Toast.makeText(getContext(), "Please select debt due date for reminder.", Toast.LENGTH_SHORT).show();
                 return;
             }
+
+            // Create detailed payment string
+            StringBuilder paymentDetailsBuilder = new StringBuilder();
+            if (cashPaid > 0) paymentDetailsBuilder.append("Cash: ").append(currencyFormat.format(cashPaid));
+            if (onlinePaid > 0) {
+                if (paymentDetailsBuilder.length() > 0) paymentDetailsBuilder.append(", ");
+                paymentDetailsBuilder.append("Online: ").append(currencyFormat.format(onlinePaid));
+            }
+            String detailedPaymentInfo = paymentDetailsBuilder.toString();
 
             String phone = phoneEditText.getText() == null ? "" : phoneEditText.getText().toString().trim();
             boolean looksDuplicate = !TextUtils.isEmpty(phone)
@@ -1208,8 +1277,10 @@ public class GenerateBillFragment extends Fragment {
             final double saveDebtToAdd = debtToAdd;
             final String saveDebtDueDate = selectedDueDateIso[0];
             final String savePdcDate = selectedPdcDateIso[0];
-            final double saveBilledAmount = updateBillTotal ? amountPaid : finalTotal;
-            final double saveAmountPaid = amountPaid;
+            final double saveBilledAmount = updateBillTotal ? totalPaid : finalTotal;
+            final double saveAmountPaid = totalPaid;
+            final String savePaymentDetails = detailedPaymentInfo;
+            final String saveBillType = (billTypeToggleGroup != null && billTypeToggleGroup.getCheckedButtonId() == R.id.btn_type_gst) ? "GST" : "Estimate";
 
             if (looksDuplicate) {
                 new AlertDialog.Builder(requireContext())
@@ -1217,14 +1288,14 @@ public class GenerateBillFragment extends Fragment {
                         .setMessage("A bill with the same customer phone and similar billed amount was saved in the last 10 minutes. Save anyway?")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Save Anyway", (d, which) -> {
-                            saveBillToDatabase(saveFinalAmountToSave, saveGstPercent, saveDebtToAdd, saveDebtDueDate, saveBilledAmount, saveAmountPaid, savePdcDate);
+                            saveBillToDatabase(saveFinalAmountToSave, saveGstPercent, saveDebtToAdd, saveDebtDueDate, saveBilledAmount, saveAmountPaid, savePdcDate, savePaymentDetails, saveBillType);
                             dialog.dismiss();
                         })
                         .show();
                 return;
             }
 
-            saveBillToDatabase(saveFinalAmountToSave, saveGstPercent, saveDebtToAdd, saveDebtDueDate, saveBilledAmount, saveAmountPaid, savePdcDate);
+            saveBillToDatabase(saveFinalAmountToSave, saveGstPercent, saveDebtToAdd, saveDebtDueDate, saveBilledAmount, saveAmountPaid, savePdcDate, savePaymentDetails, saveBillType);
             dialog.dismiss();
         });
 
@@ -1232,35 +1303,31 @@ public class GenerateBillFragment extends Fragment {
         Log.d(TAG, "Finalize Bill dialog shown.");
     }
 
-    private void updateDialogDisplay(String amountPaidStr, double originalTotal, boolean updateTotal,
-                                     TextView debtTextView, LinearLayout dueDateContainer, TextView finalTotalTextView,
-                                     String upiId, String shopName, View upiQrContainer, android.widget.ImageView upiQrImage) {
-        double qrAmount = originalTotal;
+    private void updateSplitPaymentDisplay(String cashPaidStr, String onlinePaidStr, double originalTotal, boolean updateTotal,
+                                           TextView totalPaidText, TextView debtTextView, LinearLayout dueDateContainer,
+                                           TextView finalTotalTextView, String upiId, String shopName,
+                                           View upiQrContainer, android.widget.ImageView upiQrImage) {
         try {
-            String input = amountPaidStr.trim().replace(",", "");
-            double amountPaid = input.isEmpty() ? 0.0 : Double.parseDouble(input);
+            double cash = cashPaidStr.trim().replace(",", "").isEmpty() ? 0.0 : Double.parseDouble(cashPaidStr.trim().replace(",", ""));
+            double online = onlinePaidStr.trim().replace(",", "").isEmpty() ? 0.0 : Double.parseDouble(onlinePaidStr.trim().replace(",", ""));
+            double totalPaid = cash + online;
 
-            if (amountPaid > 0) {
-                qrAmount = amountPaid;
-            }
+            totalPaidText.setText(String.format(Locale.getDefault(), "Total Paid: %s", currencyFormat.format(totalPaid)));
 
             if (updateTotal) {
                 debtTextView.setVisibility(View.GONE);
                 dueDateContainer.setVisibility(View.GONE);
-                finalTotalTextView.setText(String.format(Locale.getDefault(),
-                        "Final Bill Total will be: %s", currencyFormat.format(amountPaid)));
+                finalTotalTextView.setText(String.format(Locale.getDefault(), "Final Bill Total will be: %s", currencyFormat.format(totalPaid)));
                 finalTotalTextView.setVisibility(View.VISIBLE);
             } else {
                 finalTotalTextView.setVisibility(View.GONE);
-                double remainingDebt = originalTotal - amountPaid;
+                double remainingDebt = originalTotal - totalPaid;
                 if (remainingDebt > 0.001) {
-                    debtTextView.setText(String.format(Locale.getDefault(),
-                            "Remaining Debt: %s will be added.", currencyFormat.format(remainingDebt)));
+                    debtTextView.setText(String.format(Locale.getDefault(), "Remaining Debt: %s will be added.", currencyFormat.format(remainingDebt)));
                     debtTextView.setVisibility(View.VISIBLE);
                     dueDateContainer.setVisibility(View.VISIBLE);
                 } else if (remainingDebt < -0.001) {
-                    debtTextView.setText(String.format(Locale.getDefault(),
-                            "Extra payment (credit): %s will reduce old debt.", currencyFormat.format(Math.abs(remainingDebt))));
+                    debtTextView.setText(String.format(Locale.getDefault(), "Extra payment (credit): %s will reduce old debt.", currencyFormat.format(Math.abs(remainingDebt))));
                     debtTextView.setVisibility(View.VISIBLE);
                     dueDateContainer.setVisibility(View.GONE);
                 } else {
@@ -1268,27 +1335,78 @@ public class GenerateBillFragment extends Fragment {
                     dueDateContainer.setVisibility(View.GONE);
                 }
             }
-        } catch (NumberFormatException e) {
-            debtTextView.setVisibility(View.GONE);
-            dueDateContainer.setVisibility(View.GONE);
-            finalTotalTextView.setVisibility(View.GONE);
-        }
 
-        // Show/Update QR if UPI ID exists
-        if (upiId != null && !upiId.isEmpty() && upiQrContainer != null && upiQrImage != null) {
-            upiQrContainer.setVisibility(View.VISIBLE);
-            String qrAmountStr = String.format(Locale.US, "%.2f", qrAmount);
-            String lastQrAmount = (String) upiQrImage.getTag();
-            if (lastQrAmount == null || !lastQrAmount.equals(qrAmountStr)) {
-                android.graphics.Bitmap qr = QrCodeGenerator.generateUpiQrCode(upiId, shopName, qrAmountStr, "Jewelry Purchase");
-                if (qr != null) {
-                    upiQrImage.setImageBitmap(qr);
-                    upiQrImage.setTag(qrAmountStr);
+            // QR Code for the Online portion if any
+            if (upiId != null && !upiId.isEmpty() && upiQrContainer != null && upiQrImage != null) {
+                if (online <= 0.001) {
+                    upiQrContainer.setVisibility(View.GONE);
+                } else {
+                    upiQrContainer.setVisibility(View.VISIBLE);
+                    String qrAmountStr = String.format(Locale.US, "%.2f", online);
+                    android.graphics.Bitmap qr = QrCodeGenerator.generateUpiQrCode(upiId, shopName, qrAmountStr, "Jewelry Purchase");
+                    if (qr != null) upiQrImage.setImageBitmap(qr);
                 }
             }
-        } else if (upiQrContainer != null) {
-            upiQrContainer.setVisibility(View.GONE);
-        }
+        } catch (NumberFormatException ignored) {}
+    }
+
+    private void saveBillToDatabase(double finalTotalAmount, double gstPercent, double debtToAdd, String debtDueDateIso, double billedAmount, double paidAmount, String pdcDate, String customPaymentDetails, String billType) {
+        Log.i(TAG, "Attempting to save bill with split payment details.");
+        
+        String name = nameEditText.getText().toString().trim();
+        String phone = phoneEditText.getText().toString().trim();
+        String village = villageEditText.getText().toString().trim();
+        
+        // snapshot...
+        ArrayList<SelectedItem> itemsToSave = new ArrayList<>(selectedItemsList);
+        ArrayList<ReturnItem> returnsToSave = new ArrayList<>(returnItemsList);
+        boolean isReturnApplied = returnItemSwitch.isChecked();
+        String kycPath = currentKycPhotoPath;
+
+        databaseSystem.databaseExecutor.execute(() -> {
+            try {
+                if (editingBillId != -1) revertBillEffects(editingBillId);
+
+                long customerId = dbHelper.insertOrGetCustomer(name, phone, village);
+                if (customerId == -1) return;
+
+                if (kycPath != null) dbHelper.updateCustomer(customerId, name, village, dbHelper.getCustomerDebt(customerId), kycPath);
+
+                double netDebtChange = billedAmount - paidAmount;
+                boolean debtWasUpdated = false;
+                if (Math.abs(netDebtChange) > 0.001) {
+                    int updatedRows = dbHelper.updateCustomerDebt(customerId, netDebtChange);
+                    debtWasUpdated = updatedRows > 0;
+                }
+
+                List<ReturnItem> finalReturnItems = isReturnApplied ? returnsToSave : new ArrayList<>();
+                double billDebtAmount = Math.max(0.0, billedAmount - paidAmount);
+                String billDebtDueDate = billDebtAmount > 0.001 ? debtDueDateIso : null;
+                Integer explicitId = (editingBillId != -1) ? editingBillId : null;
+
+                // Use the custom payment details (Cash + Online breakdown)
+                String paymentMode = (customPaymentDetails != null && customPaymentDetails.contains("Online")) ? "Split (Cash/Online)" : "Cash";
+                if (customPaymentDetails != null && !customPaymentDetails.contains("Cash") && customPaymentDetails.contains("Online")) paymentMode = "Online / UPI";
+
+                long billId = dbHelper.insertBill(explicitId, customerId, 0.0, 0.0, finalTotalAmount, gstPercent, paymentMode, customPaymentDetails, itemsToSave, finalReturnItems, billDebtDueDate, billDebtAmount, billedAmount, paidAmount, pdcDate, billType);
+
+                if (billId != -1) {
+                    for (SelectedItem item : itemsToSave) dbHelper.updateItemSoldStatus(item.getId(), true);
+                    if (debtWasUpdated && Math.abs(netDebtChange) > 0.001) {
+                        dbHelper.insertDebtUpdate(customerId, billId, netDebtChange, dbHelper.getCustomerDebt(customerId), billedAmount, paidAmount, billDebtDueDate, netDebtChange > 0 ? "Debt added from bill" : "Credit adjustment");
+                    }
+                    mainHandler.post(() -> {
+                        if (isAdded()) {
+                            Toast.makeText(getContext(), "Bill #" + billId + " Generated!", Toast.LENGTH_SHORT).show();
+                            autoShareBillViaWhatsApp((int) billId, phone);
+                            clearForm();
+                        }
+                    });
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Critical error saving bill", e);
+            }
+        });
     }
 
     private void showDueDatePicker(String[] selectedDueDateIso, TextView dueDateTextView) {
@@ -1327,13 +1445,17 @@ public class GenerateBillFragment extends Fragment {
                 }
 
                 // Revert inventory: Mark items as unsold
-                Cursor itemCursor = dbHelper.getItemsForBill(billId);
-                if (itemCursor != null) {
-                    while (itemCursor.moveToNext()) {
-                        int itemId = itemCursor.getInt(itemCursor.getColumnIndexOrThrow("id"));
-                        dbHelper.updateItemSoldStatus(itemId, false);
+                Cursor itemCursor = null;
+                try {
+                    itemCursor = dbHelper.getItemsForBill(billId);
+                    if (itemCursor != null) {
+                        while (itemCursor.moveToNext()) {
+                            int itemId = itemCursor.getInt(itemCursor.getColumnIndexOrThrow("id"));
+                            dbHelper.updateItemSoldStatus(itemId, false);
+                        }
                     }
-                    itemCursor.close();
+                } finally {
+                    if (itemCursor != null) itemCursor.close();
                 }
 
                 // Delete the old bill record and its mappings (items, returns)
@@ -1345,83 +1467,6 @@ public class GenerateBillFragment extends Fragment {
                 billCursor.close();
             }
         }
-    }
-
-    private void saveBillToDatabase(double finalTotalAmount, double gstPercent, double debtToAdd, String debtDueDateIso, double billedAmount, double paidAmount, String pdcDate) {
-        Log.i(TAG, "Attempting to save bill. Final Amount: " + finalTotalAmount + ", GST: " + gstPercent + "%, DebtToAdd: " + debtToAdd);
-        
-        String name = nameEditText.getText().toString().trim();
-        String phone = phoneEditText.getText().toString().trim();
-        String village = villageEditText.getText().toString().trim();
-        String paymentDetails = paymentDetailsEditText.getText().toString().trim();
-
-        int selectedPaymentModeId = paymentModeRadioGroup.getCheckedRadioButtonId();
-        RadioButton selectedRadioButton = paymentModeRadioGroup.findViewById(selectedPaymentModeId);
-        String paymentMode = selectedRadioButton != null ? selectedRadioButton.getText().toString() : "Cash";
-
-        // Snapshot the items to save, to avoid concurrent modification if list is cleared
-        ArrayList<SelectedItem> itemsToSave = new ArrayList<>(selectedItemsList);
-        ArrayList<ReturnItem> returnsToSave = new ArrayList<>(returnItemsList);
-        boolean isReturnApplied = returnItemSwitch.isChecked();
-        String kycPath = currentKycPhotoPath;
-
-        databaseSystem.databaseExecutor.execute(() -> {
-            try {
-                if (editingBillId != -1) {
-                    revertBillEffects(editingBillId);
-                }
-
-                long customerId = dbHelper.insertOrGetCustomer(name, phone, village);
-                if (customerId == -1) {
-                    mainHandler.post(() -> Toast.makeText(getContext(), "Error saving customer. Bill aborted.", Toast.LENGTH_LONG).show());
-                    return;
-                }
-
-                // Update photo if captured
-                if (kycPath != null) {
-                    dbHelper.updateCustomer(customerId, name, village, dbHelper.getCustomerDebt(customerId), kycPath);
-                }
-
-                double netDebtChange = billedAmount - paidAmount;
-                boolean debtWasUpdated = false;
-                if (Math.abs(netDebtChange) > 0.001) {
-                    int updatedRows = dbHelper.updateCustomerDebt(customerId, netDebtChange);
-                    debtWasUpdated = updatedRows > 0;
-                }
-
-                List<ReturnItem> finalReturnItems = isReturnApplied ? returnsToSave : new ArrayList<>();
-                double billDebtAmount = Math.max(0.0, billedAmount - paidAmount);
-                String billDebtDueDate = billDebtAmount > 0.001 ? debtDueDateIso : null;
-                Integer explicitId = (editingBillId != -1) ? editingBillId : null;
-
-                long billId = dbHelper.insertBill(explicitId, customerId, 0.0, 0.0, finalTotalAmount, gstPercent, paymentMode, paymentDetails, itemsToSave, finalReturnItems, billDebtDueDate, billDebtAmount, billedAmount, paidAmount, pdcDate);
-
-                if (billId != -1) {
-                    for (SelectedItem item : itemsToSave) {
-                        dbHelper.updateItemSoldStatus(item.getId(), true);
-                    }
-
-                    if (debtWasUpdated && Math.abs(netDebtChange) > 0.001) {
-                        double resultingBalance = dbHelper.getCustomerDebt(customerId);
-                        String note = netDebtChange > 0 ? "Debt added from bill" : "Credit adjustment";
-                        dbHelper.insertDebtUpdate(customerId, billId, netDebtChange, resultingBalance, billedAmount, paidAmount, billDebtDueDate, note);
-                    }
-
-                    mainHandler.post(() -> {
-                        if (isAdded()) {
-                            Toast.makeText(getContext(), "Bill #" + billId + " Generated!", Toast.LENGTH_SHORT).show();
-                            autoShareBillViaWhatsApp((int) billId, phone);
-                            clearForm();
-                        }
-                    });
-                } else {
-                    mainHandler.post(() -> Toast.makeText(getContext(), "Failed to save bill details.", Toast.LENGTH_LONG).show());
-                }
-            } catch (Exception e) {
-                Log.e(TAG, "Critical error saving bill", e);
-                mainHandler.post(() -> Toast.makeText(getContext(), "Database Error while saving.", Toast.LENGTH_LONG).show());
-            }
-        });
     }
 
     private void autoShareBillViaWhatsApp(int billId, String phoneNumber) {
@@ -1476,12 +1521,13 @@ public class GenerateBillFragment extends Fragment {
                 .show();
     }
 
+    @SuppressLint("NotifyDataSetChanged")
     private void clearForm() {
         Log.d(TAG, "Clearing the form.");
         
         // IMPORTANT: If we were editing a bill or a draft was loaded, 
         // we should NOT mark items as unsold here automatically,
-        // UNLESS the user explicitly cancelled.
+        // UNLESS the user explicitly canceled.
         // For simple clear, if items were marked sold in DB, they stay sold.
 
         editingBillId = -1;
@@ -1496,6 +1542,7 @@ public class GenerateBillFragment extends Fragment {
         if(paymentModeRadioGroup != null) paymentModeRadioGroup.check(R.id.cash_radio_button);
         if(paymentDetailsEditText != null) paymentDetailsEditText.setText("");
         if(returnItemSwitch != null) returnItemSwitch.setChecked(false);
+        setupBillTypeToggle();
         currentKycPhotoPath = null;
         if (kycImageView != null) {
             kycImageView.setImageResource(android.R.drawable.ic_menu_camera);
@@ -1541,6 +1588,48 @@ public class GenerateBillFragment extends Fragment {
             return;
         }
 
+        // Camera permission check (kept as a fallback for specific devices)
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
+            return;
+        }
+
+        // Ensure the barcode module is installed via Google Play Services
+        ModuleInstallClient moduleInstallClient = ModuleInstall.getClient(requireContext());
+        moduleInstallClient
+                .areModulesAvailable(scanner)
+                .addOnSuccessListener(response -> {
+                    if (response.areModulesAvailable()) {
+                        performScan();
+                    } else {
+                        Log.d(TAG, "Barcode module not available, requesting installation");
+                        ModuleInstallRequest moduleInstallRequest = ModuleInstallRequest.newBuilder()
+                                .addApi(scanner)
+                                .build();
+                        
+                        moduleInstallClient.installModules(moduleInstallRequest)
+                                .addOnSuccessListener(installResponse -> {
+                                    if (installResponse.areModulesAlreadyInstalled()) {
+                                        performScan();
+                                    } else {
+                                        Toast.makeText(getContext(), "Scanner module is downloading. Please try again in 30 seconds.", Toast.LENGTH_LONG).show();
+                                    }
+                                })
+                                .addOnFailureListener(e -> {
+                                    Log.e(TAG, "Module installation failed", e);
+                                    Toast.makeText(getContext(), "Failed to install scanner: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                                });
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Module check failed, attempting scan anyway", e);
+                    performScan();
+                });
+    }
+
+    private void performScan() {
+        if (scanner == null) return;
+
         scanner.startScan()
                 .addOnSuccessListener(barcode -> {
                     String rawValue = barcode.getRawValue();
@@ -1551,7 +1640,27 @@ public class GenerateBillFragment extends Fragment {
                 .addOnCanceledListener(() -> Log.d(TAG, "Barcode scanning canceled"))
                 .addOnFailureListener(e -> {
                     Log.e(TAG, "Barcode scanning failed", e);
-                    Toast.makeText(getContext(), "Scanning failed: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    int errorCode = -1;
+                    if (e instanceof com.google.android.gms.common.api.ApiException) {
+                        errorCode = ((com.google.android.gms.common.api.ApiException) e).getStatusCode();
+                    }
+                    
+                    String userMessage;
+                    if (errorCode == 17) {
+                        userMessage = "Scanner is downloading background files. Please stay on Wi-Fi and try again in 5 minutes.";
+                    } else if (errorCode == 16) {
+                        userMessage = "Scanner failed: Google Play Services cancelled the request. Please restart the phone.";
+                    } else if (errorCode == 7) {
+                        userMessage = "Scanner failed: No network connection to Google Services.";
+                    } else if (errorCode == 13) {
+                        userMessage = "Scanner internal error. Please check if Google Play Services is up to date.";
+                    } else {
+                        userMessage = "Scanning failed: " + e.getMessage();
+                    }
+                    
+                    if (isAdded()) {
+                        Toast.makeText(getContext(), userMessage, Toast.LENGTH_LONG).show();
+                    }
                 });
     }
 
@@ -1559,6 +1668,18 @@ public class GenerateBillFragment extends Fragment {
         if (barcode == null) return;
         String cleanBarcode = barcode.trim();
         if (cleanBarcode.isEmpty()) return;
+
+        SharedPreferences sp = requireContext().getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
+        if (sp.getBoolean("enable_barcode_beep", true)) {
+            try {
+                if (beepGenerator == null) {
+                    beepGenerator = new android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100);
+                }
+                beepGenerator.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 150);
+            } catch (Exception e) {
+                Log.e(TAG, "Error playing barcode beep", e);
+            }
+        }
 
         Log.d(TAG, "Processing barcode: " + cleanBarcode);
         Item item = dbHelper.findItemByBarcode(cleanBarcode);
@@ -1599,6 +1720,10 @@ public class GenerateBillFragment extends Fragment {
         }
         reusableAddItemDialog = null;
         addItemAdapter = null;
+        if (beepGenerator != null) {
+            beepGenerator.release();
+            beepGenerator = null;
+        }
     }
 
     @Override
@@ -1615,6 +1740,7 @@ public class GenerateBillFragment extends Fragment {
 
 
 
+    @SuppressLint("SetTextI18n")
     public void loadBillForEditing(int billId) {
         if (nameEditText == null) {
             Log.d(TAG, "Views not ready, queuing bill load: " + billId);
@@ -1638,6 +1764,15 @@ public class GenerateBillFragment extends Fragment {
                 double gst = billCursor.getDouble(billCursor.getColumnIndexOrThrow("gst_percent"));
                 String payMode = billCursor.getString(billCursor.getColumnIndexOrThrow("payment_mode"));
                 String payDetails = billCursor.getString(billCursor.getColumnIndexOrThrow("payment_details"));
+                String billType = billCursor.getString(billCursor.getColumnIndexOrThrow("bill_type"));
+
+                if ("GST".equalsIgnoreCase(billType)) {
+                    billTypeToggleGroup.check(R.id.btn_type_gst);
+                    gstSwitch.setVisibility(View.VISIBLE);
+                } else {
+                    billTypeToggleGroup.check(R.id.btn_type_estimate);
+                    gstSwitch.setVisibility(View.GONE);
+                }
 
                 nameEditText.setText(name, false);
                 phoneEditText.setText(phone, false);
@@ -1658,37 +1793,45 @@ public class GenerateBillFragment extends Fragment {
                 }
 
                 // Load items
-                Cursor itemCursor = dbHelper.getItemsForBill(billId);
-                if (itemCursor != null) {
-                    selectedItemsList.clear();
-                    while (itemCursor.moveToNext()) {
-                        int itemId = itemCursor.getInt(itemCursor.getColumnIndexOrThrow("id"));
-                        String itemName = itemCursor.getString(itemCursor.getColumnIndexOrThrow("name"));
-                        double itemWeight = itemCursor.getDouble(itemCursor.getColumnIndexOrThrow("weight"));
-                        String itemType = itemCursor.getString(itemCursor.getColumnIndexOrThrow("type"));
-                        selectedItemsList.add(new SelectedItem(itemId, itemName, itemWeight, itemType));
+                Cursor itemCursor = null;
+                try {
+                    itemCursor = dbHelper.getItemsForBill(billId);
+                    if (itemCursor != null) {
+                        selectedItemsList.clear();
+                        while (itemCursor.moveToNext()) {
+                            int itemId = itemCursor.getInt(itemCursor.getColumnIndexOrThrow("id"));
+                            String itemName = itemCursor.getString(itemCursor.getColumnIndexOrThrow("name"));
+                            double itemWeight = itemCursor.getDouble(itemCursor.getColumnIndexOrThrow("weight"));
+                            String itemType = itemCursor.getString(itemCursor.getColumnIndexOrThrow("type"));
+                            selectedItemsList.add(new SelectedItem(itemId, itemName, itemWeight, itemType));
+                        }
+                        selectedItemAdapter.notifyDataSetChanged();
+                        updateSelectedItemsEmptyState();
                     }
-                    itemCursor.close();
-                    selectedItemAdapter.notifyDataSetChanged();
-                    updateSelectedItemsEmptyState();
+                } finally {
+                    if (itemCursor != null) itemCursor.close();
                 }
 
                 // Load return items
-                Cursor returnCursor = dbHelper.getReturnItemsForBill(billId);
-                if (returnCursor != null) {
-                    returnItemsList.clear();
-                    while (returnCursor.moveToNext()) {
-                        String rType = returnCursor.getString(returnCursor.getColumnIndexOrThrow("return_type"));
-                        double rWeight = returnCursor.getDouble(returnCursor.getColumnIndexOrThrow("return_weight"));
-                        double rDeduct = returnCursor.getDouble(returnCursor.getColumnIndexOrThrow("return_deduct_amount"));
-                        returnItemsList.add(new ReturnItem(rType, rWeight, rDeduct));
+                Cursor returnCursor = null;
+                try {
+                    returnCursor = dbHelper.getReturnItemsForBill(billId);
+                    if (returnCursor != null) {
+                        returnItemsList.clear();
+                        while (returnCursor.moveToNext()) {
+                            String rType = returnCursor.getString(returnCursor.getColumnIndexOrThrow("return_type"));
+                            double rWeight = returnCursor.getDouble(returnCursor.getColumnIndexOrThrow("return_weight"));
+                            double rDeduct = returnCursor.getDouble(returnCursor.getColumnIndexOrThrow("return_deduct_amount"));
+                            returnItemsList.add(new ReturnItem(rType, rWeight, rDeduct));
+                        }
+                        if (!returnItemsList.isEmpty()) {
+                            returnItemSwitch.setChecked(true);
+                            returnItemDetailsLayout.setVisibility(View.VISIBLE);
+                            returnItemAdapter.notifyDataSetChanged();
+                        }
                     }
-                    returnCursor.close();
-                    if (!returnItemsList.isEmpty()) {
-                        returnItemSwitch.setChecked(true);
-                        returnItemDetailsLayout.setVisibility(View.VISIBLE);
-                        returnItemAdapter.notifyDataSetChanged();
-                    }
+                } finally {
+                    if (returnCursor != null) returnCursor.close();
                 }
 
                 generateBillButton.setText("Update & Re-generate Bill #" + billId);

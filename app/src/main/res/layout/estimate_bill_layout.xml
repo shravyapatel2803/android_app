@@ -73,7 +73,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="ESTIMATE BILL"
+            android:text="@string/estimate_bill"
             android:textColor="#111111"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -105,7 +105,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Customer"
+                android:text="@string/pdf_customer"
                 android:textColor="#111111"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -113,7 +113,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Date"
+                android:text="@string/pdf_date"
                 android:textColor="#111111"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -175,7 +175,7 @@
                 android:layout_width="28dp"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="No"
+                android:text="@string/pdf_no"
                 android:textColor="#111111"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -185,7 +185,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:paddingStart="6dp"
-                android:text="Name"
+                android:text="@string/pdf_product"
                 android:textColor="#111111"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -194,7 +194,7 @@
                 android:layout_width="48dp"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="Qty"
+                android:text="@string/pdf_qty"
                 android:textColor="#111111"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -203,7 +203,7 @@
                 android:layout_width="70dp"
                 android:layout_height="wrap_content"
                 android:gravity="end"
-                android:text="Weight"
+                android:text="@string/pdf_weight"
                 android:textColor="#111111"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -272,7 +272,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Estimated Total"
+                android:text="@string/pdf_subtotal"
                 android:textColor="#111111"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -330,7 +330,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Payable"
+                android:text="@string/pdf_total"
                 android:textColor="#101010"
                 android:textSize="15sp"
                 android:textStyle="bold" />

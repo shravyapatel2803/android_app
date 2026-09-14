@@ -1,6 +1,8 @@
 package com.example.billgenerator.fragments;
 
 import android.content.ContentValues;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.Cursor;
 import android.graphics.Typeface;
@@ -12,7 +14,6 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -29,7 +30,6 @@ import com.example.billgenerator.R;
 import com.example.billgenerator.databinding.FragmentDashboardBinding;
 import com.example.billgenerator.database.databaseSystem;
 import com.example.billgenerator.ui.UiAnimationHelper;
-import com.github.mikephil.charting.charts.BarChart;
 import com.github.mikephil.charting.components.XAxis;
 import com.github.mikephil.charting.data.BarData;
 import com.github.mikephil.charting.data.BarDataSet;
@@ -53,6 +53,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -100,32 +101,38 @@ public class DashboardFragment extends Fragment {
 
         dbHelper = new databaseSystem(requireContext());
 
-        if (binding.dashboardOpenDebtCustomers != null) {
-            binding.dashboardOpenDebtCustomers.setOnClickListener(v -> {
-                if (requireActivity() instanceof MainActivity) {
-                    ((MainActivity) requireActivity()).navigateToDestination(7);
-                }
-            });
-        }
+        binding.dashboardOpenDebtCustomers.setOnClickListener(v -> {
+            if (requireActivity() instanceof MainActivity) {
+                ((MainActivity) requireActivity()).navigateToDestination(7);
+            }
+        });
 
-        if (binding.dashboardOpenNotifications != null) {
-            binding.dashboardOpenNotifications.setOnClickListener(v -> {
-                if (requireActivity() instanceof MainActivity) {
-                    ((MainActivity) requireActivity()).navigateToDestination(5);
-                }
-            });
-        }
+        binding.dashboardOpenNotifications.setOnClickListener(v -> {
+            if (requireActivity() instanceof MainActivity) {
+                ((MainActivity) requireActivity()).navigateToDestination(5);
+            }
+        });
 
-        if (binding.restoreFromPdfsButton != null) {
-            binding.restoreFromPdfsButton.setOnClickListener(v -> showRestoreConfirmation());
-        }
+        binding.dashboardBtnGenerateBill.setOnClickListener(v -> {
+            if (requireActivity() instanceof MainActivity) {
+                ((MainActivity) requireActivity()).navigateToDestination(1);
+            }
+        });
+
+        binding.dashboardBtnReturnBill.setOnClickListener(v -> {
+            if (requireActivity() instanceof MainActivity) {
+                ((MainActivity) requireActivity()).navigateToDestination(12);
+            }
+        });
+
+        binding.restoreFromPdfsButton.setOnClickListener(v -> showRestoreConfirmation());
 
         UiAnimationHelper.configureEmptyState(
                 binding.dashboardDebtorsEmpty.getRoot(),
                 R.drawable.ic_empty_debt,
-                "All clear!",
-                "No outstanding debts right now. Your customers are up to date.",
-                "View Debt Customers",
+                getString(R.string.empty_debt_title),
+                getString(R.string.empty_debt_msg),
+                getString(R.string.empty_debt_btn),
                 () -> {
                     if (requireActivity() instanceof MainActivity) {
                         ((MainActivity) requireActivity()).navigateToDestination(7);
@@ -147,6 +154,18 @@ public class DashboardFragment extends Fragment {
         super.onResume();
         // Reload data every time fragment becomes visible
         loadDashboardData();
+        applyPrivacyMode();
+    }
+
+    private void applyPrivacyMode() {
+        SharedPreferences sp = requireContext().getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
+        boolean privacyMode = sp.getBoolean("enable_privacy_mode", false);
+        
+        if (privacyMode) {
+            binding.tvDueTodayAmount.setText("₹ *.*");
+            binding.tvOverdueAmount.setText("₹ *.*");
+            binding.tvTotalDebt.setText("₹ *.*");
+        }
     }
 
     private void loadDashboardData() {
@@ -188,7 +207,8 @@ public class DashboardFragment extends Fragment {
         for (int i = 0; i < 7; i++) {
             String dateKey = sdf.format(cal.getTime());
             String label = labelFormat.format(cal.getTime());
-            float amount = salesData.getOrDefault(dateKey, 0f);
+            Float salesVal = salesData.get(dateKey);
+            float amount = salesVal != null ? salesVal : 0f;
 
             labels.add(label);
             entries.add(new BarEntry(i, amount));
@@ -497,6 +517,7 @@ public class DashboardFragment extends Fragment {
                     }
 
                     String dbDate = toDatabaseDate(bill.billDateRaw);
+                    String billType = (bill.gstPercent > 0.001) ? "GST" : "Estimate";
                     long billId = dbHelper.insertBillForImport(
                             db,
                             bill.billId,
@@ -505,7 +526,8 @@ public class DashboardFragment extends Fragment {
                             bill.gstPercent,
                             "Cash",
                             "",
-                            dbDate
+                            dbDate,
+                            billType
                     );
                     if (billId == -1) {
                         continue;
@@ -551,9 +573,7 @@ public class DashboardFragment extends Fragment {
     }
 
     private void addBills(Map<Integer, BillRow> target, Map<Integer, BillRow> source) {
-        for (Map.Entry<Integer, BillRow> entry : source.entrySet()) {
-            target.put(entry.getKey(), entry.getValue());
-        }
+        target.putAll(source);
     }
 
     private String extractPdfText(Uri uri) throws IOException {
@@ -604,7 +624,7 @@ public class DashboardFragment extends Fragment {
             if (billHeaderMatcher.find()) {
                 int billId = parseIntSafe(billHeaderMatcher.group(1), -1);
                 if (billId > 0) {
-                    current = bills.computeIfAbsent(billId, id -> new BillRow(id));
+                    current = bills.computeIfAbsent(billId, BillRow::new);
                 }
                 continue;
             }
@@ -615,14 +635,15 @@ public class DashboardFragment extends Fragment {
 
             Matcher customerMatcher = customerPattern.matcher(line);
             if (customerMatcher.find()) {
-                current.customerName = customerMatcher.group(1).trim();
+                current.customerName = Objects.requireNonNull(customerMatcher.group(1)).trim();
                 current.customerPhone = normalizePhone(customerMatcher.group(2));
                 continue;
             }
 
             Matcher dateMatcher = datePattern.matcher(line);
             if (dateMatcher.find()) {
-                current.billDateRaw = dateMatcher.group(1).trim();
+                String rawDate = dateMatcher.group(1);
+                current.billDateRaw = rawDate != null ? rawDate.trim() : null;
                 continue;
             }
 
@@ -640,8 +661,8 @@ public class DashboardFragment extends Fragment {
 
             Matcher itemMatcher = itemPattern.matcher(line);
             if (itemMatcher.find()) {
-                String itemName = itemMatcher.group(1).trim();
-                String itemType = capitalize(itemMatcher.group(2).trim());
+                String itemName = Objects.requireNonNull(itemMatcher.group(1)).trim();
+                String itemType = capitalize(Objects.requireNonNull(itemMatcher.group(2)).trim());
                 double weight = parseDoubleSafe(itemMatcher.group(3), 0.0);
                 if (!itemName.isEmpty() && weight > 0) {
                     current.items.add(new BillItemRow(itemName, itemType, weight));
@@ -670,9 +691,9 @@ public class DashboardFragment extends Fragment {
             }
 
             BillRow bill = new BillRow(billId);
-            bill.customerName = matcher.group(2).trim();
+            bill.customerName = Objects.requireNonNull(matcher.group(2)).trim();
             bill.customerPhone = "";
-            bill.billDateRaw = matcher.group(3).trim();
+            bill.billDateRaw = Objects.requireNonNull(matcher.group(3)).trim();
             bill.totalAmount = parseMoney(matcher.group(4));
             bills.put(billId, bill);
         }
@@ -696,10 +717,10 @@ public class DashboardFragment extends Fragment {
                 continue;
             }
 
-            String name = matcher.group(2).trim();
-            double weight = parseDoubleSafe(matcher.group(3), 0.0);
-            String type = capitalize(matcher.group(4).trim());
-            boolean sold = matcher.group(5).equalsIgnoreCase("Sold");
+            String name = Objects.requireNonNull(matcher.group(2)).trim();
+            double weight = parseDoubleSafe(Objects.requireNonNull(matcher.group(3)), 0.0);
+            String type = capitalize(Objects.requireNonNull(matcher.group(4)).trim());
+            boolean sold = Objects.requireNonNull(matcher.group(5)).equalsIgnoreCase("Sold");
             rows.add(new StockRow(id, name, weight, type, sold));
         }
 
@@ -717,10 +738,10 @@ public class DashboardFragment extends Fragment {
                 continue;
             }
 
-            String name = matcher.group(1).trim();
-            String phone = normalizePhone(matcher.group(2));
-            String village = matcher.group(3).trim();
-            double debt = parseMoney(matcher.group(4));
+            String name = Objects.requireNonNull(matcher.group(1)).trim();
+            String phone = normalizePhone(Objects.requireNonNull(matcher.group(2)));
+            String village = Objects.requireNonNull(matcher.group(3)).trim();
+            double debt = parseMoney(Objects.requireNonNull(matcher.group(4)));
 
             if (!isUsablePhone(phone)) {
                 continue;

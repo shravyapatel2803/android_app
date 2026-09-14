@@ -3,6 +3,7 @@ package com.example.billgenerator.fragments;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.database.Cursor;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -151,8 +152,10 @@ public class WorkerLedgerFragment extends Fragment {
         v.findViewById(R.id.btn_save_expense).setOnClickListener(view -> {
             String wStr = weight.getText().toString().trim();
             String nStr = note.getText().toString().trim();
-            if (wStr.isEmpty()) return;
-            
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.GINGERBREAD) {
+                if (wStr.isEmpty()) return;
+            }
+
             dialog.dismiss();
             new AlertDialog.Builder(requireContext())
                 .setTitle("Transaction Type")

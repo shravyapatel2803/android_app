@@ -41,7 +41,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="New Invoice"
+                        android:text="@string/bill_gen_new_invoice"
                         android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium"
                         android:textColor="@color/white"
                         android:textStyle="bold" />
@@ -49,9 +49,43 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Complete details to generate a professional bill."
+                        android:text="@string/bill_gen_header_subtitle"
                         android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                         android:textColor="#B0C4DE" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Bill Type Selection Card -->
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.Jewells.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:padding="8dp"
+                    android:gravity="center">
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/bill_type_toggle_group"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:singleSelection="true"
+                        app:selectionRequired="true">
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_type_estimate"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/estimate_bill" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_type_gst"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/tax_invoice" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -71,7 +105,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Customer Details"
+                        android:text="@string/bill_gen_customer_details"
                         android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                         android:textColor="?attr/colorPrimary"
                         android:textStyle="bold" />
@@ -96,7 +130,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:hint="Phone Number"
+                        android:hint="@string/bill_gen_phone_hint"
                         app:startIconDrawable="@drawable/ic_phone">
                         <com.google.android.material.textfield.MaterialAutoCompleteTextView
                             android:id="@+id/phone_editText"
@@ -134,7 +168,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:hint="Village / City"
+                        android:hint="@string/bill_gen_village_hint"
                         app:startIconDrawable="@drawable/ic_location">
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/village_editText"
@@ -171,7 +205,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="16dp"
-                            android:text="Tap to capture Customer ID / KYC Photo"
+                            android:text="@string/bill_gen_kyc_hint"
                             android:textSize="12sp"
                             android:textColor="?attr/colorOnSurfaceVariant"/>
                     </LinearLayout>
@@ -198,7 +232,7 @@
                             android:id="@+id/items_summary_title"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:text="Items Summary"
+                            android:text="@string/bill_gen_items_summary"
                             android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                             android:textColor="?attr/colorPrimary"
                             android:textStyle="bold"
@@ -221,7 +255,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:minWidth="0dp"
-                                android:text="Scan"
+                                android:text="@string/bill_gen_btn_scan"
                                 android:paddingHorizontal="8dp"
                                 app:icon="@drawable/ic_camera"
                                 app:iconTint="?attr/colorSecondary"/>
@@ -231,7 +265,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:minWidth="0dp"
-                                android:text="Add Manual"
+                                android:text="@string/bill_gen_btn_add_manual"
                                 android:paddingHorizontal="8dp"
                                 app:icon="@drawable/ic_add"
                                 app:iconTint="?attr/colorSecondary"/>
@@ -268,7 +302,7 @@
                             android:id="@+id/gst_switch"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Include GST"
+                            android:text="@string/bill_gen_include_gst"
                             android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
                         <com.google.android.material.textfield.TextInputLayout
                             android:id="@+id/gst_percentage_layout"
@@ -276,7 +310,7 @@
                             android:layout_width="100dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="24dp"
-                            android:hint="GST %"
+                            android:hint="@string/bill_gen_gst_hint"
                             android:visibility="gone"
                             tools:visibility="visible">
                             <com.google.android.material.textfield.TextInputEditText
@@ -292,7 +326,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
-                        android:hint="Final Amount to Pay (₹)"
+                        android:hint="@string/bill_gen_final_amount_hint"
                         app:hintTextColor="?attr/colorSecondary"
                         app:boxStrokeColor="?attr/colorSecondary">
                         <com.google.android.material.textfield.TextInputEditText
@@ -323,7 +357,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Payment &amp; Returns"
+                        android:text="@string/bill_gen_payment_returns"
                         android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                         android:textColor="?attr/colorPrimary"
                         android:textStyle="bold" />
@@ -338,14 +372,14 @@
                             android:id="@+id/cash_radio_button"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Cash Payment"
+                            android:text="@string/bill_gen_cash_payment"
                             android:checked="true" />
                         <RadioButton
                             android:id="@+id/online_radio_button"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="24dp"
-                            android:text="Online / UPI" />
+                            android:text="@string/bill_gen_online_payment" />
                     </RadioGroup>
 
                     <com.google.android.material.textfield.TextInputLayout
@@ -354,7 +388,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:hint="Transaction Details"
+                        android:hint="@string/bill_gen_transaction_details"
                         android:visibility="gone">
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/payment_details_editText"
@@ -367,7 +401,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
-                        android:text="Include Old metal return"
+                        android:text="@string/bill_gen_include_return"
                         android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
 
                     <LinearLayout
@@ -381,7 +415,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
-                            android:text="Return Metal Type"
+                            android:text="@string/bill_gen_return_type_title"
                             android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
 
                         <RadioGroup
@@ -394,20 +428,20 @@
                                 android:id="@+id/return_gold_radio"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Gold"
+                                android:text="@string/bill_gen_metal_gold"
                                 android:checked="true" />
                             <RadioButton
                                 android:id="@+id/return_silver_radio"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="16dp"
-                                android:text="Silver" />
+                                android:text="@string/bill_gen_metal_silver" />
                             <RadioButton
                                 android:id="@+id/return_other_radio"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="16dp"
-                                android:text="Other" />
+                                android:text="@string/bill_gen_metal_other" />
                         </RadioGroup>
 
                         <LinearLayout android:layout_width="match_parent"
@@ -420,7 +454,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:layout_marginEnd="8dp"
-                                android:hint="Weight (g)">
+                                android:hint="@string/bill_gen_weight_hint">
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/return_item_weight_editText"
                                     android:layout_width="match_parent"
@@ -432,7 +466,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1.2"
-                                android:hint="Deduct (₹)">
+                                android:hint="@string/bill_gen_deduct_hint">
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/return_item_deduct_amount_editText"
                                     android:layout_width="match_parent"
@@ -446,7 +480,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
-                            android:text="Add Return to Bill"
+                            android:text="@string/bill_gen_btn_add_return"
                             app:icon="@drawable/ic_add" />
 
                         <androidx.recyclerview.widget.RecyclerView
@@ -477,7 +511,7 @@
             android:layout_width="match_parent"
             android:layout_height="64dp"
             android:layout_margin="16dp"
-            android:text="Review &amp; Finalize Bill"
+            android:text="@string/bill_gen_btn_finalize"
             android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
             android:textColor="@color/white"
             app:cornerRadius="16dp"

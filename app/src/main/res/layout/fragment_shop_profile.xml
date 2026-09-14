@@ -36,7 +36,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Shop Profile"
+                        android:text="@string/profile_title"
                         android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
                         android:textColor="?attr/colorOnSurface" />
 
@@ -44,7 +44,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
-                        android:text="Store your shop details for billing, sharing, and branding."
+                        android:text="@string/profile_subtitle"
                         android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                         android:textColor="?attr/colorOnSurfaceVariant" />
                 </LinearLayout>
@@ -67,7 +67,7 @@
                     <com.google.android.material.textfield.TextInputLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="Shop Name">
+                        android:hint="@string/profile_name_hint">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/profile_shop_name_input"
@@ -80,7 +80,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:hint="Owner Name">
+                        android:hint="@string/profile_owner_hint">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/profile_owner_name_input"
@@ -93,7 +93,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:hint="Phone Number">
+                        android:hint="@string/profile_phone_hint">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/profile_phone_input"
@@ -106,7 +106,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:hint="WhatsApp Number">
+                        android:hint="@string/profile_whatsapp_hint">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/profile_whatsapp_input"
@@ -119,7 +119,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:hint="Shop Address">
+                        android:hint="@string/profile_address_hint">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/profile_address_input"
@@ -133,7 +133,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:hint="GSTIN / Tax Number">
+                        android:hint="@string/profile_gstin_hint">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/profile_gstin_input"
@@ -146,7 +146,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:hint="Tagline">
+                        android:hint="@string/profile_tagline_hint">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/profile_tagline_input"
@@ -159,7 +159,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:hint="Extra Notes">
+                        android:hint="@string/profile_notes_hint">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/profile_notes_input"
@@ -173,7 +173,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:hint="UPI ID (for QR payment)">
+                        android:hint="@string/profile_upi_hint">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/profile_upi_id_input"
@@ -186,7 +186,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:hint="WhatsApp Thank You Note">
+                        android:hint="@string/profile_whatsapp_note_hint">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/profile_whatsapp_note_input"
@@ -200,7 +200,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
-                        android:text="Shop Logo (for PDF Bills)"
+                        android:text="@string/profile_logo_label"
                         android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
 
                     <LinearLayout
@@ -224,7 +224,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="16dp"
-                            android:text="Upload Logo"
+                            android:text="@string/profile_btn_upload"
                             app:icon="@drawable/ic_camera" />
                     </LinearLayout>
 
@@ -240,7 +240,7 @@
                             style="@style/Widget.Material3.Button.TextButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Clear" />
+                            android:text="@string/profile_btn_clear" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/profile_save_button"
@@ -248,7 +248,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
-                            android:text="Save Profile" />
+                            android:text="@string/profile_btn_save" />
                     </LinearLayout>
 
                 </LinearLayout>

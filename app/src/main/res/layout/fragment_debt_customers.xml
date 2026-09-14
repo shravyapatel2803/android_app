@@ -23,7 +23,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Debt Customers"
+                android:text="@string/debt_title"
                 android:textAppearance="@style/TextAppearance.Material3.TitleSmall" />
 
             <TextView
@@ -31,7 +31,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
-                android:text="0 customers | Rs 0.00"
+                android:text="@string/debt_summary_pattern"
                 android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
 
             <TextView
@@ -39,7 +39,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="No filters applied"
+                android:text="@string/debt_no_filters"
                 android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
 
             <LinearLayout
@@ -54,7 +54,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Message" />
+                    android:text="@string/debt_btn_message" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/debt_open_filters_button"
@@ -65,14 +65,14 @@
                     android:minHeight="38dp"
                     android:minWidth="0dp"
                     android:textSize="13sp"
-                    android:text="Filter" />
+                    android:text="@string/debt_btn_filter" />
             </LinearLayout>
 
             <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:hint="Search by name or village"
+                android:hint="@string/debt_search_hint"
                 app:endIconMode="clear_text">
 
                 <com.google.android.material.textfield.TextInputEditText

@@ -14,11 +14,13 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.FileProvider;
 import androidx.fragment.app.DialogFragment;
@@ -31,6 +33,7 @@ import com.example.billgenerator.adapters.DebtUpdateAdapter;
 import com.example.billgenerator.database.databaseSystem;
 import com.example.billgenerator.models.DebtUpdateItem;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.textfield.TextInputEditText;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -52,6 +55,9 @@ public class DebtHistoryDialogFragment extends DialogFragment {
     private String customerPhone = "";
     private TextView balanceText;
     private TextView emptyText;
+    private ProgressBar paymentProgressBar;
+    private TextView amountPaidText;
+    private TextView amountRemainingText;
 
     private final ActivityResultLauncher<Intent> addEntryLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -106,6 +112,11 @@ public class DebtHistoryDialogFragment extends DialogFragment {
         MaterialButton printButton = view.findViewById(R.id.debt_history_print_button);
         MaterialButton addEntryButton = view.findViewById(R.id.debt_history_add_entry_button);
         MaterialButton whatsappButton = view.findViewById(R.id.debt_history_whatsapp_button);
+        MaterialButton addPaymentButton = view.findViewById(R.id.debt_history_add_payment_button);
+
+        paymentProgressBar = view.findViewById(R.id.debt_payment_progress);
+        amountPaidText = view.findViewById(R.id.debt_amount_paid);
+        amountRemainingText = view.findViewById(R.id.debt_amount_remaining);
 
         if (customerId <= 0) {
             Toast.makeText(requireContext(), "Invalid customer", Toast.LENGTH_SHORT).show();
@@ -131,6 +142,55 @@ public class DebtHistoryDialogFragment extends DialogFragment {
         printButton.setOnClickListener(v -> openDebtHistoryPdfForPrint());
         addEntryButton.setOnClickListener(v -> openManualEntryScreen());
         whatsappButton.setOnClickListener(v -> shareDebtSummaryOnWhatsApp());
+        if (addPaymentButton != null) {
+            addPaymentButton.setOnClickListener(v -> showAddPaymentDialog());
+        }
+    }
+
+    private void showAddPaymentDialog() {
+        View view = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_add_payment, null);
+        TextInputEditText amountInput = view.findViewById(R.id.payment_amount_input);
+        TextInputEditText noteInput = view.findViewById(R.id.payment_note_input);
+
+        new AlertDialog.Builder(requireContext())
+                .setView(view)
+                .setPositiveButton("Save Payment", (dialog, which) -> {
+                    String amountStr = amountInput.getText().toString();
+                    if (!amountStr.isEmpty()) {
+                        double amount = Double.parseDouble(amountStr);
+                        String note = noteInput.getText().toString();
+                        processPartialPayment(amount, note);
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void processPartialPayment(double amount, String note) {
+        long billId = -1;
+        Cursor cursor = null;
+        try {
+            cursor = dbHelper.fetchDebtUpdatesForCustomer(customerId);
+            if (cursor != null && cursor.moveToFirst()) {
+                billId = cursor.getLong(cursor.getColumnIndexOrThrow("bill_id"));
+            }
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+
+        if (billId <= 0) {
+            Toast.makeText(requireContext(), "No active bill found to apply payment", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        dbHelper.insertDebtPayment(billId, amount);
+        dbHelper.updateCustomerDebt(customerId, -amount);
+        double newBalance = currentBalance - amount;
+        dbHelper.insertDebtUpdate(customerId, billId, -amount, newBalance, 0, amount, "", note);
+
+        Toast.makeText(requireContext(), "Payment of Rs " + amount + " saved", Toast.LENGTH_SHORT).show();
+        loadDebtUpdates();
+        updateHeaderViews();
     }
 
     @Override
@@ -147,6 +207,8 @@ public class DebtHistoryDialogFragment extends DialogFragment {
     private void loadDebtUpdates() {
         currentBalance = dbHelper.getCustomerDebt(customerId);
         updates.clear();
+        double totalPaid = 0;
+        double totalDebt = 0;
         Cursor cursor = null;
         try {
             cursor = dbHelper.fetchDebtUpdatesForCustomer(customerId);
@@ -161,10 +223,14 @@ public class DebtHistoryDialogFragment extends DialogFragment {
                 int noteCol = cursor.getColumnIndexOrThrow("note");
                 int createdCol = cursor.getColumnIndexOrThrow("created_at");
                 do {
+                    double change = cursor.getDouble(changeCol);
+                    if (change > 0) totalDebt += change;
+                    else totalPaid += Math.abs(change);
+
                     updates.add(new DebtUpdateItem(
                             cursor.getLong(idCol),
                             cursor.getLong(billCol),
-                            cursor.getDouble(changeCol),
+                            change,
                             cursor.getDouble(balanceCol),
                             cursor.getDouble(billedCol),
                             cursor.getDouble(paidCol),
@@ -179,7 +245,25 @@ public class DebtHistoryDialogFragment extends DialogFragment {
                 cursor.close();
             }
         }
+        updateDebtProgressUI(totalDebt, totalPaid);
         adapter.notifyDataSetChanged();
+    }
+
+    private void updateDebtProgressUI(double totalDebt, double totalPaid) {
+        if (paymentProgressBar != null) {
+            if (totalDebt > 0) {
+                int progress = (int) ((totalPaid / totalDebt) * 100);
+                paymentProgressBar.setProgress(progress);
+            } else {
+                paymentProgressBar.setProgress(0);
+            }
+        }
+        if (amountPaidText != null) {
+            amountPaidText.setText(String.format(Locale.getDefault(), "₹%.2f", totalPaid));
+        }
+        if (amountRemainingText != null) {
+            amountRemainingText.setText(String.format(Locale.getDefault(), "₹%.2f", Math.max(0, currentBalance)));
+        }
     }
 
     private void updateHeaderViews() {

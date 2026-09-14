@@ -30,7 +30,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Karigar Ledger"
+                    android:text="@string/worker_title"
                     android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium"
                     android:textColor="@color/white"
                     android:textStyle="bold" />
@@ -39,7 +39,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Track metal issued and received from workers."
+                    android:text="@string/worker_subtitle"
                     android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                     android:textColor="#B0C4DE" />
             </LinearLayout>

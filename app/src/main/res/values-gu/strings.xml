@@ -1,11 +1,196 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">બિલ જનરેટર</string>
+    <string name="app_subtitle">પ્રીમિયમ જ્વેલરી મેનેજમેન્ટ</string>
     <string name="nav_dashboard">ડેશબોર્ડ</string>
     <string name="nav_generate_bill">બિલ બનાવો</string>
     <string name="nav_bill_history">બિલ ઇતિહાસ</string>
     <string name="nav_customers">ગ્રાહકો</string>
     <string name="nav_stock">સ્ટોક</string>
+    <string name="nav_return_bill">રીટર્ન બિલ</string>
     <string name="nav_settings">સેટિંગ્સ</string>
-    <string name="tax_invoice">TAX INVOICE</string>
+
+    <string name="tax_invoice">ટેક્સ ઇનવોઇસ</string>
+    <string name="estimate_bill">અંદાજિત બિલ</string>
+    <string name="pdf_customer">ગ્રાહક</string>
+    <string name="pdf_date">તારીખ</string>
+    <string name="pdf_phone">ફોન</string>
+    <string name="pdf_no">ક્રમ</string>
+    <string name="pdf_product">વસ્તુનું નામ</string>
+    <string name="pdf_qty">નંગ</string>
+    <string name="pdf_weight">વજન</string>
+    <string name="pdf_subtotal">પેટા સરવાળો</string>
+    <string name="pdf_gst">GST</string>
+    <string name="pdf_total">કુલ</string>
+    <string name="pdf_terms_title">નિયમો અને શરતો:</string>
+    <string name="pdf_owner">માલિક</string>
+
+    <!-- Dashboard Strings -->
+    <string name="dashboard_title">બિઝનેસ ડેશબોર્ડ</string>
+    <string name="dashboard_subtitle">તમારી દુકાનના પ્રદર્શનની રીઅલ-ટાઇમ સમજ.</string>
+    <string name="dashboard_sales_trend">વેચાણ વલણ (છેલ્લા 7 દિવસ)</string>
+    <string name="dashboard_due_today">આજે બાકી</string>
+    <string name="dashboard_overdue">બાકી નીકળતા</string>
+    <string name="dashboard_total_debt_title">કુલ બાકી દેવું</string>
+    <string name="dashboard_priority_debtors">અગ્રતા ધરાવતા દેવાદારો</string>
+    <string name="dashboard_restore_pdfs">PDF માંથી રીસ્ટોર કરો</string>
+    <string name="dashboard_btn_debtors">દેવાદારો</string>
+    <string name="dashboard_btn_alerts">ચેતવણીઓ</string>
+
+    <!-- Bill Generator Strings -->
+    <string name="bill_gen_new_invoice">નવું ઇનવોઇસ</string>
+    <string name="bill_gen_header_subtitle">પ્રોફેશનલ બિલ બનાવવા માટે વિગતો પૂર્ણ કરો.</string>
+    <string name="bill_gen_customer_details">ગ્રાહકની વિગતો</string>
+    <string name="bill_gen_phone_hint">ફોન નંબર</string>
+    <string name="bill_gen_village_hint">ગામ / શહેર</string>
+    <string name="bill_gen_kyc_hint">ગ્રાહક આઈડી / કેવાયસી ફોટો લેવા માટે ટેપ કરો</string>
+    <string name="bill_gen_items_summary">વસ્તુઓનો સારાંશ</string>
+    <string name="bill_gen_btn_scan">સ્કેન</string>
+    <string name="bill_gen_btn_add_manual">મેન્યુઅલ ઉમેરો</string>
+    <string name="bill_gen_include_gst">GST નો સમાવેશ કરો</string>
+    <string name="bill_gen_gst_hint">GST %</string>
+    <string name="bill_gen_final_amount_hint">ચૂકવવાપાત્ર અંતિમ રકમ (₹)</string>
+    <string name="bill_gen_payment_returns">ચૂકવણી અને વળતર</string>
+    <string name="bill_gen_cash_payment">રોકડ ચુકવણી</string>
+    <string name="bill_gen_online_payment">ઓનલાઇન / UPI</string>
+    <string name="bill_gen_transaction_details">વ્યવહારની વિગતો</string>
+    <string name="bill_gen_include_return">જૂની ધાતુનું વળતર શામેલ કરો</string>
+    <string name="bill_gen_return_type_title">વળતર ધાતુનો પ્રકાર</string>
+    <string name="bill_gen_metal_gold">સોનું</string>
+    <string name="bill_gen_metal_silver">ચાંદી</string>
+    <string name="bill_gen_metal_other">અન્ય</string>
+    <string name="bill_gen_weight_hint">વજન (ગ્રામ)</string>
+    <string name="bill_gen_deduct_hint">બાદ કરો (₹)</string>
+    <string name="bill_gen_btn_add_return">બિલમાં વળતર ઉમેરો</string>
+    <string name="bill_gen_btn_finalize">સમીક્ષા કરો અને બિલ ફાઇનલ કરો</string>
+
+    <!-- Bill History Strings -->
+    <string name="bill_hist_title">ઇનવોઇસ ઇતિહાસ</string>
+    <string name="bill_hist_total_sales">કુલ વેચાણ</string>
+    <string name="bill_hist_collected">એકત્રિત</string>
+    <string name="bill_hist_filter_all">બધા બિલો</string>
+    <string name="bill_hist_filter_today">આજે</string>
+    <string name="bill_hist_filter_month">આ મહિને</string>
+    <string name="bill_hist_filter_unpaid">ફક્ત બાકી</string>
+
+    <!-- Empty States -->
+    <string name="empty_debt_title">બધું બરાબર છે!</string>
+    <string name="empty_debt_msg">અત્યારે કોઈ બાકી દેવું નથી. તમારા ગ્રાહકો અપ-ટુ-ડેટ છે.</string>
+    <string name="empty_debt_btn">દેવાદાર ગ્રાહકો જુઓ</string>
+
+    <!-- Customers Fragment -->
+    <string name="cust_title">ગ્રાહક ડિરેક્ટરી</string>
+    <string name="cust_search_hint">નામ અથવા ફોન દ્વારા શોધો...</string>
+    <string name="cust_add_new">નવો ગ્રાહક ઉમેરો</string>
+    <string name="cust_total_debt">કુલ દેવું: %s</string>
+    <string name="cust_total_debt_label">કુલ દેવું</string>
+    <string name="cust_clients_label">ગ્રાહકો</string>
+    <string name="cust_header_subtitle">ગ્રાહક પ્રોફાઇલ અને બાકી રકમનું સંચાલન કરો.</string>
+    <string name="cust_filter_all">બધા ગ્રાહકો</string>
+    <string name="cust_filter_debt">બાકી દેવું</string>
+    <string name="cust_filter_credit">ક્રેડિટ બેલેન્સ</string>
+    <string name="cust_filter_clear">કોઈ બેલેન્સ નથી</string>
+    <string name="cust_empty_title">હજુ સુધી કોઈ ગ્રાહક નથી</string>
+
+    <!-- Stock Management -->
+    <string name="stock_title">ઇન્વેન્ટરી મેનેજમેન્ટ</string>
+    <string name="stock_search_hint">વસ્તુઓ શોધો...</string>
+    <string name="stock_add_item">વસ્તુ ઉમેરો</string>
+    <string name="stock_filter_all">બધા</string>
+    <string name="stock_filter_available">ઉપલબ્ધ</string>
+    <string name="stock_filter_sold">વેચાયેલ</string>
+    <string name="stock_metal_gold">સોનું</string>
+    <string name="stock_metal_silver">ચાંદી</string>
+    <string name="stock_summary_title">ઇન્વેન્ટરી સારાંશ</string>
+    <string name="stock_label_total">કુલ</string>
+    <string name="stock_label_in">હાજર</string>
+    <string name="stock_label_sold">વેચાયેલ</string>
+    <string name="stock_filter_status">બધી સ્થિતિ</string>
+    <string name="stock_filter_types">બધા પ્રકાર</string>
+    <string name="stock_filter_weights">બધા વજન</string>
+
+    <!-- Notifications -->
+    <string name="notif_title">ચેતવણીઓ અને સૂચનાઓ</string>
+    <string name="notif_empty">બધું શાંત છે! કોઈ નવી ચેતવણીઓ નથી.</string>
+    <string name="notif_clear_all">બધું સાફ કરો</string>
+    <string name="notif_header_subtitle">સિસ્ટમ એલર્ટ અને દેવાની રિમાઇન્ડર્સનો ઇતિહાસ.</string>
+
+    <!-- Stats -->
+    <string name="stats_title">પ્રદર્શન વિશ્લેષણ</string>
+    <string name="stats_total_sales">કુલ વેચાણ</string>
+    <string name="stats_profit">અંદાજિત નફો</string>
+    <string name="stats_expenses">ખર્ચ</string>
+    <string name="stats_period_daily">દૈનિક</string>
+    <string name="stats_period_monthly">માસિક</string>
+    <string name="stats_period_yearly">વાર્ષિક</string>
+    <string name="stats_header_subtitle">તમારી દુકાનની વૃદ્ધિ માટે ડેટા-આધારિત સમજ.</string>
+    <string name="stats_btn_select_period">સમયગાળો પસંદ કરો</string>
+    <string name="stats_btn_export">નિકાસ કરો</string>
+    <string name="stats_label_selected">પસંદ કરેલ: %s</string>
+    <string name="stats_card_invoices">ઇનવોઇસ</string>
+    <string name="stats_card_clients">વિશિષ્ટ ગ્રાહકો</string>
+    <string name="stats_card_stock">હાજર સ્ટોક</string>
+    <string name="stats_card_revenue">ચોખ્ખી આવક</string>
+    <string name="stats_chart_title">આવક પ્રદર્શન વલણ</string>
+    <string name="stats_insights_title">અદ્યતન પ્રદર્શન આંતરદૃષ્ટિ</string>
+    <string name="stats_avg_bill">સરેરાશ બિલ મૂલ્ય: %s</string>
+    <string name="stats_collection_rate">ઉઘરાણી કાર્યક્ષમતા: %s</string>
+    <string name="stats_pending_period">સમયગાળામાં બાકી: %s</string>
+    <string name="stats_top_customer">ટોચના ગ્રાહક: %s</string>
+    <string name="stats_top_spend">ટોચના ગ્રાહક ખર્ચ: %s</string>
+    <string name="stats_metal_mix">વેચાણ મિશ્રણ: સોનું %1$d | ચાંદી %2$d | અન્ય %3$d</string>
+
+    <!-- Debt Customers -->
+    <string name="debt_title">દેવું સંચાલન</string>
+    <string name="debt_summary_pattern">%1$d ગ્રાહકો | %2$s</string>
+    <string name="debt_no_filters">કોઈ ફિલ્ટર લાગુ નથી</string>
+    <string name="debt_btn_message">સંદેશ</string>
+    <string name="debt_btn_filter">ફિલ્ટર</string>
+    <string name="debt_search_hint">નામ અથવા ગામ દ્વારા શોધો</string>
+    <string name="debt_total_outstanding">કુલ બાકી</string>
+    <string name="debt_btn_remind">રિમાઇન્ડર મોકલો</string>
+    <string name="debt_due_date">બાકી તારીખ: %s</string>
+
+    <!-- Collection Mode -->
+    <string name="coll_title">કલેક્શન મોડ</string>
+    <string name="coll_subtitle">તમારા વર્તમાન સ્થાનની નજીકના દેવાદાર ગ્રાહકો શોધો</string>
+    <string name="coll_btn_location">મારું લોકેશન વાપરો</string>
+    <string name="coll_btn_refresh">રિફ્રેશ</string>
+    <string name="coll_range_hint">શોધ મર્યાદા (km)</string>
+    <string name="coll_btn_apply">લાગુ કરો</string>
+    <string name="coll_status_not_detected">લોકેશન મળ્યું નથી</string>
+    <string name="coll_summary_pattern">%d ગ્રાહકો નજીકમાં છે</string>
+    <string name="coll_tab_customers">ગ્રાહકો</string>
+    <string name="coll_tab_locations">સ્થળો</string>
+    <string name="coll_empty_cust">નજીકમાં કોઈ દેવાદાર ગ્રાહકો મળ્યા નથી</string>
+    <string name="coll_empty_loc">બતાવવા માટે કોઈ સ્થાન નથી</string>
+
+    <!-- Shop Profile -->
+    <string name="profile_title">દુકાન પ્રોફાઇલ</string>
+    <string name="profile_subtitle">બિલિંગ, શેરિંગ અને બ્રાન્ડિંગ માટે તમારી દુકાનની વિગતો સ્ટોર કરો.</string>
+    <string name="profile_name_hint">દુકાનનું નામ</string>
+    <string name="profile_owner_hint">માલિકનું નામ</string>
+    <string name="profile_phone_hint">ફોન નંબર</string>
+    <string name="profile_whatsapp_hint">વોટ્સએપ નંબર</string>
+    <string name="profile_address_hint">દુકાનનું સરનામું</string>
+    <string name="profile_gstin_hint">GSTIN / ટેક્સ નંબર</string>
+    <string name="profile_tagline_hint">ટેગલાઇન</string>
+    <string name="profile_notes_hint">વધારાની નોંધો</string>
+    <string name="profile_upi_hint">UPI ID (QR ચુકવણી માટે)</string>
+    <string name="profile_whatsapp_note_hint">વોટ્સએપ આભાર સંદેશ</string>
+    <string name="profile_logo_label">દુકાનનો લોગો (PDF બિલ માટે)</string>
+    <string name="profile_btn_upload">લોગો અપલોડ કરો</string>
+    <string name="profile_btn_clear">સાફ કરો</string>
+    <string name="profile_btn_save">પ્રોફાઇલ સાચવો</string>
+
+    <!-- Karigar Ledger -->
+    <string name="worker_title">કારીગર લેજર</string>
+    <string name="worker_subtitle">કારીગરો પાસેથી આપેલ અને મેળવેલ ધાતુને ટ્રૅક કરો.</string>
+    <string name="worker_add_new">કારીગર ઉમેરો</string>
+    <string name="worker_balance">બેલેન્સ: %s</string>
+
+    <!-- Suppliers -->
+    <string name="supplier_title">સપ્લાયર્સ</string>
+    <string name="supplier_subtitle">તમારા ઉત્પાદન સ્ત્રોતો અને વેપાર ભાગીદારોનું સંચાલન કરો.</string>
+    <string name="supplier_add_new">સપ્લાયર ઉમેરો</string>
 </resources>

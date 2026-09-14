@@ -33,7 +33,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Customers"
+                    android:text="@string/nav_customers"
                     android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium"
                     android:textColor="@color/white"
                     android:textStyle="bold" />
@@ -42,7 +42,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Manage client profiles and outstanding balances."
+                    android:text="@string/cust_header_subtitle"
                     android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                     android:textColor="#B0C4DE" />
 
@@ -69,7 +69,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Clients"
+                            android:text="@string/cust_clients_label"
                             android:textColor="#B0C4DE"
                             android:textAppearance="@style/TextAppearance.Material3.LabelSmall" />
                     </LinearLayout>
@@ -90,7 +90,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Total Debt"
+                            android:text="@string/cust_total_debt_label"
                             android:textColor="#B0C4DE"
                             android:textAppearance="@style/TextAppearance.Material3.LabelSmall" />
                     </LinearLayout>
@@ -118,28 +118,28 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:checked="true"
-                    android:text="All Clients" />
+                    android:text="@string/cust_filter_all" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_customer_debt"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Outstanding Debt" />
+                    android:text="@string/cust_filter_debt" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_customer_credit"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Credit Balances" />
+                    android:text="@string/cust_filter_credit" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_customer_clear"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="No Balance" />
+                    android:text="@string/cust_filter_clear" />
             </com.google.android.material.chip.ChipGroup>
         </HorizontalScrollView>
 

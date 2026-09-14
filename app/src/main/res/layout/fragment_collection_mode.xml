@@ -10,7 +10,7 @@
         android:id="@+id/collection_mode_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Collection Mode"
+        android:text="@string/coll_title"
         android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
         android:textStyle="bold" />
 
@@ -19,7 +19,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="Find debt customers near your current location"
+        android:text="@string/coll_subtitle"
         android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
 
     <LinearLayout
@@ -33,7 +33,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Use My Location" />
+            android:text="@string/coll_btn_location" />
 
         <Space
             android:layout_width="8dp"
@@ -45,7 +45,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Refresh" />
+            android:text="@string/coll_btn_refresh" />
     </LinearLayout>
 
     <LinearLayout
@@ -59,7 +59,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:hint="Search range (km)">
+            android:hint="@string/coll_range_hint">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/collection_mode_range_input"
@@ -78,7 +78,7 @@
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Apply" />
+            android:text="@string/coll_btn_apply" />
     </LinearLayout>
 
     <TextView
@@ -86,7 +86,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="Location not detected"
+        android:text="@string/coll_status_not_detected"
         android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
 
     <TextView
@@ -94,7 +94,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:text="0 customers nearby"
+        android:text="@string/coll_summary_pattern"
         android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
 
     <ProgressBar
@@ -114,11 +114,11 @@
         <com.google.android.material.tabs.TabItem
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Customers" />
+            android:text="@string/coll_tab_customers" />
         <com.google.android.material.tabs.TabItem
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Locations" />
+            android:text="@string/coll_tab_locations" />
     </com.google.android.material.tabs.TabLayout>
 
     <FrameLayout
@@ -146,7 +146,7 @@
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:padding="16dp"
-                android:text="No nearby debt customers found"
+                android:text="@string/coll_empty_cust"
                 android:visibility="gone" />
         </LinearLayout>
 
@@ -178,7 +178,7 @@
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:padding="16dp"
-                android:text="No locations to display"
+                android:text="@string/coll_empty_loc"
                 android:visibility="gone" />
         </LinearLayout>
     </FrameLayout>

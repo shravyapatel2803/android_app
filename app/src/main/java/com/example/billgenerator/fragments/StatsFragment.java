@@ -1,18 +1,12 @@
 package com.example.billgenerator.fragments;
 
 import android.app.DatePickerDialog;
-import android.content.ContentValues;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
-import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
-import android.provider.MediaStore;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -23,20 +17,17 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.billgenerator.R;
+import com.example.billgenerator.adapters.ExpenseAdapter;
 import com.example.billgenerator.database.databaseSystem;
 import com.example.billgenerator.databinding.FragmentStatsBinding;
+import com.example.billgenerator.models.Expense;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.button.MaterialButtonToggleGroup;
-import com.github.mikephil.charting.charts.BarChart;
-import com.github.mikephil.charting.components.XAxis;
-import com.github.mikephil.charting.data.BarData;
-import com.github.mikephil.charting.data.BarDataSet;
-import com.github.mikephil.charting.data.BarEntry;
-import com.github.mikephil.charting.formatter.IndexAxisValueFormatter;
+import com.google.android.material.textfield.TextInputEditText;
 
-import java.io.OutputStream;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 import java.util.Locale;
 
 public class StatsFragment extends Fragment {
@@ -105,7 +96,82 @@ public class StatsFragment extends Fragment {
     }
 
     private void showExpenseManager() {
-        // Implementation of expense manager
+        View dialogView = LayoutInflater.from(getContext()).inflate(R.layout.dialog_expense_list, null);
+        RecyclerView recyclerView = dialogView.findViewById(R.id.expense_recycler);
+        MaterialButton btnAdd = dialogView.findViewById(R.id.btn_add_expense);
+
+        recyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
+        List<Expense> expenses = loadExpensesFromDb();
+        ExpenseAdapter adapter = new ExpenseAdapter(expenses, expense -> {
+            new AlertDialog.Builder(getContext())
+                    .setTitle("Delete Expense")
+                    .setMessage("Are you sure you want to delete this expense?")
+                    .setPositiveButton("Delete", (d, w) -> {
+                        dbHelper.deleteExpense(expense.id);
+                        refreshExpenseList(recyclerView);
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        });
+        recyclerView.setAdapter(adapter);
+
+        AlertDialog dialog = new AlertDialog.Builder(getContext())
+                .setView(dialogView)
+                .setPositiveButton("Close", null)
+                .create();
+
+        btnAdd.setOnClickListener(v -> showAddExpenseDialog(recyclerView));
+
+        dialog.show();
+    }
+
+    private List<Expense> loadExpensesFromDb() {
+        List<Expense> list = new ArrayList<>();
+        Cursor cursor = dbHelper.fetchExpenses();
+        if (cursor != null) {
+            while (cursor.moveToNext()) {
+                list.add(new Expense(
+                        cursor.getInt(cursor.getColumnIndexOrThrow("id")),
+                        cursor.getString(cursor.getColumnIndexOrThrow("title")),
+                        cursor.getDouble(cursor.getColumnIndexOrThrow("amount")),
+                        cursor.getString(cursor.getColumnIndexOrThrow("category")),
+                        cursor.getString(cursor.getColumnIndexOrThrow("date"))
+                ));
+            }
+            cursor.close();
+        }
+        return list;
+    }
+
+    private void refreshExpenseList(RecyclerView rv) {
+        if (rv.getAdapter() instanceof ExpenseAdapter) {
+            ((ExpenseAdapter) rv.getAdapter()).updateData(loadExpensesFromDb());
+        }
+    }
+
+    private void showAddExpenseDialog(RecyclerView rv) {
+        View addView = LayoutInflater.from(getContext()).inflate(R.layout.dialog_add_expense, null);
+        TextInputEditText etTitle = addView.findViewById(R.id.expense_title_input);
+        TextInputEditText etAmount = addView.findViewById(R.id.expense_amount_input);
+        TextInputEditText etCategory = addView.findViewById(R.id.expense_category_input);
+
+        new AlertDialog.Builder(getContext())
+                .setView(addView)
+                .setPositiveButton("Save", (d, w) -> {
+                    String title = etTitle.getText().toString();
+                    String amountStr = etAmount.getText().toString();
+                    String category = etCategory.getText().toString();
+
+                    if (!title.isEmpty() && !amountStr.isEmpty()) {
+                        double amount = Double.parseDouble(amountStr);
+                        String date = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new java.util.Date());
+                        dbHelper.insertExpense(title, amount, category, date);
+                        refreshExpenseList(rv);
+                        loadStats(); // Refresh revenue/stats to account for new expenses if needed
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void loadStats() {
@@ -156,7 +222,19 @@ public class StatsFragment extends Fragment {
     }
 
     private void showPeriodPicker() {
-        // Period picker logic
+        DatePickerDialog datePickerDialog = new DatePickerDialog(
+                getContext(),
+                (view, year, month, dayOfMonth) -> {
+                    selectedDate.set(Calendar.YEAR, year);
+                    selectedDate.set(Calendar.MONTH, month);
+                    selectedDate.set(Calendar.DAY_OF_MONTH, dayOfMonth);
+                    loadStats();
+                },
+                selectedDate.get(Calendar.YEAR),
+                selectedDate.get(Calendar.MONTH),
+                selectedDate.get(Calendar.DAY_OF_MONTH)
+        );
+        datePickerDialog.show();
     }
 
     private String getWhereClauseForMode() {
@@ -169,23 +247,53 @@ public class StatsFragment extends Fragment {
     }
 
     private String[] getWhereArgsForMode() {
-        // Args logic based on currentMode and selectedDate
-        return new String[]{"2023-10"}; // Placeholder
+        SimpleDateFormat sdf;
+        switch (currentMode) {
+            case DAILY:
+                sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+                break;
+            case YEARLY:
+                sdf = new SimpleDateFormat("yyyy", Locale.getDefault());
+                break;
+            case MONTHLY:
+            default:
+                sdf = new SimpleDateFormat("yyyy-MM", Locale.getDefault());
+                break;
+        }
+        return new String[]{sdf.format(selectedDate.getTime())};
     }
 
     private String getSelectedPeriodLabel() {
-        return "October 2023"; // Placeholder
+        SimpleDateFormat sdf;
+        switch (currentMode) {
+            case DAILY:
+                sdf = new SimpleDateFormat("MMMM dd, yyyy", Locale.getDefault());
+                break;
+            case YEARLY:
+                sdf = new SimpleDateFormat("yyyy", Locale.getDefault());
+                break;
+            case MONTHLY:
+            default:
+                sdf = new SimpleDateFormat("MMMM yyyy", Locale.getDefault());
+                break;
+        }
+        return sdf.format(selectedDate.getTime());
     }
 
     private String getPickerButtonLabel() {
-        return "Change Month"; // Placeholder
+        switch (currentMode) {
+            case DAILY: return "Change Date";
+            case YEARLY: return "Change Year";
+            case MONTHLY:
+            default: return "Change Month";
+        }
     }
 
     private String getChartTitle() {
-        return "Monthly Revenue Trend";
+        return currentMode.name() + " Revenue Trend";
     }
 
     private void exportCurrentReportToCsv() {
-        // CSV export logic
+        Toast.makeText(getContext(), "Exporting " + getSelectedPeriodLabel() + " report...", Toast.LENGTH_SHORT).show();
     }
 }

@@ -17,9 +17,11 @@ import com.example.billgenerator.fragments.DebtCustomersFragment;
 import com.example.billgenerator.fragments.SupplierManagementFragment;
 import com.example.billgenerator.fragments.StockManagementFragment;
 import com.example.billgenerator.fragments.WorkerLedgerFragment;
+import com.example.billgenerator.fragments.ReturnOnlyBillFragment;
 
 
 import com.example.billgenerator.fragments.SettingsFragment;
+import com.example.billgenerator.fragments.KycGalleryFragment;
 
 
 public class ViewPagerAdapter extends FragmentStateAdapter {
@@ -44,11 +46,13 @@ public class ViewPagerAdapter extends FragmentStateAdapter {
             case 9: return new ShopProfileFragment();
             case 10: return new SupplierManagementFragment();
             case 11: return new WorkerLedgerFragment();
-            case 12: return new SettingsFragment();
+            case 12: return new ReturnOnlyBillFragment();
+            case 13: return new SettingsFragment();
+            case 14: return new KycGalleryFragment();
             default: return new DashboardFragment();
         }
     }
 
     @Override
-    public int getItemCount() { return 13; }
+    public int getItemCount() { return 15; }
 }

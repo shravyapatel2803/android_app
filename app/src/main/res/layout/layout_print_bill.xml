@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/print_root"
+    android:layout_width="384px"
+    android:layout_height="wrap_content"
+    android:background="@android:color/white"
+    android:orientation="vertical"
+    android:padding="10px">
+
+    <TextView
+        android:id="@+id/shop_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="SHOP NAME"
+        android:textColor="@android:color/black"
+        android:textSize="32px"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/shop_address"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="Address Line 1"
+        android:textColor="@android:color/black"
+        android:textSize="22px" />
+
+    <TextView
+        android:id="@+id/shop_phone"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="Ph: 1234567890"
+        android:textColor="@android:color/black"
+        android:textSize="22px" />
+
+    <TextView
+        android:id="@+id/shop_gstin"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="GSTIN: 27ABCDE1234F1Z5"
+        android:textColor="@android:color/black"
+        android:textSize="20px"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="2px"
+        android:layout_marginVertical="10px"
+        android:background="@android:color/black" />
+
+    <TextView
+        android:id="@+id/bill_id"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Bill ID: #001"
+        android:textColor="@android:color/black"
+        android:textSize="24px" />
+
+    <TextView
+        android:id="@+id/bill_type_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="TAX INVOICE"
+        android:gravity="center"
+        android:textColor="@android:color/black"
+        android:textSize="24px"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/bill_date"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Date: 01/01/2024"
+        android:textColor="@android:color/black"
+        android:textSize="24px" />
+
+    <TextView
+        android:id="@+id/customer_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Cust: Customer Name"
+        android:textColor="@android:color/black"
+        android:textSize="24px" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="2px"
+        android:layout_marginVertical="10px"
+        android:background="@android:color/black" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Item Name"
+            android:textStyle="bold"
+            android:textColor="@android:color/black"
+            android:textSize="24px" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Weight"
+            android:textStyle="bold"
+            android:textColor="@android:color/black"
+            android:textSize="24px" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/items_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+
+    <LinearLayout
+        android:id="@+id/return_section"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="2px"
+            android:layout_marginVertical="5px"
+            android:background="@android:color/black" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="RETURN ITEMS:"
+            android:textColor="@android:color/black"
+            android:textSize="20px"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/return_items_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="2px"
+        android:layout_marginVertical="10px"
+        android:background="@android:color/black" />
+
+    <!-- Summary Details -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Billed Amount:"
+            android:textColor="@android:color/black"
+            android:textSize="22px" />
+        <TextView
+            android:id="@+id/billed_amount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Rs. 0.00"
+            android:textColor="@android:color/black"
+            android:textSize="22px" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/deduction_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Less Returns:"
+            android:textColor="@android:color/black"
+            android:textSize="22px" />
+        <TextView
+            android:id="@+id/deduction_amount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="- Rs. 0.00"
+            android:textColor="@android:color/black"
+            android:textSize="22px" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5px"
+        android:orientation="horizontal">
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="FINAL TOTAL:"
+            android:textColor="@android:color/black"
+            android:textSize="28px"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/total_amount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Rs. 0.00"
+            android:textColor="@android:color/black"
+            android:textSize="28px"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1px"
+        android:layout_marginVertical="5px"
+        android:background="@android:color/black" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Amount Paid:"
+            android:textColor="@android:color/black"
+            android:textSize="24px"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/paid_amount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Rs. 0.00"
+            android:textColor="@android:color/black"
+            android:textSize="24px"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/remaining_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Balance Remaining:"
+            android:textColor="@android:color/black"
+            android:textSize="24px" />
+        <TextView
+            android:id="@+id/remaining_amount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Rs. 0.00"
+            android:textColor="@android:color/black"
+            android:textSize="24px" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/payment_breakdown_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5px"
+        android:text="Cash: Rs. 0.00, Online: Rs. 0.00"
+        android:textColor="@android:color/black"
+        android:textSize="18px"
+        android:visibility="gone" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="30px"
+        android:gravity="center"
+        android:text="THANK YOU!"
+        android:textColor="@android:color/black"
+        android:textSize="28px"
+        android:textStyle="bold" />
+
+</LinearLayout>

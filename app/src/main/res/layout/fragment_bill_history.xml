@@ -31,7 +31,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Invoices History"
+                    android:text="@string/bill_hist_title"
                     android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium"
                     android:textColor="@color/white"
                     android:textStyle="bold" />
@@ -50,7 +50,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Total Sales"
+                            android:text="@string/bill_hist_total_sales"
                             android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
                             android:textColor="#B0C4DE" />
                         <TextView
@@ -71,7 +71,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Collected"
+                            android:text="@string/bill_hist_collected"
                             android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
                             android:textColor="#B0C4DE" />
                         <TextView
@@ -106,7 +106,7 @@
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="All Bills"
+                    android:text="@string/bill_hist_filter_all"
                     android:checked="true" />
 
                 <com.google.android.material.chip.Chip
@@ -114,21 +114,21 @@
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Today" />
+                    android:text="@string/bill_hist_filter_today" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_bill_filter_month"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="This Month" />
+                    android:text="@string/bill_hist_filter_month" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_bill_filter_debt"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Unpaid Only" />
+                    android:text="@string/bill_hist_filter_unpaid" />
             </com.google.android.material.chip.ChipGroup>
         </HorizontalScrollView>
 

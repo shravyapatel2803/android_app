@@ -1,6 +1,7 @@
 package com.example.billgenerator.fragments;
 
 import android.app.Dialog;
+import android.util.Log;
 import android.database.Cursor;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -31,6 +32,11 @@ import com.google.mlkit.vision.barcode.common.Barcode;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanner;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import androidx.core.content.ContextCompat;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 
 import com.example.billgenerator.adapters.item_recycler_adapter_stocks;
 import com.example.billgenerator.models.item_recycler_model_stocks;
@@ -81,13 +87,22 @@ public class StockManagementFragment extends Fragment {
     private final String[] typeOptions = new String[]{"All Types", "Gold", "Silver", "Other"};
     private final String[] weightOptions = new String[]{"All Weights", "Light (<5g)", "5-20g", "Heavy (>20g)"};
 
+    private final ActivityResultLauncher<String> cameraPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
+                if (isGranted) {
+                    Toast.makeText(getContext(), "Camera ready! Tap scan icon again.", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(getContext(), "Camera permission is required for scanning.", Toast.LENGTH_SHORT).show();
+                }
+            });
+
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         GmsBarcodeScannerOptions options = new GmsBarcodeScannerOptions.Builder()
-                .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
+                .setBarcodeFormats(Barcode.FORMAT_QR_CODE, Barcode.FORMAT_CODE_128, Barcode.FORMAT_EAN_13, Barcode.FORMAT_UPC_A)
                 .enableAutoZoom()
                 .build();
         scanner = GmsBarcodeScanning.getClient(requireContext(), options);
@@ -317,10 +332,22 @@ public class StockManagementFragment extends Fragment {
 
         if (barcodeLayout != null) {
             barcodeLayout.setEndIconOnClickListener(v -> {
+                if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
+                    return;
+                }
                 if (scanner != null) {
                     scanner.startScan()
                             .addOnSuccessListener(barcode -> {
                                 if (editBarcode != null) editBarcode.setText(barcode.getRawValue());
+                            })
+                            .addOnFailureListener(e -> {
+                                Log.e(TAG, "Barcode scanning failed", e);
+                                int errorCode = -1;
+                                if (e instanceof com.google.android.gms.common.api.ApiException) {
+                                    errorCode = ((com.google.android.gms.common.api.ApiException) e).getStatusCode();
+                                }
+                                Toast.makeText(getContext(), "Scanner failed (Code " + errorCode + ")", Toast.LENGTH_SHORT).show();
                             });
                 }
             });
@@ -377,10 +404,22 @@ public class StockManagementFragment extends Fragment {
 
         if (barcodeLayout != null) {
             barcodeLayout.setEndIconOnClickListener(v -> {
+                if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
+                    return;
+                }
                 if (scanner != null) {
                     scanner.startScan()
                             .addOnSuccessListener(barcode -> {
                                 if (editBarcode != null) editBarcode.setText(barcode.getRawValue());
+                            })
+                            .addOnFailureListener(e -> {
+                                Log.e(TAG, "Barcode scanning failed", e);
+                                int errorCode = -1;
+                                if (e instanceof com.google.android.gms.common.api.ApiException) {
+                                    errorCode = ((com.google.android.gms.common.api.ApiException) e).getStatusCode();
+                                }
+                                Toast.makeText(getContext(), "Scanner failed (Code " + errorCode + ")", Toast.LENGTH_SHORT).show();
                             });
                 }
             });

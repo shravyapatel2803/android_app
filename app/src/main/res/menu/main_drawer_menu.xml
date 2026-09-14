@@ -23,6 +23,10 @@
             android:icon="@android:drawable/ic_menu_sort_by_size"
             android:title="Stock" />
         <item
+            android:id="@+id/nav_return_bill"
+            android:icon="@android:drawable/ic_menu_revert"
+            android:title="@string/nav_return_bill" />
+        <item
             android:id="@+id/nav_notifications"
             android:icon="@android:drawable/ic_dialog_info"
             android:title="Notifications" />
@@ -54,5 +58,9 @@
             android:id="@+id/nav_settings"
             android:icon="@android:drawable/ic_menu_preferences"
             android:title="Settings" />
+        <item
+            android:id="@+id/nav_kyc_gallery"
+            android:icon="@android:drawable/ic_menu_camera"
+            android:title="KYC Gallery" />
     </group>
 </menu>

@@ -41,7 +41,6 @@ public class PdfUtils {
 
     public static File generateBillPdf(Context context, int billId) throws IOException {
         databaseSystem dbHelper = new databaseSystem(context);
-        LayoutInflater inflater = LayoutInflater.from(context);
         Cursor billCursor = dbHelper.getBillDetails(billId);
         
         if (billCursor == null || !billCursor.moveToFirst()) {
@@ -54,7 +53,7 @@ public class PdfUtils {
             double gstPercent = billCursor.getDouble(billCursor.getColumnIndexOrThrow("gst_percent"));
             String paymentMode = billCursor.getString(billCursor.getColumnIndexOrThrow("payment_mode"));
 
-            // Load font size and PDF language from settings
+            // Load settings
             SharedPreferences settingsPrefs = context.getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
             String pdfLang = settingsPrefs.getString("pdf_language", "English");
             
@@ -68,8 +67,9 @@ public class PdfUtils {
             config.setLocale(pdfLocale);
             Context pdfContext = context.createConfigurationContext(config);
 
-            // NEW LOGIC: Use Professional/GST layout if Online/UPI is selected OR GST is applied
-            boolean isGstBill = (gstPercent > 0.001) || "Online / UPI".equalsIgnoreCase(paymentMode);
+            // NEW LOGIC: Use Professional/GST layout if bill type is GST
+            String dbBillType = billCursor.getString(billCursor.getColumnIndexOrThrow("bill_type"));
+            boolean isGstBill = "GST".equalsIgnoreCase(dbBillType) || "GST Bill".equalsIgnoreCase(dbBillType);
 
             int layoutResId = isGstBill ? R.layout.professional_bill_layout : R.layout.estimate_bill_layout;
             billView = LayoutInflater.from(pdfContext).inflate(layoutResId, null);
@@ -91,42 +91,53 @@ public class PdfUtils {
             TextView gstAmount = billView.findViewById(R.id.gst_amount_textview);
             TextView totalAmount = billView.findViewById(R.id.total_amount_textview);
             TextView paymentSummary = billView.findViewById(R.id.payment_summary_textview);
-            TextView debtDueDate = billView.findViewById(R.id.debt_due_date_textview);
-            TextView returnItemInfo = billView.findViewById(R.id.return_item_textview);
+            TextView termsView = billView.findViewById(R.id.terms_conditions_textview);
             android.widget.ImageView logoView = billView.findViewById(R.id.shop_logo_imageview);
 
-            applyShopProfileToBillHeader(context, shopNameView, shopMetaLine1, shopMetaLine2, shopTagline, shopGstin, logoView);
+            applyShopProfileToBillHeader(pdfContext, shopNameView, shopMetaLine1, shopMetaLine2, shopTagline, shopGstin, logoView);
+
+            if (termsView != null) {
+                String terms = settingsPrefs.getString("pdf_terms", "1. Goods once sold will not be taken back.\n2. Interest @18% will be charged if not paid within 30 days.");
+                termsView.setText(terms);
+            }
 
             if (isGstBill) {
-                billTitle.setText("Tax Invoice");
+                billTitle.setText(pdfContext.getString(R.string.tax_invoice));
                 gstLayout.setVisibility(View.VISIBLE);
                 double subTotalAmt = totalAmt / (1 + (gstPercent / 100));
                 double gstAmt = totalAmt - subTotalAmt;
                 subtotal.setText(currencyFormat.format(subTotalAmt));
-                gstLabel.setText(String.format(Locale.getDefault(), "GST (%.2f%%)", gstPercent));
+                gstLabel.setText(String.format(pdfLocale, "%s (%.2f%%)", pdfContext.getString(R.string.pdf_gst), gstPercent));
                 gstAmount.setText(currencyFormat.format(gstAmt));
-                if (invoiceNo != null) invoiceNo.setText(String.format(Locale.getDefault(), "INV-%05d", billId));
+                if (invoiceNo != null) invoiceNo.setText(String.format(pdfLocale, "INV-%05d", billId));
             } else {
-                billTitle.setText("Estimate Bill");
+                billTitle.setText(pdfContext.getString(R.string.estimate_bill));
                 gstLayout.setVisibility(View.GONE);
                 subtotal.setText(currencyFormat.format(totalAmt));
-                if (invoiceNo != null) invoiceNo.setText(String.format(Locale.getDefault(), "EST-%05d", billId));
+                if (invoiceNo != null) invoiceNo.setText(String.format(pdfLocale, "EST-%05d", billId));
             }
 
             customerName.setText(safeText(billCursor.getString(billCursor.getColumnIndexOrThrow("name"))));
-            billDate.setText(formatPdfInvoiceDate(billCursor.getString(billCursor.getColumnIndexOrThrow("bill_date"))));
-            customerPhone.setText("Phone: " + safeText(billCursor.getString(billCursor.getColumnIndexOrThrow("phone"))));
+            billDate.setText(formatPdfInvoiceDate(billCursor.getString(billCursor.getColumnIndexOrThrow("bill_date")), pdfLocale));
+            customerPhone.setText(String.format(pdfLocale, "%s: %s", pdfContext.getString(R.string.pdf_phone), safeText(billCursor.getString(billCursor.getColumnIndexOrThrow("phone")))));
             totalAmount.setText(currencyFormat.format(totalAmt));
 
             double debtAmount = billCursor.getDouble(billCursor.getColumnIndexOrThrow("debt_amount"));
             int billedAmountIndex = billCursor.getColumnIndex("billed_amount");
             int paidAmountIndex = billCursor.getColumnIndex("paid_amount");
+            int paymentDetailsIndex = billCursor.getColumnIndex("payment_details");
             double billedAmount = billedAmountIndex != -1 ? billCursor.getDouble(billedAmountIndex) : totalAmt;
             double paidAmount = paidAmountIndex != -1 ? billCursor.getDouble(paidAmountIndex) : Math.max(0.0, totalAmt - debtAmount);
+            String paymentDetails = paymentDetailsIndex != -1 ? billCursor.getString(paymentDetailsIndex) : "";
 
             if (paymentSummary != null) {
-                paymentSummary.setText(String.format(Locale.getDefault(), "Billed: %s | Paid: %s | Debt: %s",
-                        currencyFormat.format(billedAmount), currencyFormat.format(paidAmount), currencyFormat.format(debtAmount)));
+                String summary = String.format(pdfLocale, "Billed: %s | Paid: %s | Debt: %s",
+                        currencyFormat.format(billedAmount), currencyFormat.format(paidAmount), currencyFormat.format(debtAmount));
+                
+                if (paymentDetails != null && !paymentDetails.isEmpty()) {
+                    summary += "\n(" + paymentDetails + ")";
+                }
+                paymentSummary.setText(summary);
             }
 
             itemsContainer.removeAllViews();
@@ -134,14 +145,34 @@ public class PdfUtils {
             if (itemCursor != null && itemCursor.moveToFirst()) {
                 int serialNo = 1;
                 do {
-                    View itemRow = inflater.inflate(R.layout.pdf_bill_item_row, itemsContainer, false);
+                    View itemRow = LayoutInflater.from(pdfContext).inflate(R.layout.pdf_bill_item_row, itemsContainer, false);
                     ((TextView)itemRow.findViewById(R.id.row_no_textview)).setText(String.valueOf(serialNo++));
                     ((TextView)itemRow.findViewById(R.id.row_name_textview)).setText(itemCursor.getString(itemCursor.getColumnIndexOrThrow("name")));
                     ((TextView)itemRow.findViewById(R.id.row_qty_textview)).setText("1");
-                    ((TextView)itemRow.findViewById(R.id.row_weight_textview)).setText(String.format(Locale.getDefault(), "%.3f g", itemCursor.getDouble(itemCursor.getColumnIndexOrThrow("weight"))));
+                    ((TextView)itemRow.findViewById(R.id.row_weight_textview)).setText(String.format(pdfLocale, "%.3f g", itemCursor.getDouble(itemCursor.getColumnIndexOrThrow("weight"))));
                     itemsContainer.addView(itemRow);
                 } while (itemCursor.moveToNext());
                 itemCursor.close();
+            }
+
+            // Load return items
+            Cursor returnCursor = dbHelper.getReturnItemsForBill(billId);
+            if (returnCursor != null && returnCursor.moveToFirst()) {
+                int serialNo = itemsContainer.getChildCount() + 1;
+                do {
+                    View itemRow = LayoutInflater.from(pdfContext).inflate(R.layout.pdf_bill_item_row, itemsContainer, false);
+                    String rType = returnCursor.getString(returnCursor.getColumnIndexOrThrow("return_type"));
+                    double rWeight = returnCursor.getDouble(returnCursor.getColumnIndexOrThrow("return_weight"));
+                    
+                    ((TextView)itemRow.findViewById(R.id.row_no_textview)).setText(String.valueOf(serialNo++));
+                    ((TextView)itemRow.findViewById(R.id.row_name_textview)).setText("Return: " + rType);
+                    ((TextView)itemRow.findViewById(R.id.row_qty_textview)).setText("1");
+                    ((TextView)itemRow.findViewById(R.id.row_weight_textview)).setText(String.format(pdfLocale, "%.3f g", rWeight));
+                    
+                    // Optional: mark as negative weight or similar if needed
+                    itemsContainer.addView(itemRow);
+                } while (returnCursor.moveToNext());
+                returnCursor.close();
             }
 
         } finally {
@@ -181,7 +212,6 @@ public class PdfUtils {
             } catch (SecurityException se) {
                 Log.e(TAG, "Permission denied for shop logo URI: " + logoUriStr, se);
                 logoView.setVisibility(View.GONE);
-                // Clear the invalid URI from prefs to avoid repeated crashes if it wasn't caught
                 prefs.edit().remove("shop_logo_uri").apply();
             } catch (Exception e) {
                 Log.e(TAG, "Error loading shop logo for PDF", e);
@@ -190,7 +220,7 @@ public class PdfUtils {
         }
 
         if (metaLine1 != null) {
-            metaLine1.setText("Owner: " + owner + " | Phone: " + phone);
+            metaLine1.setText(String.format("%s: %s | %s: %s", context.getString(R.string.pdf_owner), owner, context.getString(R.string.pdf_phone), phone));
             metaLine1.setVisibility(View.VISIBLE);
         }
         
@@ -236,10 +266,10 @@ public class PdfUtils {
         return pdfFile;
     }
 
-    private static String formatPdfInvoiceDate(String dateStr) {
+    private static String formatPdfInvoiceDate(String dateStr, Locale locale) {
         if (dateStr == null) return "NA";
-        SimpleDateFormat inputFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
-        SimpleDateFormat outputFormat = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault());
+        SimpleDateFormat inputFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", locale);
+        SimpleDateFormat outputFormat = new SimpleDateFormat("dd MMM yyyy", locale);
         try {
             Date date = inputFormat.parse(dateStr);
             if (date != null) return outputFormat.format(date);

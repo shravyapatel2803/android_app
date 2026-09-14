@@ -37,7 +37,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Business Analytics"
+                        android:text="@string/stats_title"
                         android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium"
                         android:textColor="@color/white"
                         android:textStyle="bold" />
@@ -46,7 +46,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Data-driven insights for your shop's growth."
+                        android:text="@string/stats_header_subtitle"
                         android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                         android:textColor="#B0C4DE" />
                 </LinearLayout>
@@ -78,21 +78,21 @@
                             style="@style/Widget.Material3.Button.OutlinedButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Daily" />
+                            android:text="@string/stats_period_daily" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/stats_monthly_button"
                             style="@style/Widget.Material3.Button.OutlinedButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Monthly" />
+                            android:text="@string/stats_period_monthly" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/stats_yearly_button"
                             style="@style/Widget.Material3.Button.OutlinedButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Yearly" />
+                            android:text="@string/stats_period_yearly" />
                     </com.google.android.material.button.MaterialButtonToggleGroup>
 
                     <LinearLayout
@@ -107,7 +107,7 @@
                             android:layout_height="56dp"
                             android:layout_marginEnd="8dp"
                             android:layout_weight="1"
-                            android:text="Select Period"
+                            android:text="@string/stats_btn_select_period"
                             app:cornerRadius="12dp"
                             app:icon="@drawable/ic_receipt" />
 
@@ -118,7 +118,7 @@
                             android:layout_height="56dp"
                             android:layout_marginEnd="8dp"
                             android:layout_weight="1"
-                            android:text="Expenses"
+                            android:text="@string/stats_expenses"
                             app:cornerRadius="12dp"
                             app:icon="@drawable/ic_inventory" />
 
@@ -127,7 +127,7 @@
                             style="@style/Widget.Material3.Button.ElevatedButton"
                             android:layout_width="wrap_content"
                             android:layout_height="56dp"
-                            android:text="Export"
+                            android:text="@string/stats_btn_export"
                             app:backgroundTint="?attr/colorSecondary"
                             android:textColor="@color/white"
                             app:cornerRadius="12dp" />
@@ -169,7 +169,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Invoices"
+                            android:text="@string/bill_gen_btn_finalize"
                             android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
                         <TextView
                             android:id="@+id/stats_total_bills"
@@ -197,7 +197,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Unique Clients"
+                            android:text="@string/stats_card_clients"
                             android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
                         <TextView
                             android:id="@+id/stats_total_customers"
@@ -224,7 +224,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Stock On-Hand"
+                            android:text="@string/stats_card_stock"
                             android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
                         <TextView
                             android:id="@+id/stats_total_stock"
@@ -251,7 +251,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Net Revenue"
+                            android:text="@string/stats_card_revenue"
                             android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
                         <TextView
                             android:id="@+id/stats_total_revenue"
@@ -282,7 +282,7 @@
                         android:id="@+id/stats_chart_title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Revenue Performance Trend"
+                        android:text="@string/stats_chart_title"
                         android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                         android:textColor="?attr/colorPrimary"
                         android:textStyle="bold" />
@@ -311,7 +311,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Advanced Performance Insights"
+                        android:text="@string/stats_insights_title"
                         android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                         android:textColor="?attr/colorPrimary"
                         android:textStyle="bold" />

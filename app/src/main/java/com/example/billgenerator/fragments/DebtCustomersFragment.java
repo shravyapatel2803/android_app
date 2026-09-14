@@ -306,7 +306,8 @@ public class DebtCustomersFragment extends Fragment {
     }
 
     private void openDebtHistory(DebtCustomerItem item) {
-        // Assume DebtHistoryDialogFragment is already updated or implemented
+        DebtHistoryDialogFragment dialog = DebtHistoryDialogFragment.newInstance(item.customerId, item.name);
+        dialog.show(getChildFragmentManager(), "DebtHistoryDialogFragment");
     }
 
     private void showTemplateCustomizationDialog() {

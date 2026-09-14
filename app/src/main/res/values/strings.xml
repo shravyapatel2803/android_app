@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Bill Generator</string>
+    <string name="app_subtitle">Premium Jewelry Management</string>
     <string name="generateBillButton">Generate Bill</string>
     <string name="StockManagementButton">Stock Management</string>
     <string name="customerName">Customer Name</string>
@@ -20,4 +21,195 @@
     <!-- TODO: Remove or change this placeholder text -->
     <string name="hello_blank_fragment">Hello blank fragment</string>
     <string name="tax_invoice">TAX INVOICE</string>
+    <string name="estimate_bill">Estimate Bill</string>
+    <string name="pdf_customer">Customer</string>
+    <string name="pdf_date">Date</string>
+    <string name="pdf_phone">Phone</string>
+    <string name="pdf_no">No</string>
+    <string name="pdf_product">Product Name</string>
+    <string name="pdf_qty">Qty</string>
+    <string name="pdf_weight">Weight</string>
+    <string name="pdf_subtotal">Subtotal</string>
+    <string name="pdf_gst">GST</string>
+    <string name="pdf_total">Total</string>
+    <string name="pdf_terms_title">Terms &amp; Conditions:</string>
+    <string name="pdf_owner">Owner</string>
+
+    <!-- Dashboard Strings -->
+    <string name="dashboard_title">Business Dashboard</string>
+    <string name="dashboard_subtitle">Real-time insights into your shop\'s performance.</string>
+    <string name="dashboard_sales_trend">Sales Trend (Last 7 Days)</string>
+    <string name="dashboard_due_today">Due Today</string>
+    <string name="dashboard_overdue">Overdue</string>
+    <string name="dashboard_total_debt_title">Total Outstanding Debt</string>
+    <string name="dashboard_priority_debtors">Priority Debtors</string>
+    <string name="dashboard_restore_pdfs">Restore from PDFs</string>
+    <string name="dashboard_btn_debtors">Debtors</string>
+    <string name="dashboard_btn_alerts">Alerts</string>
+
+    <!-- Bill Generator Strings -->
+    <string name="bill_gen_new_invoice">New Invoice</string>
+    <string name="bill_gen_header_subtitle">Complete details to generate a professional bill.</string>
+    <string name="bill_gen_customer_details">Customer Details</string>
+    <string name="bill_gen_phone_hint">Phone Number</string>
+    <string name="bill_gen_village_hint">Village / City</string>
+    <string name="bill_gen_kyc_hint">Tap to capture Customer ID / KYC Photo</string>
+    <string name="bill_gen_items_summary">Items Summary</string>
+    <string name="bill_gen_btn_scan">Scan</string>
+    <string name="bill_gen_btn_add_manual">Add Manual</string>
+    <string name="bill_gen_include_gst">Include GST</string>
+    <string name="bill_gen_gst_hint">GST %</string>
+    <string name="bill_gen_final_amount_hint">Final Amount to Pay (₹)</string>
+    <string name="bill_gen_payment_returns">Payment &amp; Returns</string>
+    <string name="bill_gen_cash_payment">Cash Payment</string>
+    <string name="bill_gen_online_payment">Online / UPI</string>
+    <string name="bill_gen_transaction_details">Transaction Details</string>
+    <string name="bill_gen_include_return">Include Old metal return</string>
+    <string name="bill_gen_return_type_title">Return Metal Type</string>
+    <string name="bill_gen_metal_gold">Gold</string>
+    <string name="bill_gen_metal_silver">Silver</string>
+    <string name="bill_gen_metal_other">Other</string>
+    <string name="bill_gen_weight_hint">Weight (g)</string>
+    <string name="bill_gen_deduct_hint">Deduct (₹)</string>
+    <string name="bill_gen_btn_add_return">Add Return to Bill</string>
+    <string name="bill_gen_btn_finalize">Review &amp; Finalize Bill</string>
+
+    <!-- Bill History Strings -->
+    <string name="bill_hist_title">Invoices History</string>
+    <string name="bill_hist_total_sales">Total Sales</string>
+    <string name="bill_hist_collected">Collected</string>
+    <string name="bill_hist_filter_all">All Bills</string>
+    <string name="bill_hist_filter_today">Today</string>
+    <string name="bill_hist_filter_month">This Month</string>
+    <string name="bill_hist_filter_unpaid">Unpaid Only</string>
+
+    <!-- Empty States -->
+    <string name="empty_debt_title">All clear!</string>
+    <string name="empty_debt_msg">No outstanding debts right now. Your customers are up to date.</string>
+    <string name="empty_debt_btn">View Debt Customers</string>
+
+    <!-- Customers Fragment -->
+    <string name="cust_title">Customer Directory</string>
+    <string name="cust_search_hint">Search by name or phone...</string>
+    <string name="cust_add_new">Add Customer</string>
+    <string name="cust_total_debt">Total Debt: %s</string>
+    <string name="cust_total_debt_label">Total Debt</string>
+    <string name="cust_clients_label">Clients</string>
+    <string name="cust_header_subtitle">Manage client profiles and outstanding balances.</string>
+    <string name="cust_filter_all">All Clients</string>
+    <string name="cust_filter_debt">Outstanding Debt</string>
+    <string name="cust_filter_credit">Credit Balances</string>
+    <string name="cust_filter_clear">No Balance</string>
+    <string name="cust_empty_title">No customers yet</string>
+
+    <!-- Stock Management -->
+    <string name="stock_title">Inventory Management</string>
+    <string name="stock_search_hint">Search items...</string>
+    <string name="stock_add_item">Add Item</string>
+    <string name="stock_filter_all">All</string>
+    <string name="stock_filter_available">Available</string>
+    <string name="stock_filter_sold">Sold</string>
+    <string name="stock_metal_gold">Gold</string>
+    <string name="stock_metal_silver">Silver</string>
+    <string name="stock_summary_title">Inventory Summary</string>
+    <string name="stock_label_total">Total</string>
+    <string name="stock_label_in">In</string>
+    <string name="stock_label_sold">Sold</string>
+    <string name="stock_filter_status">All Status</string>
+    <string name="stock_filter_types">All Types</string>
+    <string name="stock_filter_weights">All Weights</string>
+
+    <!-- Notifications -->
+    <string name="notif_title">Alerts &amp; Notifications</string>
+    <string name="notif_empty">All quiet here! No new alerts.</string>
+    <string name="notif_clear_all">Clear All</string>
+    <string name="notif_header_subtitle">History of system alerts and debt reminders.</string>
+
+    <!-- Stats -->
+    <string name="stats_title">Performance Analytics</string>
+    <string name="stats_total_sales">Total Sales</string>
+    <string name="stats_profit">Est. Profit</string>
+    <string name="stats_expenses">Expenses</string>
+    <string name="stats_period_daily">Daily</string>
+    <string name="stats_period_monthly">Monthly</string>
+    <string name="stats_period_yearly">Yearly</string>
+    <string name="stats_header_subtitle">Data-driven insights for your shop\'s growth.</string>
+    <string name="stats_btn_select_period">Select Period</string>
+    <string name="stats_btn_export">Export</string>
+    <string name="stats_label_selected">Selected: %s</string>
+    <string name="stats_card_invoices">Invoices</string>
+    <string name="stats_card_clients">Unique Clients</string>
+    <string name="stats_card_stock">Stock On-Hand</string>
+    <string name="stats_card_revenue">Net Revenue</string>
+    <string name="stats_chart_title">Revenue Performance Trend</string>
+    <string name="stats_insights_title">Advanced Performance Insights</string>
+    <string name="stats_avg_bill">Avg bill value: %s</string>
+    <string name="stats_collection_rate">Collection efficiency: %s</string>
+    <string name="stats_pending_period">Pending in period: %s</string>
+    <string name="stats_top_customer">Top customer: %s</string>
+    <string name="stats_top_spend">Top customer spend: %s</string>
+    <string name="stats_metal_mix">Items sold mix: Gold %1$d | Silver %2$d | Other %3$d</string>
+
+    <!-- Debt Customers -->
+    <string name="debt_title">Debt Management</string>
+    <string name="debt_summary_pattern">%1$d customers | %2$s</string>
+    <string name="debt_no_filters">No filters applied</string>
+    <string name="debt_btn_message">Message</string>
+    <string name="debt_btn_filter">Filter</string>
+    <string name="debt_search_hint">Search by name or village</string>
+    <string name="debt_total_outstanding">Total Outstanding</string>
+    <string name="debt_btn_remind">Send Reminder</string>
+    <string name="debt_due_date">Due: %s</string>
+
+    <!-- Collection Mode -->
+    <string name="coll_title">Collection Mode</string>
+    <string name="coll_subtitle">Find debt customers near your current location</string>
+    <string name="coll_btn_location">Use My Location</string>
+    <string name="coll_btn_refresh">Refresh</string>
+    <string name="coll_range_hint">Search range (km)</string>
+    <string name="coll_btn_apply">Apply</string>
+    <string name="coll_status_not_detected">Location not detected</string>
+    <string name="coll_summary_pattern">%d customers nearby</string>
+    <string name="coll_tab_customers">Customers</string>
+    <string name="coll_tab_locations">Locations</string>
+    <string name="coll_empty_cust">No nearby debt customers found</string>
+    <string name="coll_empty_loc">No locations to display</string>
+
+    <!-- Shop Profile -->
+    <string name="profile_title">Shop Profile</string>
+    <string name="profile_subtitle">Store your shop details for billing, sharing, and branding.</string>
+    <string name="profile_name_hint">Shop Name</string>
+    <string name="profile_owner_hint">Owner Name</string>
+    <string name="profile_phone_hint">Phone Number</string>
+    <string name="profile_whatsapp_hint">WhatsApp Number</string>
+    <string name="profile_address_hint">Shop Address</string>
+    <string name="profile_gstin_hint">GSTIN / Tax Number</string>
+    <string name="profile_tagline_hint">Tagline</string>
+    <string name="profile_notes_hint">Extra Notes</string>
+    <string name="profile_upi_hint">UPI ID (for QR payment)</string>
+    <string name="profile_whatsapp_note_hint">WhatsApp Thank You Note</string>
+    <string name="profile_logo_label">Shop Logo (for PDF Bills)</string>
+    <string name="profile_btn_upload">Upload Logo</string>
+    <string name="profile_btn_clear">Clear</string>
+    <string name="profile_btn_save">Save Profile</string>
+
+    <!-- Karigar Ledger -->
+    <string name="worker_title">Karigar Ledger</string>
+    <string name="worker_subtitle">Track metal issued and received from workers.</string>
+    <string name="worker_add_new">Add Karigar</string>
+    <string name="worker_balance">Balance: %s</string>
+
+    <!-- Suppliers -->
+    <string name="supplier_title">Suppliers</string>
+    <string name="supplier_subtitle">Manage your product sources and trade partners.</string>
+    <string name="supplier_add_new">Add Supplier</string>
+
+    <!-- Navigation Drawer -->
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_generate_bill">Generate Bill</string>
+    <string name="nav_bill_history">Bill History</string>
+    <string name="nav_customers">Customers</string>
+    <string name="nav_stock">Stock</string>
+    <string name="nav_return_bill">Return Bill</string>
+    <string name="nav_settings">Settings</string>
 </resources>

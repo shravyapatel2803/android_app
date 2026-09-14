@@ -14,6 +14,10 @@ import android.view.MenuItem;
 import android.view.View;
 import android.widget.Toast;
 
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.concurrent.TimeUnit;
+
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -65,7 +69,7 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
     private boolean isAuthenticated = false;
     private static boolean isAuthenticatedForSession = false;
     private static final String TAG = "MainActivity";
-    private static final int REQUEST_POST_NOTIFICATIONS = 2201;
+    private static final int REQUEST_ALL_PERMISSIONS = 2202;
     private int pendingDestinationIndex = -1;
 
     private final ActivityResultLauncher<Intent> backupLauncher = registerForActivityResult(
@@ -198,7 +202,7 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
         applyPendingNavigationRequest();
 
         scheduleDebtReminderWorker();
-        requestNotificationPermissionIfNeeded();
+        requestPermissionsIfNeeded();
     }
 
     private void handleLaunchIntent(Intent intent) {
@@ -249,7 +253,9 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
         if (destination == 9) return R.id.nav_shop_profile;
         if (destination == 10) return R.id.nav_suppliers;
         if (destination == 11) return R.id.nav_worker_ledger;
-        if (destination == 12) return R.id.nav_settings;
+        if (destination == 12) return R.id.nav_return_bill;
+        if (destination == 13) return R.id.nav_settings;
+        if (destination == 14) return R.id.nav_kyc_gallery;
         return R.id.nav_dashboard;
     }
 
@@ -439,12 +445,20 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
     }
 
     private void scheduleDebtReminderWorker() {
-        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime nextRun = now.withHour(9).withMinute(0).withSecond(0).withNano(0);
-        if (!nextRun.isAfter(now)) {
-            nextRun = nextRun.plusDays(1);
+        Calendar now = Calendar.getInstance();
+        Calendar nextRun = (Calendar) now.clone();
+        nextRun.set(Calendar.HOUR_OF_DAY, 9);
+        nextRun.set(Calendar.MINUTE, 0);
+        nextRun.set(Calendar.SECOND, 0);
+        nextRun.set(Calendar.MILLISECOND, 0);
+
+        if (!nextRun.after(now)) {
+            nextRun.add(Calendar.DAY_OF_YEAR, 1);
         }
-        long initialDelayMinutes = Duration.between(now, nextRun).toMinutes();
+
+        long diffMillis = nextRun.getTimeInMillis() - now.getTimeInMillis();
+        long initialDelayMinutes = diffMillis / (1000 * 60);
+
         if (initialDelayMinutes < 1) {
             initialDelayMinutes = 1;
         }
@@ -457,22 +471,64 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
                 .enqueueUniquePeriodicWork("debt_due_reminder_work", ExistingPeriodicWorkPolicy.UPDATE, reminderRequest);
     }
 
-    private void requestNotificationPermissionIfNeeded() {
+    private void requestPermissionsIfNeeded() {
+        ArrayList<String> permissionsToRequest = new ArrayList<>();
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this, new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQUEST_POST_NOTIFICATIONS);
+                permissionsToRequest.add(android.Manifest.permission.POST_NOTIFICATIONS);
             }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
+                permissionsToRequest.add(android.Manifest.permission.BLUETOOTH_SCAN);
+            }
+            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                permissionsToRequest.add(android.Manifest.permission.BLUETOOTH_CONNECT);
+            }
+        } else {
+            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.BLUETOOTH) != PackageManager.PERMISSION_GRANTED) {
+                permissionsToRequest.add(android.Manifest.permission.BLUETOOTH);
+            }
+            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.BLUETOOTH_ADMIN) != PackageManager.PERMISSION_GRANTED) {
+                permissionsToRequest.add(android.Manifest.permission.BLUETOOTH_ADMIN);
+            }
+        }
+
+        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            permissionsToRequest.add(android.Manifest.permission.ACCESS_FINE_LOCATION);
+        }
+
+        if (!permissionsToRequest.isEmpty()) {
+            ActivityCompat.requestPermissions(this, permissionsToRequest.toArray(new String[0]), REQUEST_ALL_PERMISSIONS);
         }
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQUEST_POST_NOTIFICATIONS) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                Toast.makeText(this, "Notifications enabled", Toast.LENGTH_SHORT).show();
-            } else {
+        if (requestCode == REQUEST_ALL_PERMISSIONS) {
+            boolean bluetoothDenied = false;
+            boolean notificationsDenied = false;
+
+            for (int i = 0; i < permissions.length; i++) {
+                if (permissions[i].equals(android.Manifest.permission.POST_NOTIFICATIONS) && grantResults[i] != PackageManager.PERMISSION_GRANTED) {
+                    notificationsDenied = true;
+                }
+                if ((permissions[i].equals(android.Manifest.permission.BLUETOOTH_CONNECT) || 
+                     permissions[i].equals(android.Manifest.permission.BLUETOOTH_SCAN) ||
+                     permissions[i].equals(android.Manifest.permission.BLUETOOTH)) && 
+                    grantResults[i] != PackageManager.PERMISSION_GRANTED) {
+                    bluetoothDenied = true;
+                }
+            }
+
+            if (notificationsDenied) {
                 Toast.makeText(this, "Debt reminders will be saved in history, but alerts may not appear.", Toast.LENGTH_LONG).show();
+            }
+            if (bluetoothDenied) {
+                Toast.makeText(this, "Bluetooth printing will not work without permissions.", Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -508,8 +564,12 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
             destination = 10;
         } else if (itemId == R.id.nav_worker_ledger) {
             destination = 11;
-        } else if (itemId == R.id.nav_settings) {
+        } else if (itemId == R.id.nav_return_bill) {
             destination = 12;
+        } else if (itemId == R.id.nav_settings) {
+            destination = 13;
+        } else if (itemId == R.id.nav_kyc_gallery) {
+            destination = 14;
         }
         binding.viewPager.setCurrentItem(destination, false);
         if (binding.drawerLayout != null) {

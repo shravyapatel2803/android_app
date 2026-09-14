@@ -39,7 +39,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Inventory Summary"
+                        android:text="@string/stock_summary_title"
                         android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
                         android:textColor="@color/white" />
 
@@ -53,7 +53,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text=" Total"
+                        android:text="@string/stock_label_total"
                         android:textColor="#B0C4DE"
                         android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
                         android:layout_marginEnd="8dp"/>
@@ -68,7 +68,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text=" In"
+                        android:text="@string/stock_label_in"
                         android:textColor="#B0C4DE"
                         android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
                         android:layout_marginEnd="8dp"/>
@@ -83,7 +83,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text=" Sold"
+                        android:text="@string/stock_label_sold"
                         android:textColor="#B0C4DE"
                         android:textAppearance="@style/TextAppearance.Material3.LabelSmall" />
                 </LinearLayout>
@@ -111,7 +111,7 @@
                             android:paddingVertical="8dp"
                             android:textSize="12sp"
                             android:textColor="@color/white"
-                            android:text="All Status" />
+                            android:text="@string/stock_filter_status" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <com.google.android.material.textfield.TextInputLayout
@@ -131,7 +131,7 @@
                             android:paddingVertical="8dp"
                             android:textSize="12sp"
                             android:textColor="@color/white"
-                            android:text="All Types" />
+                            android:text="@string/stock_filter_types" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <com.google.android.material.textfield.TextInputLayout
@@ -151,7 +151,7 @@
                             android:paddingVertical="8dp"
                             android:textSize="12sp"
                             android:textColor="@color/white"
-                            android:text="All Weights" />
+                            android:text="@string/stock_filter_weights" />
                     </com.google.android.material.textfield.TextInputLayout>
                 </LinearLayout>
             </LinearLayout>
