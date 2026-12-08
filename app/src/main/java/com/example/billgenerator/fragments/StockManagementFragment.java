@@ -1,101 +1,146 @@
 package com.example.billgenerator.fragments;
 
+import android.Manifest;
 import android.app.Dialog;
-import android.util.Log;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.pdf.PdfDocument;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
+import android.util.Log;
 import android.view.LayoutInflater;
+import android.view.Menu;
+import android.view.MenuInflater;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ArrayAdapter;
-import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
-import androidx.core.view.MenuProvider;
-import androidx.lifecycle.Lifecycle;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.SearchView;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
+import androidx.core.view.MenuProvider;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.Lifecycle;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.billgenerator.R;
+import com.example.billgenerator.adapters.item_recycler_adapter_stocks;
 import com.example.billgenerator.database.databaseSystem;
 import com.example.billgenerator.databinding.FragmentStockManagementBinding;
+import com.example.billgenerator.models.item_recycler_model_stocks;
 import com.example.billgenerator.ui.UiAnimationHelper;
+import com.example.billgenerator.utils.StockAuditSession;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.mlkit.vision.barcode.common.Barcode;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanner;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
-import android.Manifest;
-import android.content.pm.PackageManager;
-import androidx.core.content.ContextCompat;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 
-import com.example.billgenerator.adapters.item_recycler_adapter_stocks;
-import com.example.billgenerator.models.item_recycler_model_stocks;
-
-// <-- Added necessary imports -->
-import android.view.Menu;
-import android.view.MenuInflater;
-import android.view.MenuItem;
-import android.content.ContentValues;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.pdf.PdfDocument;
-import android.net.Uri;
-import android.os.Build;
-import android.os.Environment;
-import android.provider.MediaStore;
-import androidx.appcompat.widget.SearchView;
-
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.List;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
-
-import android.os.Handler;
-import android.os.Looper;
 
 public class StockManagementFragment extends Fragment {
 
     private FragmentStockManagementBinding binding;
     private item_recycler_adapter_stocks adapter;
-    // Master list of all items
-    private ArrayList<item_recycler_model_stocks> itemList = new ArrayList<>();
-    // List displayed by the adapter (filtered)
-    private ArrayList<item_recycler_model_stocks> filteredItemList = new ArrayList<>();
+    private final ArrayList<item_recycler_model_stocks> itemList = new ArrayList<>();
+    private final ArrayList<item_recycler_model_stocks> filteredItemList = new ArrayList<>();
     private databaseSystem dbHelper;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private String queryFilter = "";
     private int statusFilter = 0; // 0=all, 1=available, 2=sold
     private int typeFilter = 0; // 0=all, 1=gold, 2=silver, 3=other
     private int weightFilter = 0; // 0=all, 1=<5g, 2=5-20g, 3=>20g
+    private int sortOption = 0; // 0=Default, 1=Weight High->Low, 2=Weight Low->High, 3=Name A->Z
     private GmsBarcodeScanner scanner;
+    private ToneGenerator auditBeepGenerator;
+    private SearchView activeSearchView;
     private static final String TAG = "StockManagementFragment";
-    private final String[] statusOptions = new String[]{"All", "Available", "Sold"};
-    private final String[] typeOptions = new String[]{"All Types", "Gold", "Silver", "Other"};
-    private final String[] weightOptions = new String[]{"All Weights", "Light (<5g)", "5-20g", "Heavy (>20g)"};
+
+    private String[] getTypeOptions() {
+        return new String[]{
+                getString(R.string.stock_type_all),
+                getString(R.string.stock_metal_gold),
+                getString(R.string.stock_metal_silver),
+                getString(R.string.bill_gen_metal_other)
+        };
+    }
+
+    private String[] getWeightOptions() {
+        return new String[]{
+                getString(R.string.stock_weight_all),
+                getString(R.string.stock_weight_light),
+                getString(R.string.stock_weight_medium),
+                getString(R.string.stock_weight_heavy)
+        };
+    }
+
+    private String[] getSortOptions() {
+        return new String[]{
+                getString(R.string.stock_sort_default),
+                getString(R.string.stock_sort_wt_desc),
+                getString(R.string.stock_sort_wt_asc),
+                getString(R.string.stock_sort_name_az)
+        };
+    }
+
+    private String getLocalizedMetalType(String rawType) {
+        if (rawType == null) return getString(R.string.bill_gen_metal_gold);
+        if ("Gold".equalsIgnoreCase(rawType.trim())) return getString(R.string.bill_gen_metal_gold);
+        if ("Silver".equalsIgnoreCase(rawType.trim())) return getString(R.string.bill_gen_metal_silver);
+        if ("Other".equalsIgnoreCase(rawType.trim())) return getString(R.string.bill_gen_metal_other);
+        return rawType;
+    }
 
     private final ActivityResultLauncher<String> cameraPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
                 if (isGranted) {
-                    Toast.makeText(getContext(), "Camera ready! Tap scan icon again.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(getContext(), R.string.toast_camera_ready, Toast.LENGTH_SHORT).show();
                 } else {
-                    Toast.makeText(getContext(), "Camera permission is required for scanning.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(getContext(), R.string.toast_camera_perm_required, Toast.LENGTH_SHORT).show();
                 }
             });
-
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -119,6 +164,11 @@ public class StockManagementFragment extends Fragment {
     public void onDestroyView() {
         super.onDestroyView();
         mainHandler.removeCallbacksAndMessages(null);
+        if (auditBeepGenerator != null) {
+            auditBeepGenerator.release();
+            auditBeepGenerator = null;
+        }
+        activeSearchView = null;
         binding = null;
     }
 
@@ -132,10 +182,13 @@ public class StockManagementFragment extends Fragment {
                 menuInflater.inflate(R.menu.maintain_menu, menu);
 
                 MenuItem searchItem = menu.findItem(R.id.action_search);
-                SearchView searchView = (SearchView) searchItem.getActionView();
-                if (searchView != null) {
-                    searchView.setQueryHint("Search by name or type...");
-                    searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
+                activeSearchView = (SearchView) searchItem.getActionView();
+                if (activeSearchView != null) {
+                    activeSearchView.setQueryHint(getString(R.string.stock_search_long_hint));
+                    if (!queryFilter.isEmpty()) {
+                        activeSearchView.setQuery(queryFilter, false);
+                    }
+                    activeSearchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
                         @Override public boolean onQueryTextSubmit(String query) {
                             filter(query);
                             return false;
@@ -150,8 +203,18 @@ public class StockManagementFragment extends Fragment {
 
             @Override
             public boolean onMenuItemSelected(@NonNull MenuItem menuItem) {
-                if (menuItem.getItemId() == R.id.action_generate_pdf) {
+                int id = menuItem.getItemId();
+                if (id == R.id.action_generate_pdf) {
                     generateStockPdf();
+                    return true;
+                } else if (id == R.id.action_stock_audit) {
+                    showStockAuditDialog();
+                    return true;
+                } else if (id == R.id.action_export_tag_sheet) {
+                    generateTagSheetPdf();
+                    return true;
+                } else if (id == R.id.action_export_csv) {
+                    exportStockCsv();
                     return true;
                 }
                 return false;
@@ -159,26 +222,27 @@ public class StockManagementFragment extends Fragment {
         }, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
 
         dbHelper = new databaseSystem(getContext());
-        
+
         setupRecyclerView();
         setupStockFilters();
         UiAnimationHelper.configureEmptyState(
                 binding.stockEmptyState.getRoot(),
                 R.drawable.ic_empty_inventory,
-                "Inventory is empty",
-                "Add your first gold or silver item to start tracking stock.",
-                "Add Item",
-                this::showAddItemDialog
+                getString(R.string.stock_empty_title),
+                getString(R.string.stock_empty_msg),
+                getString(R.string.stock_add_item),
+                () -> showAddItemDialog(null)
         );
-        loadItemsFromDB(); // Load initial data
+        loadItemsFromDB();
 
-        binding.fabAddStockItem.setOnClickListener(v -> showAddItemDialog());
+        binding.fabAddStockItem.setOnClickListener(v -> showAddItemDialog(null));
+        binding.stockScanSearchBtn.setOnClickListener(v -> scanBarcodeForSearch());
+        binding.stockAuditBtn.setOnClickListener(v -> showStockAuditDialog());
     }
 
     private void setupRecyclerView() {
         adapter = new item_recycler_adapter_stocks(requireContext(), filteredItemList, this);
-        
-        // Dynamic column count for tablets
+
         boolean isTablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
         if (isTablet) {
             binding.stockItemRecyclerView.setLayoutManager(new androidx.recyclerview.widget.GridLayoutManager(getContext(), 2));
@@ -188,6 +252,12 @@ public class StockManagementFragment extends Fragment {
 
         binding.stockItemRecyclerView.setAdapter(adapter);
         UiAnimationHelper.setupRecyclerViewAnimations(binding.stockItemRecyclerView);
+    }
+
+    public void onStockDataMutated() {
+        if (isAdded() && dbHelper != null) {
+            loadItemsFromDB();
+        }
     }
 
     private void loadItemsFromDB() {
@@ -226,77 +296,167 @@ public class StockManagementFragment extends Fragment {
         });
     }
 
-    // <-- Added: Filter logic -->
     private void filter(String text) {
+        if (binding == null) return;
         ArrayList<item_recycler_model_stocks> newFilteredList = new ArrayList<>();
         queryFilter = text == null ? "" : text;
-        String searchText = queryFilter.toLowerCase(Locale.getDefault());
+        String searchText = queryFilter.trim().toLowerCase(Locale.getDefault());
+
+        double filteredWeightSum = 0.0;
         for (item_recycler_model_stocks item : itemList) {
             String itemType = item.getType() == null ? "" : item.getType().toLowerCase(Locale.getDefault());
+            String itemBarcode = item.getBarcode() == null ? "" : item.getBarcode().toLowerCase(Locale.getDefault());
+            String itemName = item.getName() == null ? "" : item.getName().toLowerCase(Locale.getDefault());
             double weight = item.getWeight();
+
             boolean matchesStatus = statusFilter == 0
                     || (statusFilter == 1 && !item.isSold())
                     || (statusFilter == 2 && item.isSold());
 
             boolean matchesType = typeFilter == 0
-                || (typeFilter == 1 && itemType.contains("gold"))
-                || (typeFilter == 2 && itemType.contains("silver"))
-                || (typeFilter == 3 && !itemType.contains("gold") && !itemType.contains("silver"));
+                    || (typeFilter == 1 && itemType.contains("gold"))
+                    || (typeFilter == 2 && itemType.contains("silver"))
+                    || (typeFilter == 3 && !itemType.contains("gold") && !itemType.contains("silver"));
 
             boolean matchesWeight = weightFilter == 0
-                || (weightFilter == 1 && weight < 5.0)
-                || (weightFilter == 2 && weight >= 5.0 && weight <= 20.0)
-                || (weightFilter == 3 && weight > 20.0);
+                    || (weightFilter == 1 && weight < 5.0)
+                    || (weightFilter == 2 && weight >= 5.0 && weight <= 20.0)
+                    || (weightFilter == 3 && weight > 20.0);
 
             boolean matchesSearch = searchText.isEmpty()
-                    || item.getName().toLowerCase(Locale.getDefault()).contains(searchText)
-                || itemType.contains(searchText);
+                    || itemName.contains(searchText)
+                    || itemType.contains(searchText)
+                    || itemBarcode.contains(searchText);
+
             if (matchesStatus && matchesType && matchesWeight && matchesSearch) {
                 newFilteredList.add(item);
+                filteredWeightSum += weight;
             }
         }
 
+        applySort(newFilteredList);
+
         filteredItemList.clear();
         filteredItemList.addAll(newFilteredList);
-        
+
         if (adapter != null) {
-            adapter.notifyDataSetChanged(); // For filter results, whole set usually changes
+            adapter.notifyDataSetChanged();
             binding.stockItemRecyclerView.scheduleLayoutAnimation();
         }
+        binding.stockFilteredSummary.setText(filteredItemList.size() == 1
+                ? getString(R.string.stock_showing_one_fmt, 1, filteredWeightSum)
+                : getString(R.string.stock_showing_fmt, filteredItemList.size(), filteredWeightSum));
+
         UiAnimationHelper.setVisible(binding.stockEmptyState.getRoot(), filteredItemList.isEmpty());
     }
 
+    private void applySort(ArrayList<item_recycler_model_stocks> list) {
+        switch (sortOption) {
+            case 1: // Weight High -> Low
+                Collections.sort(list, (a, b) -> Double.compare(b.getWeight(), a.getWeight()));
+                break;
+            case 2: // Weight Low -> High
+                Collections.sort(list, Comparator.comparingDouble(item_recycler_model_stocks::getWeight));
+                break;
+            case 3: // Name A -> Z
+                Collections.sort(list, (a, b) -> {
+                    String na = a.getName() == null ? "" : a.getName();
+                    String nb = b.getName() == null ? "" : b.getName();
+                    return na.compareToIgnoreCase(nb);
+                });
+                break;
+            case 0:
+            default:
+                // Keep DB order (Available first, newest ID first)
+                break;
+        }
+    }
+
     private void setupStockFilters() {
-        binding.stockStatusDropdown.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_list_item_1, statusOptions));
-        binding.stockTypeDropdown.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_list_item_1, typeOptions));
-        binding.stockWeightDropdown.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_list_item_1, weightOptions));
-
-        binding.stockStatusDropdown.setText(statusOptions[statusFilter], false);
-        binding.stockTypeDropdown.setText(typeOptions[typeFilter], false);
-        binding.stockWeightDropdown.setText(weightOptions[weightFilter], false);
-
-        binding.stockStatusDropdown.setOnItemClickListener((parent, view, position, id) -> {
-            statusFilter = position;
+        binding.stockStatusChipGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            if (checkedIds == null || checkedIds.isEmpty()) {
+                statusFilter = 0;
+            } else {
+                int id = checkedIds.get(0);
+                if (id == R.id.chip_stock_available) {
+                    statusFilter = 1;
+                } else if (id == R.id.chip_stock_sold) {
+                    statusFilter = 2;
+                } else {
+                    statusFilter = 0;
+                }
+            }
             filter(queryFilter);
         });
 
-        binding.stockTypeDropdown.setOnItemClickListener((parent, view, position, id) -> {
-            typeFilter = position;
-            filter(queryFilter);
+        String[] typeOpts = getTypeOptions();
+        binding.chipStockMetal.setText(typeOpts[typeFilter] + " ▾");
+        binding.chipStockMetal.setOnClickListener(v -> {
+            String[] currentTypeOpts = getTypeOptions();
+            android.widget.PopupMenu popup = new android.widget.PopupMenu(requireContext(), v);
+            for (int i = 0; i < currentTypeOpts.length; i++) {
+                popup.getMenu().add(0, i, i, currentTypeOpts[i]);
+            }
+            popup.setOnMenuItemClickListener(item -> {
+                typeFilter = item.getItemId();
+                binding.chipStockMetal.setText(currentTypeOpts[typeFilter] + " ▾");
+                filter(queryFilter);
+                return true;
+            });
+            popup.show();
         });
 
-        binding.stockWeightDropdown.setOnItemClickListener((parent, view, position, id) -> {
-            weightFilter = position;
-            filter(queryFilter);
+        String[] weightOpts = getWeightOptions();
+        binding.chipStockWeight.setText(weightOpts[weightFilter] + " ▾");
+        binding.chipStockWeight.setOnClickListener(v -> {
+            String[] currentWeightOpts = getWeightOptions();
+            android.widget.PopupMenu popup = new android.widget.PopupMenu(requireContext(), v);
+            for (int i = 0; i < currentWeightOpts.length; i++) {
+                popup.getMenu().add(0, i, i, currentWeightOpts[i]);
+            }
+            popup.setOnMenuItemClickListener(item -> {
+                weightFilter = item.getItemId();
+                binding.chipStockWeight.setText(currentWeightOpts[weightFilter] + " ▾");
+                filter(queryFilter);
+                return true;
+            });
+            popup.show();
+        });
+
+        String[] sortOpts = getSortOptions();
+        binding.chipStockSort.setText(sortOpts[sortOption] + " ▾");
+        binding.chipStockSort.setOnClickListener(v -> {
+            String[] currentSortOpts = getSortOptions();
+            android.widget.PopupMenu popup = new android.widget.PopupMenu(requireContext(), v);
+            for (int i = 0; i < currentSortOpts.length; i++) {
+                popup.getMenu().add(0, i, i, currentSortOpts[i]);
+            }
+            popup.setOnMenuItemClickListener(item -> {
+                sortOption = item.getItemId();
+                binding.chipStockSort.setText(currentSortOpts[sortOption] + " ▾");
+                filter(queryFilter);
+                return true;
+            });
+            popup.show();
         });
     }
 
     private void refreshStockSummary() {
         int total = itemList.size();
         int sold = 0;
+        double availableGoldGrams = 0.0;
+        double availableSilverGrams = 0.0;
+
         for (item_recycler_model_stocks item : itemList) {
             if (item.isSold()) {
                 sold++;
+            } else {
+                String t = item.getType() == null ? "" : item.getType().toLowerCase(Locale.getDefault());
+                if (t.contains("gold")) {
+                    availableGoldGrams += item.getWeight();
+                } else if (t.contains("silver")) {
+                    availableSilverGrams += item.getWeight();
+                }
             }
         }
         int available = total - sold;
@@ -304,6 +464,52 @@ public class StockManagementFragment extends Fragment {
         binding.stockTotalCount.setText(String.valueOf(total));
         binding.stockAvailableCount.setText(String.valueOf(available));
         binding.stockSoldCount.setText(String.valueOf(sold));
+        binding.stockGoldWeight.setText(getString(R.string.stock_gold_in_stock_fmt, availableGoldGrams));
+        binding.stockSilverWeight.setText(getString(R.string.stock_silver_in_stock_fmt, availableSilverGrams));
+    }
+
+    private void scanBarcodeForSearch() {
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
+            return;
+        }
+        if (scanner == null) return;
+
+        scanner.startScan()
+                .addOnSuccessListener(barcode -> {
+                    if (!isAdded() || getContext() == null) return;
+                    String code = barcode.getRawValue();
+                    if (code == null || code.trim().isEmpty()) return;
+                    String trimmed = code.trim();
+
+                    item_recycler_model_stocks exactMatch = null;
+                    for (item_recycler_model_stocks item : itemList) {
+                        if (item.getBarcode() != null && item.getBarcode().trim().equalsIgnoreCase(trimmed)) {
+                            exactMatch = item;
+                            break;
+                        }
+                    }
+
+                    if (exactMatch != null) {
+                        if (activeSearchView != null) {
+                            activeSearchView.setIconified(false);
+                            activeSearchView.setQuery(trimmed, false);
+                        }
+                        filter(trimmed);
+                        showEditItemDialog(exactMatch);
+                    } else {
+                        new AlertDialog.Builder(requireContext())
+                                .setTitle(R.string.stock_barcode_not_found_title)
+                                .setMessage(getString(R.string.stock_barcode_not_found_msg, trimmed))
+                                .setPositiveButton(R.string.stock_add_item, (d, w) -> showAddItemDialog(trimmed))
+                                .setNegativeButton(R.string.action_cancel, null)
+                                .show();
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Barcode search scan failed", e);
+                    Toast.makeText(getContext(), R.string.toast_scan_cancelled, Toast.LENGTH_SHORT).show();
+                });
     }
 
     public void showEditItemDialog(item_recycler_model_stocks item) {
@@ -311,6 +517,11 @@ public class StockManagementFragment extends Fragment {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.add_item_dialog);
         UiAnimationHelper.applyDialogAnimations(dialog);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int width = Math.round(getResources().getDisplayMetrics().widthPixels * 0.92f);
+            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
 
         final TextView title = dialog.findViewById(R.id.dialog_title);
         final EditText editName = dialog.findViewById(R.id.edit_item_name);
@@ -320,7 +531,7 @@ public class StockManagementFragment extends Fragment {
         final RadioGroup typeGroup = dialog.findViewById(R.id.radio_group_type);
         Button saveButton = dialog.findViewById(R.id.save_item_button);
 
-        if (title != null) title.setText("Edit Stock Item");
+        if (title != null) title.setText(R.string.stock_edit_dialog_title);
         editName.setText(item.getName());
         editWeight.setText(String.valueOf(item.getWeight()));
         editBarcode.setText(item.getBarcode());
@@ -347,50 +558,64 @@ public class StockManagementFragment extends Fragment {
                                 if (e instanceof com.google.android.gms.common.api.ApiException) {
                                     errorCode = ((com.google.android.gms.common.api.ApiException) e).getStatusCode();
                                 }
-                                Toast.makeText(getContext(), "Scanner failed (Code " + errorCode + ")", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(getContext(), getString(R.string.toast_scanner_failed_fmt, errorCode), Toast.LENGTH_SHORT).show();
                             });
                 }
             });
         }
 
-        saveButton.setText("Update Item");
+        saveButton.setText(R.string.stock_update_item_btn);
         saveButton.setOnClickListener(v -> {
             String name = editName.getText().toString().trim();
             String weightStr = editWeight.getText().toString().trim();
             String barcode = editBarcode.getText().toString().trim();
             if (name.isEmpty() || weightStr.isEmpty()) {
-                Toast.makeText(getContext(), "Please fill all fields", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), R.string.toast_fill_all_fields, Toast.LENGTH_SHORT).show();
                 return;
             }
 
             try {
-                double weight = Double.parseDouble(weightStr);
+                double weight = Double.parseDouble(weightStr.replace(",", ""));
+                if (weight <= 0) {
+                    Toast.makeText(getContext(), R.string.toast_weight_positive, Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 int selectedTypeId = typeGroup.getCheckedRadioButtonId();
-                RadioButton selectedType = dialog.findViewById(selectedTypeId);
-                String type = selectedType.getText().toString();
+                if (selectedTypeId == -1) {
+                    Toast.makeText(getContext(), R.string.toast_select_metal_type, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                String type = (selectedTypeId == R.id.radio_gold) ? "Gold" : "Silver";
 
                 databaseSystem.databaseExecutor.execute(() -> {
                     dbHelper.updateItem(item.getId(), name, weight, type, barcode.isEmpty() ? null : barcode);
+                    GenerateBillFragment.invalidateStockCache();
 
                     mainHandler.post(() -> {
-                        Toast.makeText(getContext(), "Item updated!", Toast.LENGTH_SHORT).show();
+                        if (!isAdded()) return;
+                        Toast.makeText(getContext(), R.string.toast_item_updated, Toast.LENGTH_SHORT).show();
                         dialog.dismiss();
                         loadItemsFromDB();
                     });
                 });
             } catch (NumberFormatException e) {
-                Toast.makeText(getContext(), "Invalid weight format", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), R.string.toast_invalid_weight_format, Toast.LENGTH_SHORT).show();
             }
         });
 
         dialog.show();
     }
 
-    private void showAddItemDialog() {
+    private void showAddItemDialog(@Nullable String prefillBarcode) {
         final Dialog dialog = new Dialog(requireContext());
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.add_item_dialog);
         UiAnimationHelper.applyDialogAnimations(dialog);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int width = Math.round(getResources().getDisplayMetrics().widthPixels * 0.92f);
+            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
 
         final TextView title = dialog.findViewById(R.id.dialog_title);
         final EditText editName = dialog.findViewById(R.id.edit_item_name);
@@ -400,7 +625,10 @@ public class StockManagementFragment extends Fragment {
         final RadioGroup typeGroup = dialog.findViewById(R.id.radio_group_type);
         Button saveButton = dialog.findViewById(R.id.save_item_button);
 
-        if (title != null) title.setText("Add New Stock Item");
+        if (title != null) title.setText(R.string.stock_add_dialog_title);
+        if (prefillBarcode != null && editBarcode != null) {
+            editBarcode.setText(prefillBarcode);
+        }
 
         if (barcodeLayout != null) {
             barcodeLayout.setEndIconOnClickListener(v -> {
@@ -419,7 +647,7 @@ public class StockManagementFragment extends Fragment {
                                 if (e instanceof com.google.android.gms.common.api.ApiException) {
                                     errorCode = ((com.google.android.gms.common.api.ApiException) e).getStatusCode();
                                 }
-                                Toast.makeText(getContext(), "Scanner failed (Code " + errorCode + ")", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(getContext(), getString(R.string.toast_scanner_failed_fmt, errorCode), Toast.LENGTH_SHORT).show();
                             });
                 }
             });
@@ -430,157 +658,764 @@ public class StockManagementFragment extends Fragment {
             String weightStr = editWeight.getText().toString().trim();
             String barcode = editBarcode.getText().toString().trim();
             if (name.isEmpty() || weightStr.isEmpty()) {
-                Toast.makeText(getContext(), "Please fill all fields", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), R.string.toast_fill_all_fields, Toast.LENGTH_SHORT).show();
                 return;
             }
 
             try {
-                double weight = Double.parseDouble(weightStr);
-                int selectedTypeId = typeGroup.getCheckedRadioButtonId();
-                if (selectedTypeId == -1) { // No radio button selected
-                    Toast.makeText(getContext(), "Please select item type (Gold/Silver)", Toast.LENGTH_SHORT).show();
+                double weight = Double.parseDouble(weightStr.replace(",", ""));
+                if (weight <= 0) {
+                    Toast.makeText(getContext(), R.string.toast_weight_positive, Toast.LENGTH_SHORT).show();
                     return;
                 }
-                RadioButton selectedType = dialog.findViewById(selectedTypeId);
-                String type = selectedType.getText().toString();
+                int selectedTypeId = typeGroup.getCheckedRadioButtonId();
+                if (selectedTypeId == -1) {
+                    Toast.makeText(getContext(), R.string.toast_select_metal_type, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                String type = (selectedTypeId == R.id.radio_gold) ? "Gold" : "Silver";
 
                 databaseSystem.databaseExecutor.execute(() -> {
-                    // Insert with isSold = false by default
                     dbHelper.insertItem(name, weight, type, barcode.isEmpty() ? null : barcode, false);
+                    GenerateBillFragment.invalidateStockCache();
 
                     mainHandler.post(() -> {
-                        Toast.makeText(getContext(), "Item saved!", Toast.LENGTH_SHORT).show();
+                        if (!isAdded()) return;
+                        Toast.makeText(getContext(), R.string.toast_item_saved, Toast.LENGTH_SHORT).show();
                         dialog.dismiss();
                         loadItemsFromDB();
                     });
                 });
             } catch (NumberFormatException e) {
-                Toast.makeText(getContext(), "Invalid weight format", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), R.string.toast_invalid_weight_format, Toast.LENGTH_SHORT).show();
             }
         });
 
         dialog.show();
     }
 
-
-
-    // <-- Added: PDF Generation Logic (moved/adapted from Maintain activity) -->
-    private void generateStockPdf() {
-        // --- IMPORTANT: Use the filteredItemList for the PDF ---
+    private void exportStockCsv() {
         if (filteredItemList.isEmpty()) {
-            Toast.makeText(getContext(), "No items to generate PDF based on current filter.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), R.string.toast_no_stock_export, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final ArrayList<item_recycler_model_stocks> snapshot = new ArrayList<>(filteredItemList);
+        databaseSystem.databaseExecutor.execute(() -> {
+            try {
+                StringBuilder sb = new StringBuilder();
+                sb.append("ID,Name,Type,Weight(g),Barcode,Status\n");
+                for (item_recycler_model_stocks item : snapshot) {
+                    sb.append(item.getId()).append(",")
+                            .append(csvEscape(item.getName())).append(",")
+                            .append(csvEscape(item.getType())).append(",")
+                            .append(String.format(Locale.US, "%.3f", item.getWeight())).append(",")
+                            .append(csvEscape(item.getBarcode())).append(",")
+                            .append(item.isSold() ? "Sold" : "Available").append("\n");
+                }
+
+                String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+                String fileName = "Stock_Report_" + timestamp + ".csv";
+
+                File appDocDir = requireContext().getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
+                if (appDocDir == null) appDocDir = requireContext().getFilesDir();
+                if (!appDocDir.exists() && !appDocDir.mkdirs()) {
+                    Log.w(TAG, "Could not create dir: " + appDocDir.getAbsolutePath());
+                }
+                File localFile = new File(appDocDir, fileName);
+                try (FileOutputStream fos = new FileOutputStream(localFile)) {
+                    fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, "text/csv");
+                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/BillGenerator");
+                    Uri uri = requireContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri != null) {
+                        try (OutputStream os = requireContext().getContentResolver().openOutputStream(uri)) {
+                            if (os != null) os.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+                        }
+                    }
+                }
+
+                mainHandler.post(() -> {
+                    if (!isAdded() || getContext() == null) return;
+                    String locationMsg = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                            ? getString(R.string.stock_saved_csv_downloads_fmt, snapshot.size(), fileName)
+                            : getString(R.string.stock_saved_csv_path_fmt, snapshot.size(), localFile.getAbsolutePath());
+                    new AlertDialog.Builder(requireContext())
+                            .setTitle(R.string.stock_csv_exported)
+                            .setMessage(locationMsg)
+                            .setPositiveButton(R.string.share_csv, (d, w) -> {
+                                Uri shareUri = FileProvider.getUriForFile(requireContext(), "com.example.billgenerator.provider", localFile);
+                                Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                                shareIntent.setType("text/csv");
+                                shareIntent.putExtra(Intent.EXTRA_STREAM, shareUri);
+                                shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                startActivity(Intent.createChooser(shareIntent, getString(R.string.chooser_share_stock_csv)));
+                            })
+                            .setNegativeButton(R.string.action_done, null)
+                            .show();
+                });
+            } catch (Exception e) {
+                Log.e(TAG, "Error exporting stock CSV", e);
+                mainHandler.post(() -> {
+                    if (isAdded() && getContext() != null) Toast.makeText(getContext(), getString(R.string.toast_export_failed_fmt, e.getMessage()), Toast.LENGTH_SHORT).show();
+                });
+            }
+        });
+    }
+
+    private String csvEscape(String value) {
+        if (value == null) return "";
+        String escaped = value.replace("\"", "\"\"");
+        if (escaped.contains(",") || escaped.contains("\"") || escaped.contains("\n")) {
+            return "\"" + escaped + "\"";
+        }
+        return escaped;
+    }
+
+    private void generateStockPdf() {
+        if (filteredItemList.isEmpty()) {
+            Toast.makeText(getContext(), R.string.toast_no_stock_pdf, Toast.LENGTH_SHORT).show();
             return;
         }
 
         PdfDocument document = new PdfDocument();
         int pageWidth = 595;
-        int pageHeight = 842; // A4 Portrait
+        int pageHeight = 842;
         PdfDocument.PageInfo pageInfo = new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create();
         PdfDocument.Page page = document.startPage(pageInfo);
         Canvas canvas = page.getCanvas();
         Paint paint = new Paint();
         Paint titlePaint = new Paint();
-        Paint boldPaint = new Paint();
-        boldPaint.setFakeBoldText(true);
-        boldPaint.setTextSize(10f);
 
         int x = 30, y = 50;
         final int lineSpacing = 16;
-        final int marginBottom = 40;
+        final int marginBottom = 50;
 
         titlePaint.setColor(Color.BLACK);
         titlePaint.setTextSize(18f);
         titlePaint.setFakeBoldText(true);
-        canvas.drawText("Stock Report", x, y, titlePaint);
-        y += 25;
+        canvas.drawText(getString(R.string.stock_pdf_report_title), x, y, titlePaint);
+        y += 22;
 
         paint.setTextSize(9f);
         String date = new SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).format(new Date());
-        canvas.drawText("Generated on: " + date, x, y, paint);
-        y += 30;
+        canvas.drawText(getString(R.string.stock_pdf_generated_fmt, date, filteredItemList.size()), x, y, paint);
+        y += 26;
 
-        // Draw Headers
-        paint.setTextSize(11f); paint.setFakeBoldText(true);
-        canvas.drawText("ID", x, y, paint);
-        canvas.drawText("Name", x + 40, y, paint);
-        canvas.drawText("Weight (g)", x + 250, y, paint); // Adjusted spacing
-        canvas.drawText("Type", x + 350, y, paint);
-        canvas.drawText("Status", x + 450, y, paint);
+        drawStockPdfHeader(canvas, paint, x, y, pageWidth);
         y += 20;
-        canvas.drawLine(x, y - 8, pageWidth - x, y - 8, paint); // Line below headers
-        paint.setFakeBoldText(false); paint.setTextSize(10f);
 
-
-        for (item_recycler_model_stocks item : filteredItemList) { // Use filtered list
-            if (y > pageHeight - marginBottom) { // Check for page break
+        double totalGoldW = 0, totalSilverW = 0;
+        for (item_recycler_model_stocks item : filteredItemList) {
+            if (y > pageHeight - marginBottom) {
                 document.finishPage(page);
                 page = document.startPage(pageInfo);
                 canvas = page.getCanvas();
-                y = 50; // Reset Y
-                // Redraw headers
-                paint.setTextSize(11f); paint.setFakeBoldText(true);
-                canvas.drawText("ID", x, y, paint); canvas.drawText("Name", x + 40, y, paint); canvas.drawText("Weight (g)", x + 250, y, paint); canvas.drawText("Type", x + 350, y, paint); canvas.drawText("Status", x + 450, y, paint);
-                y += 20; canvas.drawLine(x, y - 8, pageWidth - x, y - 8, paint);
-                paint.setFakeBoldText(false); paint.setTextSize(10f);
+                y = 50;
+                drawStockPdfHeader(canvas, paint, x, y, pageWidth);
+                y += 20;
+            }
+
+            if (item.getType() != null && item.getType().toLowerCase(Locale.getDefault()).contains("gold")) {
+                totalGoldW += item.getWeight();
+            } else if (item.getType() != null && item.getType().toLowerCase(Locale.getDefault()).contains("silver")) {
+                totalSilverW += item.getWeight();
             }
 
             canvas.drawText(String.valueOf(item.getId()), x, y, paint);
-            // Truncate name if too long
-            String nameToDraw = item.getName().length() > 30 ? item.getName().substring(0, 27)+"..." : item.getName();
-            canvas.drawText(nameToDraw, x + 40, y, paint);
-            canvas.drawText(String.format(Locale.getDefault(), "%.3f", item.getWeight()), x + 250, y, paint);
-            canvas.drawText(item.getType(), x + 350, y, paint);
-            canvas.drawText(item.isSold() ? "Sold" : "Available", x + 450, y, paint);
+            String nameToDraw = item.getName().length() > 26 ? item.getName().substring(0, 23) + "..." : item.getName();
+            canvas.drawText(nameToDraw, x + 36, y, paint);
+            canvas.drawText(String.format(Locale.getDefault(), "%.3f", item.getWeight()), x + 215, y, paint);
+            canvas.drawText(getLocalizedMetalType(item.getType()), x + 285, y, paint);
+            String bc = item.getBarcode() == null ? "-" : (item.getBarcode().length() > 14 ? item.getBarcode().substring(0, 14) : item.getBarcode());
+            canvas.drawText(bc, x + 355, y, paint);
+            canvas.drawText(getString(item.isSold() ? R.string.stock_filter_sold : R.string.stock_filter_available), x + 470, y, paint);
             y += lineSpacing;
         }
-        document.finishPage(page);
 
-        // Save the File using MediaStore (Using helper method)
+        y += 10;
+        if (y > pageHeight - marginBottom) {
+            document.finishPage(page);
+            page = document.startPage(pageInfo);
+            canvas = page.getCanvas();
+            y = 50;
+        }
+        paint.setFakeBoldText(true);
+        canvas.drawLine(x, y - 6, pageWidth - x, y - 6, paint);
+        y += 10;
+        canvas.drawText(getString(R.string.stock_pdf_totals_fmt, totalGoldW, totalSilverW), x, y, paint);
+
+        document.finishPage(page);
         savePdfDocument(document, "Stock_Report");
     }
 
-    // --- HELPER METHOD TO SAVE PDF using MediaStore (Copied from BillHistoryFragment) ---
-    private void savePdfDocument(PdfDocument document, String baseFileName) {
-        ContentValues values = new ContentValues();
-        String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
-        String fileName = baseFileName + "_" + timestamp + ".pdf";
+    private void generateTagSheetPdf() {
+        ArrayList<item_recycler_model_stocks> availableItems = new ArrayList<>();
+        for (item_recycler_model_stocks item : filteredItemList) {
+            if (!item.isSold()) {
+                availableItems.add(item);
+            }
+        }
+        if (availableItems.isEmpty()) {
+            Toast.makeText(getContext(), R.string.toast_no_unsold_tags, Toast.LENGTH_SHORT).show();
+            return;
+        }
 
-        values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
-        values.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
-        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+        String shopName = requireContext()
+                .getSharedPreferences("app_settings_prefs", android.content.Context.MODE_PRIVATE)
+                .getString("shop_name", "JEWELLS");
+        if (shopName == null || shopName.trim().isEmpty()) shopName = "JEWELLS";
+        String shopHeader = shopName.trim().length() > 18 ? shopName.trim().substring(0, 18) : shopName.trim();
 
-        Uri uri = null;
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                uri = requireActivity().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-            } else {
-                Toast.makeText(getContext(), "Saving PDF might require storage permission on older Android versions.", Toast.LENGTH_LONG).show();
-                document.close();
-                return;
+        PdfDocument document = new PdfDocument();
+        final int pageWidth = 595;
+        final int pageHeight = 842;
+        final int marginX = 28;
+        final int topStart = 58;
+        final int cols = 3;
+        final int rows = 8;
+        final int colGap = 10;
+        final int rowGap = 10;
+        final int tagW = (pageWidth - (marginX * 2) - (colGap * (cols - 1))) / cols;
+        final int tagH = 84;
+        final int tagsPerPage = cols * rows;
+
+        Paint borderPaint = new Paint();
+        borderPaint.setStyle(Paint.Style.STROKE);
+        borderPaint.setStrokeWidth(0.8f);
+        borderPaint.setColor(Color.LTGRAY);
+
+        Paint headerPaint = new Paint();
+        headerPaint.setColor(Color.DKGRAY);
+        headerPaint.setTextSize(7.5f);
+        headerPaint.setFakeBoldText(true);
+
+        Paint titlePaint = new Paint();
+        titlePaint.setColor(Color.BLACK);
+        titlePaint.setTextSize(10f);
+        titlePaint.setFakeBoldText(true);
+
+        Paint weightPaint = new Paint();
+        weightPaint.setColor(Color.BLACK);
+        weightPaint.setTextSize(12.5f);
+        weightPaint.setFakeBoldText(true);
+
+        Paint subPaint = new Paint();
+        subPaint.setColor(Color.DKGRAY);
+        subPaint.setTextSize(8f);
+
+        Paint barPaint = new Paint();
+        barPaint.setColor(Color.BLACK);
+
+        Paint pageTitlePaint = new Paint();
+        pageTitlePaint.setColor(Color.BLACK);
+        pageTitlePaint.setTextSize(14f);
+        pageTitlePaint.setFakeBoldText(true);
+
+        String dateLabel = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(new Date());
+        PdfDocument.Page page = null;
+        Canvas canvas = null;
+
+        for (int i = 0; i < availableItems.size(); i++) {
+            int posInPage = i % tagsPerPage;
+            if (posInPage == 0) {
+                if (page != null) {
+                    document.finishPage(page);
+                }
+                int pageNum = (i / tagsPerPage) + 1;
+                PdfDocument.PageInfo pageInfo = new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create();
+                page = document.startPage(pageInfo);
+                canvas = page.getCanvas();
+                canvas.drawText(getString(R.string.stock_tag_sheet_title_fmt, availableItems.size(), dateLabel), marginX, 34, pageTitlePaint);
             }
 
-            if (uri != null) {
-                OutputStream outputStream = requireActivity().getContentResolver().openOutputStream(uri);
-                if (outputStream != null) {
+            item_recycler_model_stocks item = availableItems.get(i);
+            int col = posInPage % cols;
+            int row = posInPage / cols;
+            float left = marginX + col * (tagW + colGap);
+            float top = topStart + row * (tagH + rowGap);
+            float right = left + tagW;
+            float bottom = top + tagH;
+
+            canvas.drawRect(left, top, right, bottom, borderPaint);
+
+            // Shop + ID top line
+            canvas.drawText(shopHeader, left + 8, top + 14, headerPaint);
+            String idLabel = "#" + item.getId() + " • " + getLocalizedMetalType(item.getType());
+            float idWidth = headerPaint.measureText(idLabel);
+            canvas.drawText(idLabel, right - 8 - idWidth, top + 14, headerPaint);
+
+            // Item Name
+            String name = item.getName() == null ? getString(R.string.stock_tag_item_fallback) : item.getName().trim();
+            if (name.length() > 21) name = name.substring(0, 18) + "...";
+            canvas.drawText(name, left + 8, top + 30, titlePaint);
+
+            // Weight
+            String wt = String.format(Locale.getDefault(), "%.3f g", item.getWeight());
+            canvas.drawText(wt, left + 8, top + 48, weightPaint);
+
+            // Barcode visual strip + code
+            String code = (item.getBarcode() == null || item.getBarcode().trim().isEmpty())
+                    ? String.format(Locale.US, "JWL-%05d", item.getId())
+                    : item.getBarcode().trim();
+            float barX = left + 8;
+            float barTop = top + 54;
+            float barBottom = top + 68;
+            int hash = Math.abs(code.hashCode());
+            for (int b = 0; b < 26 && barX < right - 12; b++) {
+                int w = ((hash >> (b % 24)) & 1) == 1 ? 2 : 1;
+                canvas.drawRect(barX, barTop, barX + w, barBottom, barPaint);
+                barX += w + (((b + hash) % 3 == 0) ? 2.5f : 1.5f);
+            }
+            if (code.length() > 22) code = code.substring(0, 22);
+            canvas.drawText(code, left + 8, bottom - 5, subPaint);
+        }
+
+        if (page != null) {
+            document.finishPage(page);
+        }
+        savePdfDocument(document, "Jewellery_Tags");
+    }
+
+    private void drawStockPdfHeader(Canvas canvas, Paint paint, int x, int y, int pageWidth) {
+        paint.setTextSize(10.5f);
+        paint.setFakeBoldText(true);
+        canvas.drawText(getString(R.string.stock_pdf_col_id), x, y, paint);
+        canvas.drawText(getString(R.string.stock_pdf_col_name), x + 36, y, paint);
+        canvas.drawText(getString(R.string.stock_pdf_col_weight), x + 215, y, paint);
+        canvas.drawText(getString(R.string.stock_pdf_col_type), x + 285, y, paint);
+        canvas.drawText(getString(R.string.stock_pdf_col_barcode), x + 355, y, paint);
+        canvas.drawText(getString(R.string.stock_pdf_col_status), x + 470, y, paint);
+        canvas.drawLine(x, y + 6, pageWidth - x, y + 6, paint);
+        paint.setFakeBoldText(false);
+        paint.setTextSize(9.5f);
+    }
+
+    private void savePdfDocument(PdfDocument document, String baseFileName) {
+        String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+        String fileName = baseFileName + "_" + timestamp + ".pdf";
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+                values.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+
+                Uri uri = requireActivity().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) {
+                    throw new IOException("Failed to create new MediaStore record.");
+                }
+                try (OutputStream outputStream = requireActivity().getContentResolver().openOutputStream(uri)) {
+                    if (outputStream == null) {
+                        throw new IOException("Failed to get output stream.");
+                    }
                     document.writeTo(outputStream);
-                    outputStream.close();
-                    Toast.makeText(getContext(), fileName + " saved to Downloads!", Toast.LENGTH_LONG).show();
-                } else { throw new IOException("Failed to get output stream."); }
-            } else { throw new IOException("Failed to create new MediaStore record."); }
+                }
+                Toast.makeText(getContext(), getString(R.string.toast_saved_downloads_fmt, fileName), Toast.LENGTH_LONG).show();
+            } else {
+                File dir = requireContext().getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
+                if (dir == null) dir = requireContext().getFilesDir();
+                if (!dir.exists() && !dir.mkdirs()) {
+                    Log.w(TAG, "Could not create dir: " + dir.getAbsolutePath());
+                }
+                File outFile = new File(dir, fileName);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    document.writeTo(fos);
+                }
+                Toast.makeText(getContext(), getString(R.string.toast_saved_path_fmt, outFile.getAbsolutePath()), Toast.LENGTH_LONG).show();
+            }
         } catch (IOException e) {
-            e.printStackTrace();
-            Toast.makeText(getContext(), "Error saving PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            Log.e(TAG, "Error saving PDF", e);
+            Toast.makeText(getContext(), getString(R.string.toast_error_saving_pdf_fmt, e.getMessage()), Toast.LENGTH_LONG).show();
         } finally {
             document.close();
         }
     }
 
+    private void showStockAuditDialog() {
+        final Dialog dialog = new Dialog(requireContext());
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_stock_audit);
+        UiAnimationHelper.applyDialogAnimations(dialog);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int width = Math.round(getResources().getDisplayMetrics().widthPixels * 0.95f);
+            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+
+        final TextView progressBadge = dialog.findViewById(R.id.audit_progress_badge);
+        final ChipGroup scopeChips = dialog.findViewById(R.id.audit_scope_chips);
+        final MaterialCardView cardVerified = dialog.findViewById(R.id.card_audit_verified);
+        final MaterialCardView cardMissing = dialog.findViewById(R.id.card_audit_missing);
+        final MaterialCardView cardSold = dialog.findViewById(R.id.card_audit_sold);
+        final MaterialCardView cardUnknown = dialog.findViewById(R.id.card_audit_unknown);
+        final TextView txtVerifiedStat = dialog.findViewById(R.id.txt_audit_verified_stat);
+        final TextView txtMissingStat = dialog.findViewById(R.id.txt_audit_missing_stat);
+        final TextView txtSoldStat = dialog.findViewById(R.id.txt_audit_sold_stat);
+        final TextView txtUnknownStat = dialog.findViewById(R.id.txt_audit_unknown_stat);
+        final TextView txtLastScan = dialog.findViewById(R.id.txt_audit_last_scan);
+        final MaterialButton btnScan = dialog.findViewById(R.id.btn_audit_scan);
+        final MaterialSwitch switchAutoNext = dialog.findViewById(R.id.switch_audit_auto_next);
+        final EditText editManualBarcode = dialog.findViewById(R.id.edit_audit_manual_barcode);
+        final MaterialButton btnManualCheck = dialog.findViewById(R.id.btn_audit_manual_check);
+        final RecyclerView recycler = dialog.findViewById(R.id.audit_recycler_view);
+        final TextView txtEmptyBucket = dialog.findViewById(R.id.txt_audit_empty_bucket);
+        final MaterialButton btnShare = dialog.findViewById(R.id.btn_audit_share);
+        final MaterialButton btnExportCsv = dialog.findViewById(R.id.btn_audit_export_csv);
+        final MaterialButton btnClose = dialog.findViewById(R.id.btn_audit_close);
+
+        final StockAuditSession[] sessionHolder = new StockAuditSession[]{
+                new StockAuditSession(itemList, StockAuditSession.AuditScope.ALL)
+        };
+        final int[] activeBucket = new int[]{0}; // 0=Missing, 1=Verified, 2=Sold, 3=Unknown
+        final List<AuditDisplayRow> rows = new ArrayList<>();
+
+        final Runnable[] refreshUiHolder = new Runnable[1];
+        final RecyclerView.Adapter<AuditRowVH> auditAdapter = new RecyclerView.Adapter<>() {
+            @NonNull
+            @Override
+            public AuditRowVH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+                View row = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_stock_audit_row, parent, false);
+                return new AuditRowVH(row);
+            }
+
+            @Override
+            public void onBindViewHolder(@NonNull AuditRowVH h, int pos) {
+                AuditDisplayRow row = rows.get(pos);
+                h.title.setText(row.title);
+                h.subtitle.setText(row.subtitle);
+                if (row.showMarkFound && row.itemId != -1) {
+                    h.actionBtn.setVisibility(View.VISIBLE);
+                    h.badge.setVisibility(View.GONE);
+                    h.actionBtn.setOnClickListener(v -> {
+                        if (sessionHolder[0].markVerifiedManually(row.itemId)) {
+                            Toast.makeText(getContext(), getString(R.string.toast_audit_marked_found_fmt, row.title), Toast.LENGTH_SHORT).show();
+                            refreshUiHolder[0].run();
+                        }
+                    });
+                } else {
+                    h.actionBtn.setVisibility(View.GONE);
+                    h.badge.setVisibility(View.VISIBLE);
+                    h.badge.setText(row.badgeText);
+                    h.badge.setTextColor(ContextCompat.getColor(requireContext(), row.badgeColorRes));
+                }
+            }
+
+            @Override
+            public int getItemCount() {
+                return rows.size();
+            }
+        };
+
+        recycler.setLayoutManager(new LinearLayoutManager(requireContext()));
+        recycler.setAdapter(auditAdapter);
+
+        final int activeStrokePx = Math.round(1.5f * getResources().getDisplayMetrics().density);
+        final int idleStrokePx = Math.round(getResources().getDisplayMetrics().density);
+        final int activeStrokeColor = ContextCompat.getColor(requireContext(), R.color.jewells_gold);
+        final int idleStrokeColor = ContextCompat.getColor(requireContext(), R.color.jewells_card_stroke);
+
+        refreshUiHolder[0] = () -> {
+            if (!isAdded()) return;
+            StockAuditSession session = sessionHolder[0];
+            progressBadge.setText(getString(R.string.stock_audit_progress_fmt,
+                    session.getVerifiedCount(), session.getTotalExpectedCount()));
+            txtVerifiedStat.setText(getString(R.string.stock_audit_count_weight_fmt,
+                    session.getVerifiedCount(), session.getVerifiedWeightGrams()));
+            txtMissingStat.setText(getString(R.string.stock_audit_count_weight_fmt,
+                    session.getMissingCount(), session.getMissingWeightGrams()));
+            txtSoldStat.setText(String.valueOf(session.getSoldMismatchCount()));
+            txtUnknownStat.setText(String.valueOf(session.getUnknownCount()));
+
+            cardMissing.setStrokeWidth(activeBucket[0] == 0 ? activeStrokePx : idleStrokePx);
+            cardMissing.setStrokeColor(activeBucket[0] == 0 ? activeStrokeColor : idleStrokeColor);
+            cardVerified.setStrokeWidth(activeBucket[0] == 1 ? activeStrokePx : idleStrokePx);
+            cardVerified.setStrokeColor(activeBucket[0] == 1 ? activeStrokeColor : idleStrokeColor);
+            cardSold.setStrokeWidth(activeBucket[0] == 2 ? activeStrokePx : idleStrokePx);
+            cardSold.setStrokeColor(activeBucket[0] == 2 ? activeStrokeColor : idleStrokeColor);
+            cardUnknown.setStrokeWidth(activeBucket[0] == 3 ? activeStrokePx : idleStrokePx);
+            cardUnknown.setStrokeColor(activeBucket[0] == 3 ? activeStrokeColor : idleStrokeColor);
+
+            rows.clear();
+            int emptyMsgRes;
+            if (activeBucket[0] == 0) {
+                emptyMsgRes = R.string.stock_audit_list_empty_missing;
+                for (item_recycler_model_stocks item : session.getMissingItems()) {
+                    rows.add(buildItemAuditRow(item, true,
+                            getString(R.string.stock_audit_tab_missing), R.color.status_warning));
+                }
+            } else if (activeBucket[0] == 1) {
+                emptyMsgRes = R.string.stock_audit_list_empty_verified;
+                for (item_recycler_model_stocks item : session.getVerifiedItems()) {
+                    boolean manual = session.isManuallyVerified(item.getId());
+                    rows.add(buildItemAuditRow(item, false,
+                            getString(manual ? R.string.stock_audit_manual_badge : R.string.stock_audit_verified_label),
+                            R.color.status_success));
+                }
+            } else if (activeBucket[0] == 2) {
+                emptyMsgRes = R.string.stock_audit_list_empty_sold;
+                for (item_recycler_model_stocks item : session.getSoldMismatchItems()) {
+                    rows.add(buildItemAuditRow(item, false,
+                            getString(R.string.stock_label_sold), R.color.status_error));
+                }
+            } else {
+                emptyMsgRes = R.string.stock_audit_list_empty_unknown;
+                for (String bc : session.getUnknownBarcodes()) {
+                    rows.add(new AuditDisplayRow(-1, bc,
+                            getString(R.string.stock_audit_unknown_label),
+                            false, getString(R.string.stock_audit_unknown_label), R.color.jewells_on_surface_variant));
+                }
+            }
+
+            auditAdapter.notifyDataSetChanged();
+            if (rows.isEmpty()) {
+                recycler.setVisibility(View.GONE);
+                txtEmptyBucket.setVisibility(View.VISIBLE);
+                txtEmptyBucket.setText(emptyMsgRes);
+            } else {
+                recycler.setVisibility(View.VISIBLE);
+                txtEmptyBucket.setVisibility(View.GONE);
+            }
+        };
+
+        cardMissing.setOnClickListener(v -> { activeBucket[0] = 0; refreshUiHolder[0].run(); });
+        cardVerified.setOnClickListener(v -> { activeBucket[0] = 1; refreshUiHolder[0].run(); });
+        cardSold.setOnClickListener(v -> { activeBucket[0] = 2; refreshUiHolder[0].run(); });
+        cardUnknown.setOnClickListener(v -> { activeBucket[0] = 3; refreshUiHolder[0].run(); });
+
+        scopeChips.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            StockAuditSession.AuditScope newScope = StockAuditSession.AuditScope.ALL;
+            if (!checkedIds.isEmpty()) {
+                int id = checkedIds.get(0);
+                if (id == R.id.chip_audit_scope_gold) newScope = StockAuditSession.AuditScope.GOLD;
+                else if (id == R.id.chip_audit_scope_silver) newScope = StockAuditSession.AuditScope.SILVER;
+            }
+            sessionHolder[0] = new StockAuditSession(itemList, newScope);
+            txtLastScan.setText(R.string.stock_audit_ready_prompt);
+            txtLastScan.setTextColor(ContextCompat.getColor(requireContext(), R.color.jewells_on_surface));
+            refreshUiHolder[0].run();
+        });
+
+        final java.util.function.Consumer<String> handleAuditCode = code -> {
+            if (!isAdded() || code == null || code.trim().isEmpty()) return;
+            playAuditBeepIfEnabled();
+            StockAuditSession.ScanResult result = sessionHolder[0].scanBarcode(code);
+            if (result.outcome == StockAuditSession.ScanOutcome.VERIFIED_NEW && result.item != null) {
+                txtLastScan.setText(getString(R.string.stock_audit_status_verified_fmt,
+                        result.item.getName(), getLocalizedMetalType(result.item.getType()), result.item.getWeight()));
+                txtLastScan.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_success));
+            } else if (result.outcome == StockAuditSession.ScanOutcome.ALREADY_VERIFIED && result.item != null) {
+                txtLastScan.setText(getString(R.string.stock_audit_status_already_fmt,
+                        result.item.getName(), result.item.getWeight()));
+                txtLastScan.setTextColor(ContextCompat.getColor(requireContext(), R.color.md_theme_primary));
+            } else if (result.outcome == StockAuditSession.ScanOutcome.SOLD_MISMATCH && result.item != null) {
+                txtLastScan.setText(getString(R.string.stock_audit_status_sold_fmt,
+                        result.item.getName(), result.item.getWeight()));
+                txtLastScan.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_error));
+                activeBucket[0] = 2;
+            } else {
+                txtLastScan.setText(getString(R.string.stock_audit_status_unknown_fmt, result.normalizedCode));
+                txtLastScan.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_warning));
+                activeBucket[0] = 3;
+            }
+            refreshUiHolder[0].run();
+        };
+
+        final Runnable[] launchScannerHolder = new Runnable[1];
+        final Runnable delayedRescan = () -> {
+            if (dialog.isShowing() && isAdded()) {
+                launchScannerHolder[0].run();
+            }
+        };
+
+        launchScannerHolder[0] = () -> {
+            if (!isAdded() || getContext() == null) return;
+            if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
+                return;
+            }
+            if (scanner == null) return;
+            scanner.startScan()
+                    .addOnSuccessListener(barcode -> {
+                        if (!isAdded() || !dialog.isShowing()) return;
+                        String raw = barcode.getRawValue();
+                        if (raw != null && !raw.trim().isEmpty()) {
+                            handleAuditCode.accept(raw);
+                            if (switchAutoNext.isChecked()) {
+                                mainHandler.postDelayed(delayedRescan, 650);
+                            }
+                        }
+                    })
+                    .addOnFailureListener(e -> {
+                        Log.d(TAG, "Audit scan stopped or failed", e);
+                        if (isAdded() && getContext() != null) {
+                            Toast.makeText(getContext(), R.string.toast_scan_cancelled, Toast.LENGTH_SHORT).show();
+                        }
+                    });
+        };
+
+        btnScan.setOnClickListener(v -> launchScannerHolder[0].run());
+
+        Runnable checkManualInput = () -> {
+            String manual = editManualBarcode.getText() == null ? "" : editManualBarcode.getText().toString().trim();
+            if (manual.isEmpty()) return;
+            handleAuditCode.accept(manual);
+            editManualBarcode.setText("");
+        };
+        btnManualCheck.setOnClickListener(v -> checkManualInput.run());
+        editManualBarcode.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                checkManualInput.run();
+                return true;
+            }
+            return false;
+        });
+
+        btnShare.setOnClickListener(v -> {
+            String shopName = requireContext()
+                    .getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE)
+                    .getString("shop_name", "Jewells Manager");
+            String now = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(new Date());
+            Intent share = new Intent(Intent.ACTION_SEND);
+            share.setType("text/plain");
+            share.putExtra(Intent.EXTRA_TEXT, sessionHolder[0].buildTextSummary(shopName, now));
+            startActivity(Intent.createChooser(share, getString(R.string.chooser_share_audit_summary)));
+        });
+
+        btnExportCsv.setOnClickListener(v -> exportAuditCsv(sessionHolder[0]));
+
+        btnClose.setOnClickListener(v -> dialog.dismiss());
+        dialog.setOnDismissListener(d -> mainHandler.removeCallbacks(delayedRescan));
+
+        refreshUiHolder[0].run();
+        dialog.show();
+    }
+
+    private AuditDisplayRow buildItemAuditRow(item_recycler_model_stocks item, boolean showMarkFound, String badgeText, int badgeColorRes) {
+        String bc = (item.getBarcode() == null || item.getBarcode().trim().isEmpty())
+                ? getString(R.string.stock_audit_no_barcode)
+                : item.getBarcode().trim();
+        String sub = String.format(Locale.getDefault(), "#%d • %s • %.3f g • %s",
+                item.getId(), getLocalizedMetalType(item.getType()), item.getWeight(), bc);
+        return new AuditDisplayRow(item.getId(), item.getName(), sub, showMarkFound, badgeText, badgeColorRes);
+    }
+
+    private void playAuditBeepIfEnabled() {
+        if (!isAdded() || getContext() == null) return;
+        SharedPreferences sp = requireContext().getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
+        if (!sp.getBoolean("enable_barcode_beep", true)) return;
+        try {
+            if (auditBeepGenerator == null) {
+                auditBeepGenerator = new ToneGenerator(AudioManager.STREAM_ALARM, 100);
+            }
+            auditBeepGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 150);
+        } catch (Exception e) {
+            Log.e(TAG, "Error playing audit beep", e);
+        }
+    }
+
+    private void exportAuditCsv(StockAuditSession session) {
+        String generatedAt = new SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).format(new Date());
+        String csvContent = session.buildCsvReport(generatedAt);
+        databaseSystem.databaseExecutor.execute(() -> {
+            try {
+                String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+                String fileName = "Stock_Audit_" + timestamp + ".csv";
+
+                File appDocDir = requireContext().getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
+                if (appDocDir == null) appDocDir = requireContext().getFilesDir();
+                if (!appDocDir.exists() && !appDocDir.mkdirs()) {
+                    Log.w(TAG, "Could not create dir: " + appDocDir.getAbsolutePath());
+                }
+                File localFile = new File(appDocDir, fileName);
+                try (FileOutputStream fos = new FileOutputStream(localFile)) {
+                    fos.write(csvContent.getBytes(StandardCharsets.UTF_8));
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, "text/csv");
+                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/BillGenerator");
+                    Uri uri = requireContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri != null) {
+                        try (OutputStream os = requireContext().getContentResolver().openOutputStream(uri)) {
+                            if (os != null) os.write(csvContent.getBytes(StandardCharsets.UTF_8));
+                        }
+                    }
+                }
+
+                mainHandler.post(() -> {
+                    if (!isAdded() || getContext() == null) return;
+                    String msg = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                            ? getString(R.string.stock_audit_csv_downloads_fmt, fileName)
+                            : getString(R.string.stock_audit_csv_path_fmt, localFile.getAbsolutePath());
+                    new AlertDialog.Builder(requireContext())
+                            .setTitle(R.string.stock_audit_csv_exported_title)
+                            .setMessage(msg)
+                            .setPositiveButton(R.string.share_csv, (d, w) -> {
+                                Uri shareUri = FileProvider.getUriForFile(requireContext(), "com.example.billgenerator.provider", localFile);
+                                Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                                shareIntent.setType("text/csv");
+                                shareIntent.putExtra(Intent.EXTRA_STREAM, shareUri);
+                                shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                startActivity(Intent.createChooser(shareIntent, getString(R.string.chooser_share_audit_csv)));
+                            })
+                            .setNegativeButton(R.string.action_done, null)
+                            .show();
+                });
+            } catch (Exception e) {
+                Log.e(TAG, "Error exporting stock audit CSV", e);
+                mainHandler.post(() -> {
+                    if (isAdded() && getContext() != null) {
+                        Toast.makeText(getContext(), getString(R.string.toast_export_failed_fmt, e.getMessage()), Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        });
+    }
+
+    private static class AuditDisplayRow {
+        final int itemId;
+        final String title;
+        final String subtitle;
+        final boolean showMarkFound;
+        final String badgeText;
+        final int badgeColorRes;
+
+        AuditDisplayRow(int itemId, String title, String subtitle, boolean showMarkFound, String badgeText, int badgeColorRes) {
+            this.itemId = itemId;
+            this.title = title;
+            this.subtitle = subtitle;
+            this.showMarkFound = showMarkFound;
+            this.badgeText = badgeText;
+            this.badgeColorRes = badgeColorRes;
+        }
+    }
+
+    private static class AuditRowVH extends RecyclerView.ViewHolder {
+        final TextView title, subtitle, badge;
+        final MaterialButton actionBtn;
+
+        AuditRowVH(@NonNull View v) {
+            super(v);
+            title = v.findViewById(R.id.audit_row_title);
+            subtitle = v.findViewById(R.id.audit_row_subtitle);
+            actionBtn = v.findViewById(R.id.btn_audit_row_action);
+            badge = v.findViewById(R.id.txt_audit_row_badge);
+        }
+    }
 
     @Override
     public void onResume() {
         super.onResume();
         if (dbHelper != null) {
-            loadItemsFromDB(); // Reload data and reapply filter
+            loadItemsFromDB();
         }
     }
 }

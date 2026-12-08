@@ -4,63 +4,96 @@
     <group android:checkableBehavior="single">
         <item
             android:id="@+id/nav_dashboard"
-            android:icon="@android:drawable/ic_menu_view"
-            android:title="Dashboard" />
-        <item
-            android:id="@+id/nav_generate_bill"
-            android:icon="@android:drawable/ic_menu_edit"
-            android:title="Generate Bill" />
-        <item
-            android:id="@+id/nav_bill_history"
-            android:icon="@android:drawable/ic_menu_recent_history"
-            android:title="Bill History" />
-        <item
-            android:id="@+id/nav_customers"
-            android:icon="@android:drawable/ic_menu_myplaces"
-            android:title="Customers" />
-        <item
-            android:id="@+id/nav_stock"
-            android:icon="@android:drawable/ic_menu_sort_by_size"
-            android:title="Stock" />
-        <item
-            android:id="@+id/nav_return_bill"
-            android:icon="@android:drawable/ic_menu_revert"
-            android:title="@string/nav_return_bill" />
-        <item
-            android:id="@+id/nav_notifications"
-            android:icon="@android:drawable/ic_dialog_info"
-            android:title="Notifications" />
-        <item
-            android:id="@+id/nav_stats"
-            android:icon="@android:drawable/ic_menu_week"
-            android:title="Stats" />
-        <item
-            android:id="@+id/nav_debt_customers"
-            android:icon="@android:drawable/ic_menu_agenda"
-            android:title="Debt Customers" />
-        <item
-            android:id="@+id/nav_collection_mode"
-            android:icon="@android:drawable/ic_menu_mylocation"
-            android:title="Collection Mode" />
-        <item
-            android:id="@+id/nav_shop_profile"
-            android:icon="@android:drawable/ic_menu_manage"
-            android:title="Shop Profile" />
-        <item
-            android:id="@+id/nav_worker_ledger"
-            android:icon="@android:drawable/ic_menu_edit"
-            android:title="Karigar Ledger" />
-        <item
-            android:id="@+id/nav_suppliers"
-            android:icon="@android:drawable/ic_menu_share"
-            android:title="Suppliers" />
-        <item
-            android:id="@+id/nav_settings"
-            android:icon="@android:drawable/ic_menu_preferences"
-            android:title="Settings" />
-        <item
-            android:id="@+id/nav_kyc_gallery"
-            android:icon="@android:drawable/ic_menu_camera"
-            android:title="KYC Gallery" />
+            android:icon="@drawable/ic_nav_dashboard"
+            android:title="@string/nav_dashboard" />
     </group>
+
+    <item android:title="@string/nav_group_billing">
+        <menu>
+            <group android:checkableBehavior="single">
+                <item
+                    android:id="@+id/nav_generate_bill"
+                    android:icon="@drawable/ic_receipt"
+                    android:title="@string/nav_generate_bill" />
+                <item
+                    android:id="@+id/nav_bill_history"
+                    android:icon="@drawable/ic_nav_history"
+                    android:title="@string/nav_bill_history" />
+                <item
+                    android:id="@+id/nav_orders"
+                    android:icon="@drawable/ic_nav_orders"
+                    android:title="@string/nav_orders" />
+                <item
+                    android:id="@+id/nav_price_calculator"
+                    android:icon="@drawable/ic_nav_calculator"
+                    android:title="@string/nav_price_calculator" />
+            </group>
+        </menu>
+    </item>
+
+    <item android:title="@string/nav_group_customers">
+        <menu>
+            <group android:checkableBehavior="single">
+                <item
+                    android:id="@+id/nav_customers"
+                    android:icon="@drawable/ic_nav_customers"
+                    android:title="@string/nav_customers" />
+                <item
+                    android:id="@+id/nav_debt_customers"
+                    android:icon="@drawable/ic_nav_debt"
+                    android:title="@string/nav_debt_customers" />
+                <item
+                    android:id="@+id/nav_schemes"
+                    android:icon="@drawable/ic_nav_schemes"
+                    android:title="@string/nav_schemes" />
+                <item
+                    android:id="@+id/nav_kyc_gallery"
+                    android:icon="@drawable/ic_nav_kyc"
+                    android:title="@string/nav_kyc_gallery" />
+            </group>
+        </menu>
+    </item>
+
+    <item android:title="@string/nav_group_inventory">
+        <menu>
+            <group android:checkableBehavior="single">
+                <item
+                    android:id="@+id/nav_stock"
+                    android:icon="@drawable/ic_inventory"
+                    android:title="@string/nav_stock" />
+                <item
+                    android:id="@+id/nav_worker_ledger"
+                    android:icon="@drawable/ic_nav_karigar"
+                    android:title="@string/nav_worker_ledger" />
+                <item
+                    android:id="@+id/nav_suppliers"
+                    android:icon="@drawable/ic_nav_suppliers"
+                    android:title="@string/nav_suppliers" />
+            </group>
+        </menu>
+    </item>
+
+    <item android:title="@string/nav_group_insights">
+        <menu>
+            <group android:checkableBehavior="single">
+                <item
+                    android:id="@+id/nav_stats"
+                    android:icon="@drawable/ic_nav_stats"
+                    android:title="@string/nav_stats" />
+                <item
+                    android:id="@+id/nav_notifications"
+                    android:icon="@drawable/ic_nav_notifications"
+                    android:title="@string/nav_notifications" />
+                <item
+                    android:id="@+id/nav_shop_profile"
+                    android:icon="@drawable/ic_nav_shop"
+                    android:title="@string/nav_shop_profile" />
+                <item
+                    android:id="@+id/nav_settings"
+                    android:icon="@drawable/ic_nav_settings"
+                    android:title="@string/nav_settings" />
+            </group>
+        </menu>
+    </item>
+
 </menu>

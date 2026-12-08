@@ -1,18 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/print_root"
-    android:layout_width="384px"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@android:color/white"
     android:orientation="vertical"
     android:padding="10px">
 
     <TextView
+        android:id="@+id/print_token_copy_banner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8px"
+        android:background="@android:color/black"
+        android:gravity="center"
+        android:padding="6px"
+        android:text="@string/print_token_copy_banner"
+        android:textColor="@android:color/white"
+        android:textSize="22px"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
         android:id="@+id/shop_name"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:text="SHOP NAME"
+        tools:text="SHOP NAME"
         android:textColor="@android:color/black"
         android:textSize="32px"
         android:textStyle="bold" />
@@ -22,7 +37,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:text="Address Line 1"
+        tools:text="Address Line 1"
         android:textColor="@android:color/black"
         android:textSize="22px" />
 
@@ -31,7 +46,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:text="Ph: 1234567890"
+        tools:text="Ph: 1234567890"
         android:textColor="@android:color/black"
         android:textSize="22px" />
 
@@ -40,7 +55,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:text="GSTIN: 27ABCDE1234F1Z5"
+        tools:text="GSTIN: 27ABCDE1234F1Z5"
         android:textColor="@android:color/black"
         android:textSize="20px"
         android:textStyle="bold"
@@ -56,7 +71,7 @@
         android:id="@+id/bill_id"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Bill ID: #001"
+        tools:text="Bill ID: #001"
         android:textColor="@android:color/black"
         android:textSize="24px" />
 
@@ -64,7 +79,7 @@
         android:id="@+id/bill_type_label"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="TAX INVOICE"
+        android:text="@string/tax_invoice"
         android:gravity="center"
         android:textColor="@android:color/black"
         android:textSize="24px"
@@ -75,7 +90,7 @@
         android:id="@+id/bill_date"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Date: 01/01/2024"
+        tools:text="Date: 01/01/2024"
         android:textColor="@android:color/black"
         android:textSize="24px" />
 
@@ -83,7 +98,7 @@
         android:id="@+id/customer_name"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Cust: Customer Name"
+        tools:text="Cust: Customer Name"
         android:textColor="@android:color/black"
         android:textSize="24px" />
 
@@ -101,14 +116,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Item Name"
+            android:text="@string/print_item_name"
             android:textStyle="bold"
             android:textColor="@android:color/black"
             android:textSize="24px" />
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Weight"
+            android:text="@string/pdf_weight"
             android:textStyle="bold"
             android:textColor="@android:color/black"
             android:textSize="24px" />
@@ -136,7 +151,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="RETURN ITEMS:"
+            android:text="@string/print_return_items"
             android:textColor="@android:color/black"
             android:textSize="20px"
             android:textStyle="bold" />
@@ -163,14 +178,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Billed Amount:"
+            android:text="@string/print_billed_amount"
             android:textColor="@android:color/black"
             android:textSize="22px" />
         <TextView
             android:id="@+id/billed_amount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Rs. 0.00"
+            tools:text="Rs. 0.00"
             android:textColor="@android:color/black"
             android:textSize="22px" />
     </LinearLayout>
@@ -185,14 +200,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Less Returns:"
+            android:text="@string/print_less_returns"
             android:textColor="@android:color/black"
             android:textSize="22px" />
         <TextView
             android:id="@+id/deduction_amount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="- Rs. 0.00"
+            tools:text="- Rs. 0.00"
             android:textColor="@android:color/black"
             android:textSize="22px" />
     </LinearLayout>
@@ -206,7 +221,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="FINAL TOTAL:"
+            android:text="@string/print_final_total"
             android:textColor="@android:color/black"
             android:textSize="28px"
             android:textStyle="bold" />
@@ -214,7 +229,7 @@
             android:id="@+id/total_amount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Rs. 0.00"
+            tools:text="Rs. 0.00"
             android:textColor="@android:color/black"
             android:textSize="28px"
             android:textStyle="bold" />
@@ -234,7 +249,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Amount Paid:"
+            android:text="@string/print_amount_paid"
             android:textColor="@android:color/black"
             android:textSize="24px"
             android:textStyle="bold" />
@@ -242,7 +257,7 @@
             android:id="@+id/paid_amount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Rs. 0.00"
+            tools:text="Rs. 0.00"
             android:textColor="@android:color/black"
             android:textSize="24px"
             android:textStyle="bold" />
@@ -257,14 +272,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Balance Remaining:"
+            android:text="@string/print_balance_remaining"
             android:textColor="@android:color/black"
             android:textSize="24px" />
         <TextView
             android:id="@+id/remaining_amount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Rs. 0.00"
+            tools:text="Rs. 0.00"
             android:textColor="@android:color/black"
             android:textSize="24px" />
     </LinearLayout>
@@ -274,7 +289,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="5px"
-        android:text="Cash: Rs. 0.00, Online: Rs. 0.00"
+        tools:text="Cash: Rs. 0.00, Online: Rs. 0.00"
         android:textColor="@android:color/black"
         android:textSize="18px"
         android:visibility="gone" />
@@ -284,7 +299,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="30px"
         android:gravity="center"
-        android:text="THANK YOU!"
+        android:text="@string/print_thank_you"
         android:textColor="@android:color/black"
         android:textSize="28px"
         android:textStyle="bold" />

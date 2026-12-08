@@ -51,9 +51,9 @@ public class DraftAdapter extends RecyclerView.Adapter<DraftAdapter.ViewHolder> 
             JSONArray items = obj.optJSONArray("items");
             int itemCount = items != null ? items.length() : 0;
             String total = obj.optString("total", "0");
-            holder.summaryText.setText("Items: " + itemCount + " | Total: ₹" + total);
+            holder.summaryText.setText(holder.itemView.getContext().getString(R.string.draft_summary_fmt, itemCount, total));
         } catch (Exception e) {
-            holder.summaryText.setText("No details available");
+            holder.summaryText.setText(R.string.draft_no_details);
         }
 
         holder.clickArea.setOnClickListener(v -> listener.onResume(draft));

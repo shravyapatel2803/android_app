@@ -1,5 +1,6 @@
 package com.example.billgenerator.adapters;
 
+import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -13,7 +14,6 @@ import com.example.billgenerator.R;
 import com.example.billgenerator.models.ReturnItem;
 
 import java.util.ArrayList;
-import java.util.Locale;
 
 public class ReturnItemAdapter extends RecyclerView.Adapter<ReturnItemAdapter.ViewHolder> {
 
@@ -39,8 +39,17 @@ public class ReturnItemAdapter extends RecyclerView.Adapter<ReturnItemAdapter.Vi
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         ReturnItem item = items.get(position);
-        holder.nameText.setText(String.format(Locale.getDefault(), "Return: %s", item.getType()));
-        holder.weightText.setText(String.format(Locale.getDefault(), "%.3f g | Deduct: Rs %.2f", item.getWeight(), item.getDeductAmount()));
+        Context ctx = holder.itemView.getContext();
+        String typeDisplay = item.getType();
+        if ("Gold".equalsIgnoreCase(typeDisplay)) {
+            typeDisplay = ctx.getString(R.string.bill_gen_metal_gold);
+        } else if ("Silver".equalsIgnoreCase(typeDisplay)) {
+            typeDisplay = ctx.getString(R.string.bill_gen_metal_silver);
+        } else if ("Other".equalsIgnoreCase(typeDisplay)) {
+            typeDisplay = ctx.getString(R.string.bill_gen_metal_other);
+        }
+        holder.nameText.setText(ctx.getString(R.string.return_item_label_fmt, typeDisplay));
+        holder.weightText.setText(ctx.getString(R.string.return_item_weight_deduct_fmt, item.getWeight(), item.getDeductAmount()));
         holder.removeButton.setOnClickListener(v -> {
             if (listener != null) {
                 listener.onRemove(position);

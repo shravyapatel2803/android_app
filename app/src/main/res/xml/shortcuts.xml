@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="shortcut_new_bill"
+        android:shortcutLongLabel="@string/shortcut_new_bill_long"
+        android:shortcutShortLabel="@string/shortcut_new_bill_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.example.billgenerator.MainActivity"
+            android:targetPackage="com.example.billgenerator">
+            <extra
+                android:name="extra_open_destination"
+                android:value="1" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="shortcut_price_calc"
+        android:shortcutLongLabel="@string/shortcut_calc_long"
+        android:shortcutShortLabel="@string/shortcut_calc_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.example.billgenerator.MainActivity"
+            android:targetPackage="com.example.billgenerator">
+            <extra
+                android:name="extra_open_destination"
+                android:value="12" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="shortcut_add_stock"
+        android:shortcutLongLabel="@string/shortcut_stock_long"
+        android:shortcutShortLabel="@string/shortcut_stock_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.example.billgenerator.MainActivity"
+            android:targetPackage="com.example.billgenerator">
+            <extra
+                android:name="extra_open_destination"
+                android:value="4" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="shortcut_udhar"
+        android:shortcutLongLabel="@string/shortcut_udhar_long"
+        android:shortcutShortLabel="@string/shortcut_udhar_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.example.billgenerator.MainActivity"
+            android:targetPackage="com.example.billgenerator">
+            <extra
+                android:name="extra_open_destination"
+                android:value="7" />
+        </intent>
+    </shortcut>
+</shortcuts>

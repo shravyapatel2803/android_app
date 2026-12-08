@@ -3,82 +3,112 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Widget.Jewells.Card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    style="?attr/materialCardViewElevatedStyle"
-    android:layout_marginBottom="10dp"
-    app:cardCornerRadius="18dp"
-    app:cardElevation="2dp"
-    app:cardUseCompatPadding="true">
+    android:layout_marginHorizontal="4dp"
+    android:layout_marginVertical="4dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
+    app:cardCornerRadius="16dp">
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="18dp">
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="14dp">
 
-        <!-- Customer Name -->
-        <TextView
-            android:id="@+id/customer_name_textview"
-            android:layout_width="0dp"
+        <!-- Top Row: Customer Name (left) + Amount (right) -->
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-            android:textStyle="bold"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/bill_id_textview"
-            android:layout_marginEnd="8dp"
-            tools:text="Customer Name" />
-
-        <!-- Bill ID -->
-        <TextView
-            android:id="@+id/bill_id_textview"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/custom_button"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp"
-            android:textColor="@color/white"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="@id/customer_name_textview"
-            app:layout_constraintBottom_toBottomOf="@id/customer_name_textview"
-            tools:text="Bill #101" />
-
-        <!-- Bill Date -->
-        <TextView
-            android:id="@+id/bill_date_textview"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:drawableStart="@android:drawable/ic_menu_my_calendar"
-            android:drawablePadding="8dp"
             android:gravity="center_vertical"
-            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-            app:drawableTint="?attr/colorControlNormal"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/customer_name_textview"
-            tools:text="07 Oct 2025" />
+            android:orientation="horizontal">
 
-        <!-- Total Amount -->
-        <TextView
-            android:id="@+id/total_amount_textview"
-            android:layout_width="0dp"
+            <TextView
+                android:id="@+id/customer_name_textview"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="12dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/jewells_on_surface"
+                android:textSize="15.5sp"
+                android:textStyle="bold"
+                tools:text="Vadhela Kijalba Vijayc" />
+
+            <TextView
+                android:id="@+id/total_amount_textview"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
+                android:textColor="@color/jewells_on_surface"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                tools:text="₹1,100.00" />
+        </LinearLayout>
+
+        <!-- Bottom Row: Bill #, Date • Mode, Type Tag (left) + Status (right) -->
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:drawableStart="@drawable/ic_receipt"
-            android:drawablePadding="8dp"
+            android:layout_marginTop="7dp"
             android:gravity="center_vertical"
-            android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
-            android:textColor="?attr/colorPrimary"
-            android:textStyle="bold"
-            app:drawableTint="?attr/colorControlNormal"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/bill_date_textview"
-            tools:text="₹ 1,23,456.00" />
+            android:orientation="horizontal">
 
-    </androidx.constraintlayout.widget.ConstraintLayout>
+            <TextView
+                android:id="@+id/bill_id_textview"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_badge_navy"
+                android:fontFeatureSettings="tnum"
+                android:paddingHorizontal="7dp"
+                android:paddingVertical="2dp"
+                android:textColor="@color/jewells_on_navy_container"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                tools:text="#642" />
+
+            <TextView
+                android:id="@+id/bill_type_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_badge_gold"
+                android:paddingHorizontal="7dp"
+                android:paddingVertical="2dp"
+                android:text="@string/bill_type_badge_est"
+                android:textColor="@color/jewells_on_gold_container"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/bill_date_textview"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/jewells_on_surface_variant"
+                android:textSize="12sp"
+                tools:text="05 Dec 2026 • Online / UPI" />
+
+            <TextView
+                android:id="@+id/bill_status_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
+                android:text="@string/bill_status_paid_upper"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                tools:text="DUE ₹1,549" />
+        </LinearLayout>
+
+    </LinearLayout>
 
 </com.google.android.material.card.MaterialCardView>

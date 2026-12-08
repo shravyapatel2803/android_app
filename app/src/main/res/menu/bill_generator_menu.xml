@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <item android:id="@+id/view_bill"
-        android:title="Bill History" />
-    <item android:id="@+id/customer_history"
-        android:title="Customer Histroy" />
+    <item
+        android:id="@+id/view_bill"
+        android:title="@string/bill_history" />
+    <item
+        android:id="@+id/customer_history"
+        android:title="@string/menu_customer_history" />
 </menu>

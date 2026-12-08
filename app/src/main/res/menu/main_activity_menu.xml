@@ -4,18 +4,17 @@
 
     <item
         android:id="@+id/action_backup"
-        android:title="Backup"
+        android:title="@string/menu_backup"
         app:showAsAction="never"/>
 
     <item
         android:id="@+id/action_restore_backup"
-        android:title="Restore Backup"
+        android:title="@string/menu_restore_backup"
         app:showAsAction="never"/>
 
     <item
         android:id="@+id/action_run_debt_reminder_now"
         android:title="@string/run_debt_reminder_now"
         app:showAsAction="never"/>
-
 
 </menu>

@@ -4,9 +4,11 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    app:cardBackgroundColor="@color/jewells_drawer_bg"
     app:cardCornerRadius="28dp"
-    app:cardElevation="0dp"
-    app:strokeWidth="0dp">
+    app:cardElevation="8dp"
+    app:strokeColor="@color/jewells_card_stroke"
+    app:strokeWidth="1dp">
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
@@ -18,32 +20,38 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Header -->
+            <!-- Frosted Header -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@color/jewells_navy"
+                android:background="@color/jewells_hero_bg"
                 android:orientation="vertical"
-                android:padding="24dp">
+                android:padding="20dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Finalize Transaction"
+                    android:text="@string/finalize_title"
                     android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
-                    android:textColor="@color/white"
+                    android:textColor="@color/jewells_hero_title"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/dialog_bill_total_textview"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="6dp"
+                    android:fontFeatureSettings="tnum"
                     android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium"
-                    android:textColor="@color/jewells_gold_light"
+                    android:textColor="@color/jewells_hero_accent"
                     android:textStyle="bold"
                     tools:text="Total: ₹10,000.00" />
             </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/jewells_hero_stroke" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -63,7 +71,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:layout_marginEnd="8dp"
-                        android:hint="Cash Received (₹)"
+                        android:hint="@string/finalize_cash_received_hint"
                         app:startIconDrawable="@drawable/ic_receipt"
                         app:startIconTint="?attr/colorPrimary">
 
@@ -80,7 +88,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:hint="Online Received (₹)"
+                        android:hint="@string/finalize_online_received_hint"
                         app:startIconDrawable="@drawable/ic_inventory"
                         app:startIconTint="?attr/colorSecondary">
 
@@ -99,7 +107,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:gravity="end"
-                    android:text="Total Paid: ₹0.00"
+                    tools:text="Total Paid: ₹0.00"
                     android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                     android:textColor="?attr/colorPrimary" />
 
@@ -136,11 +144,11 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Update Bill Total to Amount Received?"
+                            android:text="@string/finalize_update_total_question"
                             android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                             android:textColor="?attr/colorOnSurfaceVariant" />
 
-                        <com.google.android.material.switchmaterial.SwitchMaterial
+                        <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/dialog_update_total_switch"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -153,9 +161,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:background="@drawable/pdf_section_border"
-                    android:padding="12dp"
-                    android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
+                    android:background="@drawable/bg_soft_pill"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="10dp"
+                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                     android:textColor="?attr/colorError"
                     android:visibility="gone"
                     tools:text="Remaining Debt: ₹10,000.00 will be added."
@@ -166,7 +175,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:background="@drawable/pdf_header_strip_bg"
+                    android:background="@drawable/bg_soft_pill"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:padding="8dp"
@@ -185,7 +194,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Due date: Not selected"
+                        android:text="@string/finalize_due_date_not_selected"
                         android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
 
                     <com.google.android.material.button.MaterialButton
@@ -193,7 +202,7 @@
                         style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Pick Date"
+                        android:text="@string/action_pick_date"
                         android:textColor="?attr/colorPrimary" />
                 </LinearLayout>
 
@@ -203,7 +212,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:background="@drawable/pdf_header_strip_bg"
+                    android:background="@drawable/bg_soft_pill"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:padding="8dp">
@@ -220,7 +229,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="PDC Date: Not set"
+                        android:text="@string/finalize_pdc_not_set"
                         android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
 
                     <com.google.android.material.button.MaterialButton
@@ -228,7 +237,7 @@
                         style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Set PDC"
+                        android:text="@string/finalize_set_pdc"
                         android:textColor="?attr/colorPrimary" />
                 </LinearLayout>
 
@@ -267,7 +276,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Scan to Pay via UPI"
+                        android:text="@string/finalize_scan_upi"
                         android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
                         android:textColor="?attr/colorOnSurfaceVariant" />
                 </LinearLayout>
@@ -285,7 +294,7 @@
                         android:layout_width="0dp"
                         android:layout_height="56dp"
                         android:layout_weight="1"
-                        android:text="Cancel" />
+                        android:text="@string/action_cancel" />
 
                     <Space
                         android:layout_width="16dp"
@@ -296,7 +305,7 @@
                         android:layout_width="0dp"
                         android:layout_height="56dp"
                         android:layout_weight="1.5"
-                        android:text="Confirm &amp; Save"
+                        android:text="@string/finalize_confirm_save"
                         app:cornerRadius="16dp" />
                 </LinearLayout>
             </LinearLayout>

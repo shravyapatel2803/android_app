@@ -55,17 +55,17 @@ public class DebtCustomerAdapter extends RecyclerView.Adapter<DebtCustomerAdapte
         holder.name.setText(safe(item.name));
         holder.contact.setText(buildContactLine(item.phone, item.village));
         if (item.totalDebt >= 0) {
-            holder.totalDebt.setText(String.format(Locale.getDefault(), "Total debt: Rs %.2f", item.totalDebt));
+            holder.totalDebt.setText(context.getString(R.string.debt_item_total_fmt, item.totalDebt));
             holder.totalDebt.setTextColor(ContextCompat.getColor(context, android.R.color.holo_red_dark));
         } else {
-            holder.totalDebt.setText(String.format(Locale.getDefault(), "Available credit: Rs %.2f", Math.abs(item.totalDebt)));
+            holder.totalDebt.setText(context.getString(R.string.debt_item_credit_fmt, Math.abs(item.totalDebt)));
             holder.totalDebt.setTextColor(ContextCompat.getColor(context, android.R.color.holo_green_dark));
         }
-        holder.activeDebt.setText(String.format(Locale.getDefault(), "Open bill debt: Rs %.2f", item.activeBillDebt));
+        holder.activeDebt.setText(context.getString(R.string.debt_item_open_bill_fmt, item.activeBillDebt));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             holder.dueDate.setText(buildDueDateLabel(item.nearestDueDate));
         }
-        holder.lastBill.setText("Last bill: " + safe(item.lastBillDate));
+        holder.lastBill.setText(context.getString(R.string.debt_item_last_bill_fmt, safe(item.lastBillDate)));
 
         holder.callButton.setOnClickListener(v -> openDialer(item.phone));
         holder.whatsAppButton.setOnClickListener(v -> openWhatsApp(item));
@@ -89,7 +89,7 @@ public class DebtCustomerAdapter extends RecyclerView.Adapter<DebtCustomerAdapte
         String safePhone = safe(phone);
         String safeVillage = safe(village);
         if ("-".equals(safePhone) && "-".equals(safeVillage)) {
-            return "Contact not available";
+            return context.getString(R.string.debt_contact_unavailable);
         }
         if ("-".equals(safeVillage)) {
             return safePhone;
@@ -104,27 +104,27 @@ public class DebtCustomerAdapter extends RecyclerView.Adapter<DebtCustomerAdapte
     private String buildDueDateLabel(String dueDate) {
         String safeDueDate = safe(dueDate);
         if ("-".equals(safeDueDate)) {
-            return "Due date: -";
+            return context.getString(R.string.debt_item_due_empty);
         }
 
         try {
             LocalDate due = LocalDate.parse(safeDueDate, DateTimeFormatter.ofPattern("yyyy-MM-dd"));
             LocalDate today = LocalDate.now();
             if (due.isBefore(today)) {
-                return "Due: " + safeDueDate + " (Overdue)";
+                return context.getString(R.string.debt_item_due_overdue_fmt, safeDueDate);
             }
             if (due.isEqual(today)) {
-                return "Due: " + safeDueDate + " (Today)";
+                return context.getString(R.string.debt_item_due_today_fmt, safeDueDate);
             }
-            return "Due: " + safeDueDate;
+            return context.getString(R.string.debt_due_date, safeDueDate);
         } catch (DateTimeParseException ex) {
-            return "Due: " + safeDueDate;
+            return context.getString(R.string.debt_due_date, safeDueDate);
         }
     }
 
     private void openDialer(String phone) {
         if (phone == null || phone.trim().isEmpty()) {
-            Toast.makeText(context, "Phone number not available", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, R.string.toast_no_phone, Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -135,12 +135,12 @@ public class DebtCustomerAdapter extends RecyclerView.Adapter<DebtCustomerAdapte
     private void openWhatsApp(DebtCustomerItem item) {
         String phone = item.phone == null ? "" : item.phone.replaceAll("[^0-9]", "");
         if (phone.isEmpty()) {
-            Toast.makeText(context, "Phone number not available", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, R.string.toast_no_phone, Toast.LENGTH_SHORT).show();
             return;
         }
 
         SharedPreferences prefs = context.getSharedPreferences("bill_generator_prefs", Context.MODE_PRIVATE);
-        String template = prefs.getString("debt_whatsapp_template", "Hello {name}, this is a reminder for your pending debt of Rs {amount}. Please clear it by {due_date}.");
+        String template = prefs.getString("debt_whatsapp_template", context.getString(R.string.debt_whatsapp_default_template));
         String dueDate = safe(item.nearestDueDate);
         String message = template
                 .replace("{name}", safe(item.name))
@@ -152,7 +152,7 @@ public class DebtCustomerAdapter extends RecyclerView.Adapter<DebtCustomerAdapte
         try {
             context.startActivity(intent);
         } catch (Exception ex) {
-            Toast.makeText(context, "Unable to open WhatsApp", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, R.string.toast_unable_open_whatsapp, Toast.LENGTH_SHORT).show();
         }
     }
 

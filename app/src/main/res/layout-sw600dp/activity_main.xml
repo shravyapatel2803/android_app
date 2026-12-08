@@ -16,22 +16,27 @@
         <!-- Fixed Sidebar for Tablets -->
         <com.google.android.material.navigation.NavigationView
             android:id="@+id/navigation_view"
+            style="@style/Widget.Jewells.NavigationView"
             android:layout_width="@dimen/app_drawer_width"
             android:layout_height="match_parent"
-            android:background="@color/jewells_navy"
+            android:background="@color/jewells_drawer_bg"
+            android:elevation="0dp"
+            app:dividerInsetEnd="16dp"
+            app:dividerInsetStart="16dp"
             app:headerLayout="@layout/nav_header_main"
-            app:itemIconTint="@color/nav_item_tint_light"
-            app:itemTextColor="@color/nav_item_tint_light"
-            app:itemShapeFillColor="@color/jewells_navy_light"
-            app:itemShapeInsetStart="16dp"
-            app:itemShapeInsetEnd="16dp"
+            app:itemIconTint="@color/nav_item_icon_tint"
+            app:itemMaxLines="1"
+            app:itemShapeFillColor="@color/nav_item_bg_tint"
+            app:itemShapeInsetEnd="12dp"
+            app:itemShapeInsetStart="12dp"
+            app:itemTextColor="@color/nav_item_text_tint"
             app:menu="@menu/main_drawer_menu"
-            android:elevation="1dp"/>
+            app:subheaderColor="@color/jewells_on_surface_variant" />
 
         <View
             android:layout_width="1dp"
             android:layout_height="match_parent"
-            android:background="?attr/colorOutlineVariant" />
+            android:background="@color/jewells_card_stroke" />
 
         <androidx.coordinatorlayout.widget.CoordinatorLayout
             android:layout_width="0dp"
@@ -44,17 +49,18 @@
                 android:layout_height="wrap_content"
                 android:background="@android:color/transparent"
                 android:elevation="0dp"
-                android:theme="@style/ThemeOverlay.Material3.Dark.ActionBar">
+                app:elevation="0dp"
+                android:theme="@style/ThemeOverlay.Material3.ActionBar">
 
                 <androidx.appcompat.widget.Toolbar
                     android:id="@+id/toolbar"
                     android:layout_width="match_parent"
                     android:layout_height="?attr/actionBarSize"
-                    android:background="?attr/colorPrimary"
-                    android:elevation="4dp"
+                    android:background="@android:color/transparent"
+                    android:elevation="0dp"
                     app:title="@string/app_name"
-                    app:titleTextColor="@color/white"
-                    app:subtitleTextColor="#DCE6F3" />
+                    app:titleTextColor="@color/jewells_on_surface"
+                    app:subtitleTextColor="@color/jewells_on_surface_variant" />
             </com.google.android.material.appbar.AppBarLayout>
 
             <androidx.viewpager2.widget.ViewPager2

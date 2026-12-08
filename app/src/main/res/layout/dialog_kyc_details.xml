@@ -6,7 +6,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:orientation="vertical"
     android:padding="16dp"
-    android:background="?attr/colorSurface">
+    android:background="@color/jewells_drawer_bg">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -19,7 +19,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="KYC &amp; Bill Details"
+            android:text="@string/kyc_details_title"
             android:textSize="20sp"
             android:textStyle="bold"
             android:textColor="?attr/colorPrimary"/>
@@ -28,7 +28,7 @@
             android:id="@+id/btn_close_kyc_details"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:src="@android:drawable/ic_menu_close_clear_cancel"
+            android:src="@drawable/ic_close"
             android:background="?attr/selectableItemBackgroundBorderless"
             app:tint="?attr/colorOnSurface"/>
     </LinearLayout>
@@ -60,7 +60,7 @@
                 android:id="@+id/kyc_detail_name"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Customer Name"
+                tools:text="Customer Name"
                 android:textSize="22sp"
                 android:textStyle="bold"
                 android:textColor="?attr/colorOnSurface"/>
@@ -69,7 +69,7 @@
                 android:id="@+id/kyc_detail_phone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Phone: 9876543210"
+                tools:text="Phone: 9876543210"
                 android:textSize="16sp"
                 android:layout_marginBottom="24dp"
                 android:textColor="?attr/colorOnSurfaceVariant"/>
@@ -77,7 +77,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Recent Bills"
+                android:text="@string/kyc_recent_bills"
                 android:textSize="18sp"
                 android:textStyle="bold"
                 android:layout_marginBottom="8dp"

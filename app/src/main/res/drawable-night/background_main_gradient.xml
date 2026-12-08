@@ -1,10 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <gradient
-        android:angle="135"
-        android:centerColor="@color/jewells_gradient_center"
-        android:endColor="@color/jewells_gradient_end"
-        android:startColor="@color/jewells_gradient_start"
-        android:type="linear" />
-</shape>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Pure obsidian black base for AMOLED / Dark Mode -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#FF000000" />
+        </shape>
+    </item>
+    <!-- Soft warm champagne ambient glow top-right for translucent glass depth -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.88"
+                android:centerY="0.10"
+                android:endColor="#00000000"
+                android:gradientRadius="360dp"
+                android:startColor="#3AD49E32"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- Soft warm bronze ambient glow mid-left -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.08"
+                android:centerY="0.54"
+                android:endColor="#00000000"
+                android:gradientRadius="300dp"
+                android:startColor="#249B7124"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- Soft bottom-right ambient pool -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.84"
+                android:centerY="0.90"
+                android:endColor="#00000000"
+                android:gradientRadius="320dp"
+                android:startColor="#2AC4902E"
+                android:type="radial" />
+        </shape>
+    </item>
+</layer-list>

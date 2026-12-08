@@ -5,6 +5,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/jewells_drawer_bg"
     android:orientation="vertical"
     android:fitsSystemWindows="true">
 
@@ -13,9 +14,9 @@
         android:id="@+id/toolbar_bill_detail"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorPrimary"
-        app:title="Bill Details"
-        app:titleTextColor="@color/white" />
+        android:background="@color/jewells_hero_bg"
+        app:title="@string/bill_detail_title"
+        app:titleTextColor="@color/jewells_hero_title" />
 
     <!-- 2. ScrollView for the main content -->
     <androidx.core.widget.NestedScrollView
@@ -93,7 +94,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Purchased Items"
+                android:text="@string/bill_detail_purchased_items_title"
                 android:layout_marginTop="24dp"
                 android:layout_marginStart="8dp"
                 android:textAppearance="@style/TextAppearance.MaterialComponents.Headline6"/>

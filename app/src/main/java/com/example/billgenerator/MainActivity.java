@@ -41,7 +41,10 @@ import com.example.billgenerator.adapters.ViewPagerAdapter;
 import com.example.billgenerator.databinding.ActivityMainBinding;
 import com.example.billgenerator.workers.DebtReminderWorker;
 import com.google.android.material.navigation.NavigationView;
+import com.google.android.material.snackbar.Snackbar;
 import com.example.billgenerator.security.BiometricAuthHelper;
+import com.example.billgenerator.security.SubscriptionDialogHelper;
+import com.example.billgenerator.security.SubscriptionManager;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -71,6 +74,13 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
     private static final String TAG = "MainActivity";
     private static final int REQUEST_ALL_PERMISSIONS = 2202;
     private int pendingDestinationIndex = -1;
+    private int pendingEditBillId = -1;
+    private boolean pendingReturnOnlyMode = false;
+    private com.example.billgenerator.models.PendingBillPrefill pendingBillPrefill = null;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private boolean splashDismissed = false;
+    private android.app.Dialog subscriptionGateDialog = null;
+    private boolean expiryWarningShownThisSession = false;
 
     private final ActivityResultLauncher<Intent> backupLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
@@ -90,7 +100,8 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
                 if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                     Uri uri = result.getData().getData();
                     if (uri != null) {
-                        importDatabase(uri);
+                        String displayName = resolveUriDisplayName(uri);
+                        confirmAndRestoreFromUri(uri, displayName);
                     }
                 }
             }
@@ -105,15 +116,21 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
 
         setSupportActionBar(binding.toolbar);
 
-        if (binding.drawerLayout != null && binding.toolbar != null && binding.navigationView != null && binding.navigationView.getParent() == binding.drawerLayout) {
+        if (binding.drawerLayout != null && binding.toolbar != null && binding.navigationView.getParent() == binding.drawerLayout) {
             drawerToggle = new ActionBarDrawerToggle(this, binding.drawerLayout, binding.toolbar, R.string.drawer_open, R.string.drawer_close);
             binding.drawerLayout.addDrawerListener(drawerToggle);
+            binding.drawerLayout.addDrawerListener(new androidx.drawerlayout.widget.DrawerLayout.SimpleDrawerListener() {
+                @Override
+                public void onDrawerOpened(View drawerView) {
+                    updateNavHeaderShopInfo();
+                }
+            });
             drawerToggle.syncState();
+            drawerToggle.getDrawerArrowDrawable().setColor(ContextCompat.getColor(this, R.color.jewells_on_surface));
         }
-        if (binding.navigationView != null) {
-            binding.navigationView.setNavigationItemSelectedListener(this);
-            binding.navigationView.setCheckedItem(R.id.nav_dashboard);
-        }
+        binding.navigationView.setNavigationItemSelectedListener(this);
+        selectDrawerItem(R.id.nav_dashboard);
+        updateNavHeaderShopInfo();
 
         handleLaunchIntent(getIntent());
 
@@ -132,9 +149,7 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
                 }
                 if (binding.viewPager != null && binding.viewPager.getCurrentItem() != 0) {
                     binding.viewPager.setCurrentItem(0, false);
-                    if (binding.navigationView != null) {
-                        binding.navigationView.setCheckedItem(R.id.nav_dashboard);
-                    }
+                    selectDrawerItem(R.id.nav_dashboard);
                     return;
                 }
                 setEnabled(false);
@@ -149,6 +164,39 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
         isAuthenticated = isAuthenticatedForSession;
         Log.d(TAG, "onResume called. isAuthenticated: " + isAuthenticated);
 
+        SubscriptionManager.SubscriptionStatus subStatus = SubscriptionManager.getStatus(this);
+        if (!subStatus.isAccessAllowed()) {
+            Log.i(TAG, "Subscription not active (" + subStatus.state + "), showing activation gate.");
+            isAuthenticated = false;
+            isAuthenticatedForSession = false;
+            binding.viewPager.setVisibility(View.GONE);
+            View splashView = findViewById(R.id.splash_screen);
+            if (splashView != null) {
+                splashView.setVisibility(View.GONE);
+            }
+            if (subscriptionGateDialog == null || !subscriptionGateDialog.isShowing()) {
+                subscriptionGateDialog = SubscriptionDialogHelper.showActivationDialog(
+                        this,
+                        true,
+                        () -> {
+                            subscriptionGateDialog = null;
+                            proceedAfterSubscriptionVerified();
+                        },
+                        this::backupDatabase
+                );
+            }
+            return;
+        }
+
+        if (subscriptionGateDialog != null && subscriptionGateDialog.isShowing()) {
+            subscriptionGateDialog.dismiss();
+            subscriptionGateDialog = null;
+        }
+        proceedAfterSubscriptionVerified();
+    }
+
+    private void proceedAfterSubscriptionVerified() {
+        isAuthenticated = isAuthenticatedForSession;
         if (!isAuthenticated) {
             Log.i(TAG, "User not authenticated, showing biometric prompt.");
             binding.viewPager.setVisibility(View.GONE);
@@ -162,7 +210,16 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
             } else {
                 Log.d(TAG, "UI seems already visible.");
             }
+            updateNavHeaderShopInfo();
         }
+    }
+
+    public void reopenActivationGateForDebug() {
+        if (!SubscriptionManager.isDebuggable(this)) return;
+        isAuthenticated = false;
+        isAuthenticatedForSession = false;
+        expiryWarningShownThisSession = false;
+        recreate();
     }
 
     @Override
@@ -185,24 +242,54 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
         binding.viewPager.setUserInputEnabled(false);
         
         // Show a brief loading screen to pre-load critical data
-        if (findViewById(R.id.splash_screen) != null) {
-            new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                findViewById(R.id.splash_screen).animate()
+        View splashView = findViewById(R.id.splash_screen);
+        if (splashView != null && !splashDismissed && splashView.getVisibility() == View.VISIBLE) {
+            mainHandler.removeCallbacksAndMessages(null);
+            mainHandler.postDelayed(() -> {
+                if (isFinishing() || isDestroyed() || binding == null) return;
+                splashDismissed = true;
+                splashView.animate()
                         .alpha(0f)
                         .setDuration(400)
                         .withEndAction(() -> {
-                            findViewById(R.id.splash_screen).setVisibility(View.GONE);
+                            if (isFinishing() || isDestroyed() || binding == null) return;
+                            splashView.setVisibility(View.GONE);
                             binding.viewPager.setVisibility(View.VISIBLE);
+                            showExpiringSoonReminderIfNeeded();
                         });
             }, 1200); // 1.2 seconds of "loading" to ensure background tasks start
         } else {
+            splashDismissed = true;
+            if (splashView != null) splashView.setVisibility(View.GONE);
             binding.viewPager.setVisibility(View.VISIBLE);
+            showExpiringSoonReminderIfNeeded();
         }
 
         applyPendingNavigationRequest();
+        selectDrawerItem(getDrawerItemForDestination(binding.viewPager.getCurrentItem()));
 
         scheduleDebtReminderWorker();
+        String autoBackupFreq = getSharedPreferences("app_settings_prefs", MODE_PRIVATE)
+                .getString(com.example.billgenerator.workers.AutoBackupWorker.KEY_AUTO_BACKUP_FREQ,
+                        com.example.billgenerator.workers.AutoBackupWorker.FREQ_OFF);
+        com.example.billgenerator.workers.AutoBackupWorker.scheduleAutoBackup(this, autoBackupFreq);
         requestPermissionsIfNeeded();
+    }
+
+    private void showExpiringSoonReminderIfNeeded() {
+        if (expiryWarningShownThisSession || binding == null) return;
+        SubscriptionManager.SubscriptionStatus subStatus = SubscriptionManager.getStatus(this);
+        if (subStatus.state == SubscriptionManager.AccessState.ACTIVE_EXPIRING_SOON) {
+            expiryWarningShownThisSession = true;
+            String msg = getString(
+                    R.string.sub_banner_expiring_fmt,
+                    Math.max(1, subStatus.daysRemaining),
+                    SubscriptionManager.formatExpiryDate(subStatus.expiryEpochMs)
+            );
+            Snackbar.make(binding.getRoot(), msg, Snackbar.LENGTH_LONG)
+                    .setAction(R.string.sub_action_renew, v -> navigateToDestination(13))
+                    .show();
+        }
     }
 
     private void handleLaunchIntent(Intent intent) {
@@ -210,6 +297,14 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
             return;
         }
         int destination = intent.getIntExtra(EXTRA_OPEN_DESTINATION, -1);
+        if (destination < 0 && intent.hasExtra(EXTRA_OPEN_DESTINATION)) {
+            String rawDest = intent.getStringExtra(EXTRA_OPEN_DESTINATION);
+            if (rawDest != null) {
+                try {
+                    destination = Integer.parseInt(rawDest.trim());
+                } catch (NumberFormatException ignored) {}
+            }
+        }
         if (destination >= 0) {
             pendingDestinationIndex = destination;
         }
@@ -225,19 +320,50 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
         binding.viewPager.setCurrentItem(destination, false);
 
         if (destination == 1) { // Generate Bill
-            int editBillId = getIntent().getIntExtra(EXTRA_OPEN_BILL_ID, -1);
+            int editBillId = getIntent() != null ? getIntent().getIntExtra(EXTRA_OPEN_BILL_ID, -1) : -1;
             if (editBillId != -1) {
-                // Find fragment and load
-                Fragment fragment = getSupportFragmentManager().findFragmentByTag("f" + 1);
-                if (fragment instanceof com.example.billgenerator.fragments.GenerateBillFragment) {
-                    ((com.example.billgenerator.fragments.GenerateBillFragment) fragment).loadBillForEditing(editBillId);
-                    getIntent().removeExtra(EXTRA_OPEN_BILL_ID);
-                }
+                pendingEditBillId = editBillId;
+                getIntent().removeExtra(EXTRA_OPEN_BILL_ID);
+            }
+            if (pendingEditBillId != -1) {
+                dispatchGenerateBillAction();
+            } else if (pendingBillPrefill != null || pendingReturnOnlyMode) {
+                dispatchGenerateBillAction();
             }
         }
 
-        if (binding.navigationView != null) {
-            binding.navigationView.setCheckedItem(getDrawerItemForDestination(destination));
+        selectDrawerItem(getDrawerItemForDestination(destination));
+    }
+
+    private void dispatchGenerateBillAction() {
+        Fragment fragment = getSupportFragmentManager().findFragmentByTag("f" + 1);
+        if (fragment instanceof com.example.billgenerator.fragments.GenerateBillFragment) {
+            applyActionToGenerateBill((com.example.billgenerator.fragments.GenerateBillFragment) fragment);
+        } else {
+            binding.viewPager.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                Fragment postedFragment = getSupportFragmentManager().findFragmentByTag("f" + 1);
+                if (postedFragment instanceof com.example.billgenerator.fragments.GenerateBillFragment) {
+                    applyActionToGenerateBill((com.example.billgenerator.fragments.GenerateBillFragment) postedFragment);
+                }
+            });
+        }
+    }
+
+    private void applyActionToGenerateBill(com.example.billgenerator.fragments.GenerateBillFragment fragment) {
+        if (pendingEditBillId != -1) {
+            int idToLoad = consumePendingEditBillId();
+            if (idToLoad != -1) {
+                fragment.loadBillForEditing(idToLoad);
+            }
+        } else if (pendingBillPrefill != null) {
+            com.example.billgenerator.models.PendingBillPrefill prefill = consumePendingBillPrefill();
+            if (prefill != null) {
+                fragment.applyPendingPrefill(prefill);
+            }
+        } else if (pendingReturnOnlyMode) {
+            pendingReturnOnlyMode = false;
+            fragment.openReturnOnlyMode();
         }
     }
 
@@ -249,13 +375,14 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
         if (destination == 5) return R.id.nav_notifications;
         if (destination == 6) return R.id.nav_stats;
         if (destination == 7) return R.id.nav_debt_customers;
-        if (destination == 8) return R.id.nav_collection_mode;
+        if (destination == 8) return R.id.nav_orders;
         if (destination == 9) return R.id.nav_shop_profile;
         if (destination == 10) return R.id.nav_suppliers;
         if (destination == 11) return R.id.nav_worker_ledger;
-        if (destination == 12) return R.id.nav_return_bill;
+        if (destination == 12) return R.id.nav_price_calculator;
         if (destination == 13) return R.id.nav_settings;
         if (destination == 14) return R.id.nav_kyc_gallery;
+        if (destination == 15) return R.id.nav_schemes;
         return R.id.nav_dashboard;
     }
 
@@ -264,10 +391,41 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
         applyPendingNavigationRequest();
     }
 
+    public void navigateToReturnBill() {
+        pendingReturnOnlyMode = true;
+        pendingBillPrefill = null;
+        pendingEditBillId = -1;
+        pendingDestinationIndex = 1;
+        applyPendingNavigationRequest();
+    }
+
+    public void navigateToBillWithPrefill(com.example.billgenerator.models.PendingBillPrefill prefill) {
+        pendingBillPrefill = prefill;
+        pendingReturnOnlyMode = false;
+        pendingEditBillId = -1;
+        pendingDestinationIndex = 1;
+        applyPendingNavigationRequest();
+    }
+
+    public com.example.billgenerator.models.PendingBillPrefill consumePendingBillPrefill() {
+        com.example.billgenerator.models.PendingBillPrefill prefill = pendingBillPrefill;
+        pendingBillPrefill = null;
+        return prefill;
+    }
+
     public void navigateToEditBill(int billId) {
         pendingDestinationIndex = 1; // R.id.nav_generate_bill
-        getIntent().putExtra(EXTRA_OPEN_BILL_ID, billId);
+        pendingEditBillId = billId;
+        if (getIntent() != null) {
+            getIntent().putExtra(EXTRA_OPEN_BILL_ID, billId);
+        }
         applyPendingNavigationRequest();
+    }
+
+    public int consumePendingEditBillId() {
+        int id = pendingEditBillId;
+        pendingEditBillId = -1;
+        return id;
     }
 
     private void showAuthenticationPrompt() {
@@ -284,7 +442,7 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
                         setupMainNavigation();
                     } else {
                         Log.e(TAG, "Auth Success but views became null! Cannot setup UI.");
-                        Toast.makeText(MainActivity.this, "UI Error after Auth.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, R.string.toast_ui_error_after_auth, Toast.LENGTH_SHORT).show();
                         finish();
                     }
                 });
@@ -299,7 +457,7 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
                         errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
                         errorCode == BiometricPrompt.ERROR_CANCELED ) {
                     Log.w(TAG, "Authentication explicitly cancelled by user. Finishing activity.");
-                    Toast.makeText(MainActivity.this, "Authentication required to use the app.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, R.string.toast_auth_required, Toast.LENGTH_SHORT).show();
                     finishAffinity();
                 } else if (errorCode == BiometricPrompt.ERROR_LOCKOUT || errorCode == BiometricPrompt.ERROR_LOCKOUT_PERMANENT) {
                     Log.w(TAG, "Authentication locked out. System message shown.");
@@ -321,7 +479,7 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
             public void onDeviceNotSecured() {
                 Log.e(TAG, "Device not secured. Cannot authenticate.");
                 isAuthenticated = false;
-                Toast.makeText(MainActivity.this, "Device security (PIN, Pattern, Password) not set up.", Toast.LENGTH_LONG).show();
+                Toast.makeText(MainActivity.this, R.string.toast_device_not_secured, Toast.LENGTH_LONG).show();
                 finishAffinity();
             }
 
@@ -363,7 +521,7 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
     }
 
     private void backupDatabase() {
-        String timeStamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
+        String timeStamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
         String fileName = "BillGenerator_Backup_" + timeStamp + ".db";
 
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -375,67 +533,330 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
     }
 
     private void restoreDatabaseFromBackup() {
+        openRestoreBackupPicker();
+    }
+
+    public void openRestoreBackupPicker() {
+        java.util.List<File> localBackups = com.example.billgenerator.workers.AutoBackupWorker.listLocalBackups(this);
+        String[] options = new String[]{
+                getString(R.string.restore_from_auto_backups, localBackups.size()),
+                getString(R.string.restore_from_file_picker)
+        };
+
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.restore_choose_source_title)
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        if (localBackups.isEmpty()) {
+                            Toast.makeText(this, R.string.restore_no_auto_backups, Toast.LENGTH_SHORT).show();
+                            launchStorageBackupPicker();
+                        } else {
+                            showLocalAutoBackupsDialog(localBackups);
+                        }
+                    } else {
+                        launchStorageBackupPicker();
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void showLocalAutoBackupsDialog(java.util.List<File> localBackups) {
+        SimpleDateFormat fmt = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault());
+        String[] labels = new String[localBackups.size()];
+        for (int i = 0; i < localBackups.size(); i++) {
+            File f = localBackups.get(i);
+            long kb = Math.max(1L, f.length() / 1024L);
+            labels[i] = f.getName() + "\n" + fmt.format(new Date(f.lastModified())) + " • " + kb + " KB";
+        }
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.restore_pick_auto_backup_title)
+                .setItems(labels, (d, idx) -> {
+                    File chosen = localBackups.get(idx);
+                    confirmAndRestoreFromFile(chosen);
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void launchStorageBackupPicker() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("application/octet-stream");
+        intent.setType("*/*");
         restoreLauncher.launch(intent);
     }
 
-    private void importDatabase(Uri uri) {
-        File targetDb = getDatabasePath("my_database.db");
-        File parent = targetDb.getParentFile();
-        if (parent != null && !parent.exists()) {
-            if (!parent.mkdirs()) {
-                Toast.makeText(this, "Restore failed: Could not create directory.", Toast.LENGTH_SHORT).show();
+    private String resolveUriDisplayName(Uri uri) {
+        try (android.database.Cursor c = getContentResolver().query(uri, null, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                if (idx != -1) {
+                    String name = c.getString(idx);
+                    if (name != null && !name.trim().isEmpty()) return name.trim();
+                }
+            }
+        } catch (Exception ignored) {}
+        String last = uri.getLastPathSegment();
+        return last != null ? last : "backup.db";
+    }
+
+    private void confirmAndRestoreFromUri(Uri uri, String displayName) {
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.restore_confirm_title)
+                .setMessage(getString(R.string.restore_confirm_msg_fmt, displayName))
+                .setPositiveButton(R.string.restore_confirm_positive, (d, w) -> importDatabase(uri))
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void confirmAndRestoreFromFile(File file) {
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.restore_confirm_title)
+                .setMessage(getString(R.string.restore_confirm_msg_fmt, file.getName()))
+                .setPositiveButton(R.string.restore_confirm_positive, (d, w) -> importDatabaseFromFile(file))
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void importDatabaseFromFile(File backupFile) {
+        com.example.billgenerator.database.databaseSystem.databaseExecutor.execute(() -> {
+            File tempDb = new File(getCacheDir(), "restore_verify.db");
+            try (InputStream in = new FileInputStream(backupFile);
+                 OutputStream out = new FileOutputStream(tempDb, false)) {
+                byte[] buffer = new byte[8192];
+                int length;
+                while ((length = in.read(buffer)) > 0) {
+                    out.write(buffer, 0, length);
+                }
+                out.flush();
+            } catch (IOException e) {
+                Log.e(TAG, "Error staging local backup file", e);
+                //noinspection ResultOfMethodCallIgnored
+                tempDb.delete();
+                mainHandler.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(this, R.string.toast_restore_failed, Toast.LENGTH_SHORT).show();
+                    }
+                });
                 return;
+            }
+            performVerifiedRestoreFromTempFile(tempDb);
+        });
+    }
+
+    private void importDatabase(Uri uri) {
+        com.example.billgenerator.database.databaseSystem.databaseExecutor.execute(() -> {
+            File tempDb = new File(getCacheDir(), "restore_verify.db");
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 OutputStream out = new FileOutputStream(tempDb, false)) {
+                if (in == null) {
+                    mainHandler.post(() -> {
+                        if (!isFinishing() && !isDestroyed()) {
+                            Toast.makeText(this, R.string.toast_restore_read_failed, Toast.LENGTH_LONG).show();
+                        }
+                    });
+                    return;
+                }
+
+                byte[] buffer = new byte[8192];
+                int length;
+                while ((length = in.read(buffer)) > 0) {
+                    out.write(buffer, 0, length);
+                }
+                out.flush();
+            } catch (IOException e) {
+                Log.e(TAG, "Error copying backup to temp file", e);
+                //noinspection ResultOfMethodCallIgnored
+                tempDb.delete();
+                mainHandler.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(this, R.string.toast_restore_failed, Toast.LENGTH_SHORT).show();
+                    }
+                });
+                return;
+            }
+            performVerifiedRestoreFromTempFile(tempDb);
+        });
+    }
+
+    private void performVerifiedRestoreFromTempFile(File tempDb) {
+        try {
+            File targetDb = getDatabasePath(com.example.billgenerator.database.databaseSystem.getDatabaseNamePublic());
+            File parent = targetDb.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                mainHandler.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(this, R.string.toast_restore_dir_failed, Toast.LENGTH_SHORT).show();
+                    }
+                });
+                return;
+            }
+
+            if (!isValidSqliteBackup(tempDb)) {
+                mainHandler.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(this, R.string.toast_restore_invalid, Toast.LENGTH_LONG).show();
+                    }
+                });
+                return;
+            }
+
+            // Create a pre-restore safety backup before replacing current data
+            createPreRestoreSafetyBackup(targetDb);
+
+            try (com.example.billgenerator.database.databaseSystem dbHelper = new com.example.billgenerator.database.databaseSystem(getApplicationContext())) {
+                dbHelper.close();
+            } catch (Exception ignored) {}
+
+            deleteDbSidecar(targetDb, "-wal");
+            deleteDbSidecar(targetDb, "-shm");
+            deleteDbSidecar(targetDb, "-journal");
+
+            try (InputStream in = new FileInputStream(tempDb);
+                 OutputStream out = new FileOutputStream(targetDb, false)) {
+                byte[] buffer = new byte[8192];
+                int length;
+                while ((length = in.read(buffer)) > 0) {
+                    out.write(buffer, 0, length);
+                }
+                out.flush();
+            }
+
+            // Upgrade and repair any old backup schema immediately
+            try (com.example.billgenerator.database.databaseSystem upgradedHelper = new com.example.billgenerator.database.databaseSystem(getApplicationContext())) {
+                upgradedHelper.ensureSchemaIntegrityNow();
+            }
+
+            com.example.billgenerator.fragments.GenerateBillFragment.invalidateStockCache();
+            mainHandler.post(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    Toast.makeText(this, R.string.toast_restore_success_reloading, Toast.LENGTH_LONG).show();
+                    recreate();
+                }
+            });
+        } catch (Exception e) {
+            Log.e(TAG, "Error replacing database during restore", e);
+            mainHandler.post(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    Toast.makeText(this, R.string.toast_restore_failed, Toast.LENGTH_SHORT).show();
+                }
+            });
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            tempDb.delete();
+        }
+    }
+
+    private void createPreRestoreSafetyBackup(File currentDb) {
+        if (currentDb == null || !currentDb.exists()) return;
+        try {
+            try (com.example.billgenerator.database.databaseSystem dbHelper = new com.example.billgenerator.database.databaseSystem(getApplicationContext())) {
+                dbHelper.checkpointWal();
+            } catch (Exception ignored) {}
+            File backupDir = com.example.billgenerator.workers.AutoBackupWorker.getAppBackupsDir(getApplicationContext());
+            if (!backupDir.exists() && !backupDir.mkdirs()) return;
+            String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+            File safetyFile = new File(backupDir, "PreRestore_SafetyBackup_" + stamp + ".db");
+            try (InputStream in = new FileInputStream(currentDb);
+                 OutputStream out = new FileOutputStream(safetyFile, false)) {
+                byte[] buffer = new byte[8192];
+                int len;
+                while ((len = in.read(buffer)) > 0) {
+                    out.write(buffer, 0, len);
+                }
+                out.flush();
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Pre-restore safety backup failed (non-fatal)", e);
+        }
+    }
+
+    private boolean isValidSqliteBackup(File file) {
+        if (!file.exists() || file.length() < 100) return false;
+        byte[] header = new byte[16];
+        try (FileInputStream fis = new FileInputStream(file)) {
+            if (fis.read(header) != 16) return false;
+            String magic = new String(header, java.nio.charset.StandardCharsets.US_ASCII);
+            if (!"SQLite format 3\u0000".equals(magic)) return false;
+        } catch (IOException e) {
+            return false;
+        }
+        android.database.sqlite.SQLiteDatabase checkDb = null;
+        try {
+            checkDb = android.database.sqlite.SQLiteDatabase.openDatabase(
+                    file.getAbsolutePath(), null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
+            try (android.database.Cursor c = checkDb.rawQuery("PRAGMA quick_check", null)) {
+                if (!c.moveToFirst() || !"ok".equalsIgnoreCase(c.getString(0))) {
+                    return false;
+                }
+            }
+            try (android.database.Cursor t = checkDb.rawQuery(
+                    "SELECT COUNT(1) FROM sqlite_master WHERE type='table' AND name IN ('customer', 'bills', 'items')",
+                    null)) {
+                return t.moveToFirst() && t.getInt(0) > 0;
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Backup SQLite integrity check failed", e);
+            return false;
+        } finally {
+            if (checkDb != null && checkDb.isOpen()) {
+                checkDb.close();
             }
         }
+    }
 
-        try (InputStream in = getContentResolver().openInputStream(uri);
-             OutputStream out = new FileOutputStream(targetDb, false)) {
-            if (in == null) {
-                Toast.makeText(this, "Restore failed: Could not read backup file.", Toast.LENGTH_LONG).show();
-                return;
-            }
-
-            byte[] buffer = new byte[1024];
-            int length;
-            while ((length = in.read(buffer)) > 0) {
-                out.write(buffer, 0, length);
-            }
-            out.flush();
-
-            Toast.makeText(this, "Restore successful. Please restart app.", Toast.LENGTH_LONG).show();
-        } catch (IOException e) {
-            Log.e(TAG, "Error importing database", e);
-            Toast.makeText(this, "Restore failed!", Toast.LENGTH_SHORT).show();
+    private void deleteDbSidecar(File dbFile, String suffix) {
+        File sidecar = new File(dbFile.getAbsolutePath() + suffix);
+        if (sidecar.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            sidecar.delete();
         }
     }
 
     private void exportDatabase(Uri uri) {
         File sourceDb = getDatabasePath("my_database.db");
         if (!sourceDb.exists()) {
-            Toast.makeText(this, "No database found to export.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.toast_no_db_export, Toast.LENGTH_SHORT).show();
             return;
         }
-        
-        try (InputStream in = new FileInputStream(sourceDb);
-             OutputStream out = getContentResolver().openOutputStream(uri)) {
-            if (out == null) {
-                Toast.makeText(this, "Export failed: Could not write to destination.", Toast.LENGTH_SHORT).show();
-                return;
+
+        com.example.billgenerator.database.databaseSystem.databaseExecutor.execute(() -> {
+            try (com.example.billgenerator.database.databaseSystem dbHelper = new com.example.billgenerator.database.databaseSystem(getApplicationContext())) {
+                dbHelper.checkpointWal();
+            } catch (Exception e) {
+                Log.w(TAG, "Failed WAL checkpoint before export", e);
             }
-            byte[] buffer = new byte[1024];
-            int length;
-            while ((length = in.read(buffer)) > 0) {
-                out.write(buffer, 0, length);
+
+            try (InputStream in = new FileInputStream(sourceDb);
+                 OutputStream out = getContentResolver().openOutputStream(uri)) {
+                if (out == null) {
+                    mainHandler.post(() -> {
+                        if (!isFinishing() && !isDestroyed()) {
+                            Toast.makeText(this, R.string.toast_export_write_failed, Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                    return;
+                }
+                byte[] buffer = new byte[8192];
+                int length;
+                while ((length = in.read(buffer)) > 0) {
+                    out.write(buffer, 0, length);
+                }
+                out.flush();
+                mainHandler.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(this, R.string.toast_backup_success, Toast.LENGTH_SHORT).show();
+                    }
+                });
+            } catch (IOException e) {
+                Log.e(TAG, "Error exporting database", e);
+                mainHandler.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(this, R.string.toast_backup_failed, Toast.LENGTH_SHORT).show();
+                    }
+                });
             }
-            out.flush();
-            Toast.makeText(this, "Backup Successful!", Toast.LENGTH_SHORT).show();
-        } catch (IOException e) {
-            Log.e(TAG, "Error exporting database", e);
-            Toast.makeText(this, "Backup Failed!", Toast.LENGTH_SHORT).show();
-        }
+        });
     }
 
     @Override
@@ -496,8 +917,10 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
             }
         }
 
-        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            permissionsToRequest.add(android.Manifest.permission.ACCESS_FINE_LOCATION);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                permissionsToRequest.add(android.Manifest.permission.ACCESS_FINE_LOCATION);
+            }
         }
 
         if (!permissionsToRequest.isEmpty()) {
@@ -525,10 +948,10 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
             }
 
             if (notificationsDenied) {
-                Toast.makeText(this, "Debt reminders will be saved in history, but alerts may not appear.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, R.string.toast_perm_notifications_denied, Toast.LENGTH_LONG).show();
             }
             if (bluetoothDenied) {
-                Toast.makeText(this, "Bluetooth printing will not work without permissions.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, R.string.toast_perm_bluetooth_denied, Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -556,7 +979,7 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
             destination = 6;
         } else if (itemId == R.id.nav_debt_customers) {
             destination = 7;
-        } else if (itemId == R.id.nav_collection_mode) {
+        } else if (itemId == R.id.nav_orders) {
             destination = 8;
         } else if (itemId == R.id.nav_shop_profile) {
             destination = 9;
@@ -564,18 +987,55 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
             destination = 10;
         } else if (itemId == R.id.nav_worker_ledger) {
             destination = 11;
-        } else if (itemId == R.id.nav_return_bill) {
+        } else if (itemId == R.id.nav_price_calculator) {
             destination = 12;
         } else if (itemId == R.id.nav_settings) {
             destination = 13;
         } else if (itemId == R.id.nav_kyc_gallery) {
             destination = 14;
+        } else if (itemId == R.id.nav_schemes) {
+            destination = 15;
         }
         binding.viewPager.setCurrentItem(destination, false);
+        selectDrawerItem(itemId);
         if (binding.drawerLayout != null) {
             binding.drawerLayout.closeDrawers();
         }
         return true;
+    }
+
+    private void selectDrawerItem(int checkedItemId) {
+        if (binding == null) return;
+        Menu menu = binding.navigationView.getMenu();
+        clearAndCheckMenuRecursive(menu, checkedItemId);
+    }
+
+    private void clearAndCheckMenuRecursive(Menu menu, int checkedItemId) {
+        for (int i = 0; i < menu.size(); i++) {
+            MenuItem mi = menu.getItem(i);
+            android.view.SubMenu subMenu = mi.getSubMenu();
+            if (subMenu != null) {
+                clearAndCheckMenuRecursive(subMenu, checkedItemId);
+            } else if (mi.isCheckable()) {
+                mi.setChecked(mi.getItemId() == checkedItemId);
+            }
+        }
+    }
+
+    private void updateNavHeaderShopInfo() {
+        if (binding == null || binding.navigationView.getHeaderCount() == 0) return;
+        View header = binding.navigationView.getHeaderView(0);
+        android.widget.TextView titleTv = header.findViewById(R.id.nav_header_title);
+        android.widget.TextView subTv = header.findViewById(R.id.nav_header_subtitle);
+        android.content.SharedPreferences sp = getSharedPreferences("app_settings_prefs", MODE_PRIVATE);
+        String shopName = sp.getString("shop_name", "").trim();
+        String shopPhone = sp.getString("shop_phone", "").trim();
+        if (titleTv != null) {
+            titleTv.setText(shopName.isEmpty() ? getString(R.string.app_name) : shopName);
+        }
+        if (subTv != null) {
+            subTv.setText(shopPhone.isEmpty() ? getString(R.string.app_subtitle) : shopPhone);
+        }
     }
 
 
@@ -584,5 +1044,15 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
     protected void onStop() {
         super.onStop();
         Log.d(TAG, "onStop called.");
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (subscriptionGateDialog != null && subscriptionGateDialog.isShowing()) {
+            subscriptionGateDialog.dismiss();
+            subscriptionGateDialog = null;
+        }
+        mainHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 }

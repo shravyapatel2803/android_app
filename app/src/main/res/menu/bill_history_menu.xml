@@ -3,19 +3,28 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
         android:id="@+id/action_search"
-        android:icon="@android:drawable/ic_menu_search"
-        android:title="Search"
+        android:icon="@drawable/ic_search"
+        android:title="@string/menu_search"
         app:actionViewClass="androidx.appcompat.widget.SearchView"
+        app:iconTint="?attr/colorOnSurface"
         app:showAsAction="ifRoom|collapseActionView" />
 
     <item
         android:id="@+id/action_generate_simple_pdf"
-        android:icon="@android:drawable/ic_menu_save"
-        android:title="Save Summary PDF"
+        android:icon="@drawable/ic_download_pdf"
+        android:title="@string/menu_save_summary_pdf"
+        app:iconTint="?attr/colorOnSurface"
         app:showAsAction="ifRoom" />
 
     <item
         android:id="@+id/action_generate_detailed_pdf"
-        android:icon="@android:drawable/ic_menu_agenda" android:title="Save Detailed PDF"
+        android:icon="@drawable/ic_detailed_pdf"
+        android:title="@string/menu_save_detailed_pdf"
+        app:iconTint="?attr/colorOnSurface"
         app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/action_export_csv"
+        android:title="@string/menu_export_filtered_csv"
+        app:showAsAction="never" />
 </menu>

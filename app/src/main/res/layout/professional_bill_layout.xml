@@ -5,24 +5,29 @@
     android:layout_height="wrap_content"
     android:background="#FFFFFF"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="16dp">
 
+    <!-- Outer Framed Invoice Header -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/pdf_section_border"
+        android:background="#0B1F3A"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="10dp"
-        android:gravity="center_vertical">
+        android:padding="14dp">
 
         <ImageView
             android:id="@+id/shop_logo_imageview"
-            android:layout_width="60dp"
-            android:layout_height="60dp"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_marginEnd="12dp"
+            android:background="#FFFFFF"
+            android:contentDescription="@null"
+            android:padding="2dp"
             android:scaleType="centerCrop"
             android:visibility="gone"
-            tools:visibility="visible"
-            tools:src="@drawable/ic_launcher_foreground" />
+            tools:src="@drawable/ic_launcher_foreground"
+            tools:visibility="visible" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -32,173 +37,187 @@
 
             <TextView
                 android:id="@+id/shop_name_textview"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:gravity="center"
-                android:text="YOUR SHOP NAME"
-                android:textColor="#1E2761"
-                android:textSize="24sp"
+                android:text="@string/app_name"
+                android:textColor="#FFFFFF"
+                android:textSize="21sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/shop_tagline_textview"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="#E0B360"
+                android:textSize="10.5sp"
+                android:textStyle="italic"
+                android:visibility="gone"
+                tools:text="BIS 916 Hallmark Gold &amp; Certified Silver Jewellery"
+                tools:visibility="visible" />
+
+            <TextView
+                android:id="@+id/shop_meta_line1_textview"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:background="@drawable/pdf_header_strip_bg"
-                android:gravity="center"
-                android:padding="4dp"
+                android:textColor="#DCE6F2"
+                android:textSize="10sp"
+                android:visibility="gone"
+                tools:text="Prop: Rajeshbhai Patel  •  Ph: +91 98765 43210"
+                tools:visibility="visible" />
+
+            <TextView
+                android:id="@+id/shop_meta_line2_textview"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:textColor="#CBD5E1"
+                android:textSize="9.5sp"
+                android:visibility="gone"
+                tools:text="Main Bazaar Road, Surat, Gujarat - 395003"
+                tools:visibility="visible" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:gravity="end"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/bill_title_textview"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/pdf_gold_pill"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="4dp"
+                android:text="@string/tax_invoice"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/pdf_original_for_recipient"
+                android:textColor="#CBD5E1"
+                android:textSize="8sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/shop_gstin_textview"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:textColor="#F0C878"
+                android:textSize="9sp"
                 android:textStyle="bold"
                 android:visibility="gone"
-                tools:text="Manufacturing &amp; Supply of Precision Tools" />
+                tools:text="GSTIN: 24ABCDE1234F1Z5"
+                tools:visibility="visible" />
         </LinearLayout>
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/shop_meta_line1_textview"
+    <!-- Gold Accent Rule -->
+    <View
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:gravity="start"
-        android:textColor="#222222"
-        android:textSize="11sp"
-        android:visibility="gone"
-        tools:text="Plot No A64, Road No 21, Wagle Industrial Estate" />
+        android:layout_height="3dp"
+        android:background="#C78B2A" />
 
-    <TextView
-        android:id="@+id/shop_meta_line2_textview"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:gravity="start"
-        android:textColor="#222222"
-        android:textSize="11sp"
-        android:visibility="gone"
-        tools:text="Phone: 9876543210 | GSTIN: 27ABCDE1234F1Z5" />
-
+    <!-- Customer & Invoice Metadata Card -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:background="@drawable/pdf_section_border"
-        android:orientation="horizontal"
-        android:paddingStart="8dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="6dp">
-
-        <TextView
-            android:id="@+id/shop_gstin_textview"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="GST NO: NA"
-            android:textColor="#111111"
-            android:textSize="7sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/bill_title_textview"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="@string/tax_invoice"
-            android:textColor="#111111"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="end"
-            android:text="ORIGINAL FOR RECIPIENT"
-            android:textColor="#111111"
-            android:textSize="8sp"
-            android:maxLines="2"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:background="@drawable/pdf_section_border"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/pdf_card_soft"
         android:orientation="horizontal">
 
+        <!-- Bill To -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1.05"
+            android:layout_weight="1.15"
             android:orientation="vertical"
-            android:padding="8dp">
+            android:padding="10dp">
 
             <TextView
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/pdf_customer"
-                android:textColor="#111111"
-                android:textSize="12sp"
+                android:letterSpacing="0.06"
+                android:text="@string/pdf_bill_to"
+                android:textColor="#64748B"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/customer_name_textview"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textColor="#111111"
-                android:textSize="12sp"
-                android:textStyle="bold"
+                android:layout_marginTop="3dp"
                 android:maxLines="2"
-                tools:text="M/S Shiv Engineering" />
+                android:textColor="#0B1F3A"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                tools:text="Shravya Patel" />
 
             <TextView
                 android:id="@+id/customer_phone_textview"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:textColor="#111111"
+                android:textColor="#334155"
                 android:textSize="10sp"
-                tools:text="Phone: 9878789878" />
+                tools:text="Phone: 9427420114" />
+
+            <TextView
+                android:id="@+id/customer_village_textview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:textColor="#475569"
+                android:textSize="9.5sp"
+                android:visibility="gone"
+                tools:text="City: Surat"
+                tools:visibility="visible" />
         </LinearLayout>
 
         <View
             android:layout_width="1dp"
             android:layout_height="match_parent"
-            android:background="#1F1F1F" />
+            android:background="#CBD5E1" />
 
+        <!-- Invoice Details -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="0.95"
             android:orientation="vertical"
-            android:padding="8dp">
+            android:padding="10dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="Invoice No."
-                    android:textColor="#111111"
-                    android:textSize="10sp"
+                    android:layout_weight="1"
+                    android:text="@string/pdf_invoice_no_label"
+                    android:textColor="#64748B"
+                    android:textSize="8.5sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/invoice_no_value_textview"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:text="INV-0001"
-                    android:textColor="#111111"
+                    tools:text="INV-0001"
+                    android:textColor="#0B1F3A"
                     android:textSize="11sp"
-                    android:textAlignment="viewStart"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -206,72 +225,123 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:orientation="vertical">
+                android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="@string/pdf_date"
-                    android:textColor="#111111"
-                    android:textSize="10sp"
+                    android:layout_weight="1"
+                    android:text="@string/pdf_date_upper"
+                    android:textColor="#64748B"
+                    android:textSize="8.5sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/bill_date_textview"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:textColor="#111111"
+                    android:textColor="#0F172A"
                     android:textSize="10sp"
-                    android:maxLines="2"
-                    tools:text="23-Jul-2025" />
+                    android:textStyle="bold"
+                    tools:text="05 Dec 2026" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/pdf_mode_upper"
+                    android:textColor="#64748B"
+                    android:textSize="8.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/payment_mode_value_textview"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="#0F172A"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    tools:text="Cash + Online" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 
+    <!-- Optional Metal Rates Strip -->
+    <TextView
+        android:id="@+id/metal_rates_banner_textview"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:background="#FFFBEB"
+        android:gravity="center"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="4dp"
+        android:textColor="#78350F"
+        android:textSize="9.5sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        tools:text="Applied Rates — Gold: ₹78,500.00 / 10g   |   Silver: ₹92,000.00 / kg"
+        tools:visibility="visible" />
+
+    <!-- Items Table Card -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:background="@drawable/pdf_section_border"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/pdf_card_border"
         android:orientation="vertical">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#EFEFEF"
+            android:background="#0B1F3A"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="6dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="6dp"
-            android:paddingBottom="6dp">
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="7dp">
 
             <TextView
-                android:layout_width="28dp"
+                android:layout_width="24dp"
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:text="@string/pdf_no"
-                android:textColor="#111111"
-                android:textSize="11sp"
+                android:textColor="#FFFFFF"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:paddingStart="6dp"
-                android:text="@string/pdf_product"
-                android:textColor="#111111"
-                android:textSize="11sp"
+                android:paddingHorizontal="6dp"
+                android:text="@string/pdf_description_metal"
+                android:textColor="#FFFFFF"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
 
             <TextView
-                android:layout_width="48dp"
+                android:layout_width="44dp"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="@string/pdf_hsn"
+                android:textColor="#FFFFFF"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="32dp"
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:text="@string/pdf_qty"
-                android:textColor="#111111"
-                android:textSize="11sp"
+                android:textColor="#FFFFFF"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -279,8 +349,8 @@
                 android:layout_height="wrap_content"
                 android:gravity="end"
                 android:text="@string/pdf_weight"
-                android:textColor="#111111"
-                android:textSize="11sp"
+                android:textColor="#F0C878"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -288,162 +358,367 @@
             android:id="@+id/items_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingBottom="4dp" />
+            android:orientation="vertical" />
+
+        <!-- Weight Summary Footer inside Items Table -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#F1F5F9"
+            android:orientation="horizontal"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="6dp">
+
+            <TextView
+                android:id="@+id/total_items_count_textview"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="#334155"
+                android:textSize="9.5sp"
+                android:textStyle="bold"
+                tools:text="Total Items: 1" />
+
+            <TextView
+                android:id="@+id/total_weight_textview"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#0B1F3A"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                tools:text="Total Net Wt: 24.000 g" />
+        </LinearLayout>
     </LinearLayout>
 
-    <LinearLayout
-        android:id="@+id/bill_extra_details_layout"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:background="@drawable/pdf_section_border"
-        android:orientation="vertical"
-        android:padding="8dp">
-
-        <TextView
-            android:id="@+id/payment_summary_textview"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="#111111"
-            android:textSize="11sp"
-            tools:text="Billed: Rs 5000.00 | Paid: Rs 2000.00 | Debt: Rs 3000.00" />
-
-        <TextView
-            android:id="@+id/debt_due_date_textview"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:textColor="#111111"
-            android:textSize="11sp"
-            android:visibility="gone"
-            tools:text="Debt Due: 2026-04-07"
-            tools:visibility="visible" />
-
-        <TextView
-            android:id="@+id/return_item_textview"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:textColor="#111111"
-            android:textSize="11sp"
-            tools:text="Return Item: Gold 1.250 g | Deduction: Rs 500.00" />
-    </LinearLayout>
-
+    <!-- Two-Column Settlement + Tax Breakdown -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:background="@drawable/pdf_section_border"
-        android:orientation="vertical"
-        android:padding="8dp">
+        android:layout_marginTop="10dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
 
+        <!-- Left Column: Payment Settlement, Return Info & Amount in Words -->
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1.12"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/bill_extra_details_layout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/pdf_card_soft"
+                android:orientation="vertical"
+                android:padding="9dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.06"
+                    android:text="@string/pdf_payment_settlement"
+                    android:textColor="#0B1F3A"
+                    android:textSize="8.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/payment_summary_textview"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:lineSpacingMultiplier="1.2"
+                    android:textColor="#1E293B"
+                    android:textSize="9.5sp"
+                    tools:text="Billed: ₹25,000.00  |  Paid: ₹25,000.00\nDebt: ₹0.00 (Cash: ₹20,000, Online: ₹5,000)" />
+
+                <TextView
+                    android:id="@+id/debt_due_date_textview"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="#B00020"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    tools:text="Balance Due Date: 15 Dec 2026"
+                    tools:visibility="visible" />
+
+                <TextView
+                    android:id="@+id/return_item_textview"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="#78350F"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    tools:text="Old Metal Return: Gold 1.250 g (₹5,000.00)"
+                    tools:visibility="visible" />
+            </LinearLayout>
 
             <TextView
-                android:layout_width="0dp"
+                android:id="@+id/amount_in_words_textview"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/pdf_subtotal"
-                android:textColor="#111111"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/subtotal_textview"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#111111"
-                android:textSize="12sp"
+                android:layout_marginTop="6dp"
+                android:background="#FFFBEB"
+                android:padding="8dp"
+                android:textColor="#78350F"
+                android:textSize="9sp"
                 android:textStyle="bold"
-                tools:text="Rs 3,805.00" />
+                tools:text="In Words: Rupees Twenty-Five Thousand Only" />
         </LinearLayout>
 
+        <!-- Right Column: Taxable Subtotal, CGST, SGST & Grand Total -->
         <LinearLayout
-            android:id="@+id/gst_layout"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:orientation="horizontal">
+            android:layout_weight="0.88"
+            android:background="@drawable/pdf_card_border"
+            android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/gst_label_textview"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:textColor="#111111"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                tools:text="GST (18.00%)" />
+                android:orientation="vertical"
+                android:padding="10dp">
 
-            <TextView
-                android:id="@+id/gst_amount_textview"
-                android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/pdf_taxable_value"
+                        android:textColor="#475569"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/subtotal_textview"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="#0F172A"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold"
+                        tools:text="₹24,271.84" />
+                </LinearLayout>
+
+                <!-- CGST / SGST Split -->
+                <LinearLayout
+                    android:id="@+id/cgst_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <TextView
+                        android:id="@+id/cgst_label_textview"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textColor="#475569"
+                        android:textSize="10sp"
+                        tools:text="CGST (1.50%)" />
+
+                    <TextView
+                        android:id="@+id/cgst_amount_textview"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="#0F172A"
+                        android:textSize="10sp"
+                        tools:text="₹364.08" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/sgst_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:orientation="horizontal"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <TextView
+                        android:id="@+id/sgst_label_textview"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textColor="#475569"
+                        android:textSize="10sp"
+                        tools:text="SGST (1.50%)" />
+
+                    <TextView
+                        android:id="@+id/sgst_amount_textview"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="#0F172A"
+                        android:textSize="10sp"
+                        tools:text="₹364.08" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/gst_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/gst_label_textview"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textColor="#475569"
+                        android:textSize="10sp"
+                        android:textStyle="bold"
+                        tools:text="Total GST (3.00%)" />
+
+                    <TextView
+                        android:id="@+id/gst_amount_textview"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="#0F172A"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold"
+                        tools:text="₹728.16" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Grand Total Navy Footer Strip -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="#111111"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                tools:text="Rs 684.90" />
-        </LinearLayout>
+                android:background="#0B1F3A"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="9dp">
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="6dp"
-            android:layout_marginBottom="6dp"
-            android:background="#1F1F1F" />
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/pdf_total"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/pdf_total"
-                android:textColor="#101010"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/total_amount_textview"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#101010"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                tools:text="Rs 4,490.00" />
+                <TextView
+                    android:id="@+id/total_amount_textview"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="#F0C878"
+                    android:textSize="14.5sp"
+                    android:textStyle="bold"
+                    tools:text="₹25,000.00" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Footer: Terms, Optional UPI QR & Signatory -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="12dp"
+        android:background="#CBD5E1" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:padding="8dp"
-        android:orientation="vertical">
+        android:gravity="bottom"
+        android:orientation="horizontal">
 
-        <TextView
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1.3"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/pdf_terms_title"
+                android:textColor="#0B1F3A"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/terms_conditions_textview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:lineSpacingMultiplier="1.15"
+                android:textColor="#475569"
+                android:textSize="8.5sp"
+                tools:text="1. Goods once sold will not be taken back.\n2. Subject to local jurisdiction only." />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/upi_qr_container"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/pdf_terms_title"
-            android:textColor="#111111"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+            android:layout_marginHorizontal="10dp"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:visibility="gone"
+            tools:visibility="visible">
 
-        <TextView
-            android:id="@+id/terms_conditions_textview"
-            android:layout_width="match_parent"
+            <ImageView
+                android:id="@+id/upi_qr_imageview"
+                android:layout_width="54dp"
+                android:layout_height="54dp"
+                android:background="#FFFFFF"
+                android:contentDescription="@null" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/pdf_scan_to_pay_upi"
+                android:textColor="#475569"
+                android:textSize="7.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textColor="#333333"
-            android:textSize="9sp"
-            tools:text="1. Goods once sold will not be taken back.\n2. Interest @18% will be charged if not paid within 30 days." />
+            android:layout_weight="0.85"
+            android:gravity="end"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/signatory_shop_textview"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                tools:text="For Jewells Manager"
+                android:textColor="#0B1F3A"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="110dp"
+                android:layout_height="1dp"
+                android:layout_marginTop="24dp"
+                android:background="#64748B" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/pdf_authorised_signatory"
+                android:textColor="#64748B"
+                android:textSize="8.5sp" />
+        </LinearLayout>
     </LinearLayout>
 
 </LinearLayout>

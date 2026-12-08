@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/jewells_surface"
+    android:background="@android:color/transparent"
     tools:context=".fragments.DashboardFragment">
 
     <androidx.core.widget.NestedScrollView
@@ -22,38 +22,400 @@
             android:padding="24dp"
             android:clipToPadding="false">
 
-            <!-- Header Section (Top Full Width) -->
-            <com.google.android.material.card.MaterialCardView
+            <!-- Open Canvas Header (Tablet) -->
+            <LinearLayout
                 android:id="@+id/header_card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardCornerRadius="24dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp"
-                app:cardBackgroundColor="@color/jewells_navy"
+                android:orientation="vertical"
+                android:paddingHorizontal="4dp"
                 app:layout_constraintTop_toTopOf="parent">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/dashboard_title"
+                    android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
+                    android:textColor="@color/jewells_on_surface"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/dashboard_subtitle"
+                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                    android:textColor="@color/jewells_on_surface_variant" />
+            </LinearLayout>
+
+            <!-- Quick Tools Row: Orders & Price Calculator (Tablet) -->
+            <LinearLayout
+                android:id="@+id/quick_tools_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="horizontal"
+                app:layout_constraintTop_toBottomOf="@id/header_card">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/dashboard_open_orders"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/nav_orders"
+                    android:textColor="?attr/colorOnSurface"
+                    app:backgroundTint="@color/jewells_card_bg"
+                    app:cornerRadius="14dp"
+                    app:icon="@drawable/ic_nav_orders"
+                    app:iconSize="18dp"
+                    app:iconTint="?attr/colorPrimary"
+                    app:strokeColor="@color/jewells_card_stroke"
+                    app:strokeWidth="1dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/dashboard_open_schemes"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginHorizontal="6dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/nav_schemes"
+                    android:textColor="?attr/colorOnSurface"
+                    app:backgroundTint="@color/jewells_card_bg"
+                    app:cornerRadius="14dp"
+                    app:icon="@drawable/ic_calendar"
+                    app:iconSize="18dp"
+                    app:iconTint="@color/jewells_gold"
+                    app:strokeColor="@color/jewells_card_stroke"
+                    app:strokeWidth="1dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/dashboard_open_calculator"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/nav_price_calculator"
+                    android:textColor="?attr/colorOnSurface"
+                    app:backgroundTint="@color/jewells_card_bg"
+                    app:cornerRadius="14dp"
+                    app:icon="@drawable/ic_nav_calculator"
+                    app:iconSize="18dp"
+                    app:iconTint="?attr/colorPrimary"
+                    app:strokeColor="@color/jewells_card_stroke"
+                    app:strokeWidth="1dp" />
+            </LinearLayout>
+
+            <!-- Today's Live Pulse + Metal Rates Strip (Tablet) -->
+            <LinearLayout
+                android:id="@+id/pulse_and_rates_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                app:layout_constraintTop_toBottomOf="@id/quick_tools_row">
+
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.Jewells.Card"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/dashboard_todays_sales"
+                            android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+
+                        <TextView
+                            android:id="@+id/dashboard_today_sales"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            tools:text="₹ 0.00"
+                            android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
+                            android:textColor="?attr/colorPrimary"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/dashboard_today_bills"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            tools:text="0 bills today"
+                            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.Jewells.Card"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="8dp"
+                    android:layout_weight="1">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/dashboard_todays_collected"
+                            android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+
+                        <TextView
+                            android:id="@+id/dashboard_today_collected"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            tools:text="₹ 0.00"
+                            android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
+                            android:textColor="@color/status_success"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/dashboard_today_expenses"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            tools:text="Expenses: ₹ 0.00"
+                            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.Jewells.Card"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1.5">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/dashboard_rates_title"
+                                    android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
+                                    android:textColor="?attr/colorPrimary"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/dashboard_rates_updated_text"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/dashboard_rates_subtitle_short"
+                                    android:textColor="?attr/colorOnSurfaceVariant"
+                                    android:textSize="11sp" />
+                            </LinearLayout>
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/dashboard_edit_rates_btn"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="36dp"
+                                android:minHeight="36dp"
+                                android:text="@string/dashboard_btn_update_rates"
+                                android:textSize="11sp"
+                                app:cornerRadius="10dp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/dashboard_gold_24k_value"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                tools:text="24K: --"
+                                android:textColor="@color/jewells_gold"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/dashboard_gold_22k_value"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                tools:text="22K: --"
+                                android:textColor="?attr/colorPrimary"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/dashboard_silver_value"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                tools:text="Silver: --"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/dashboard_rate_alerts_btn"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="34dp"
+                            android:layout_marginTop="8dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minHeight="34dp"
+                            android:text="@string/rate_alerts_dialog_title"
+                            android:textSize="11.5sp"
+                            app:cornerRadius="10dp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <!-- Today's Counter Cashbook (Galla - Tablet) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/galla_card"
+                style="@style/Widget.Jewells.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                app:layout_constraintTop_toBottomOf="@id/pulse_and_rates_row">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="24dp">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="16dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="@string/dashboard_title"
-                        android:textAppearance="@style/TextAppearance.Material3.HeadlineLarge"
-                        android:textColor="@color/white"
-                        android:textStyle="bold" />
+                        android:layout_weight="1"
+                        android:orientation="vertical">
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/dashboard_galla_title"
+                            android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
+                            android:textColor="?attr/colorPrimary"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/dashboard_galla_net"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            tools:text="Net: ₹ 0.00"
+                            android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
+                            android:textColor="@color/status_success"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="@string/dashboard_subtitle"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
-                        android:textColor="#B0C4DE" />
+                        android:layout_marginHorizontal="10dp"
+                        android:layout_weight="1.2"
+                        android:background="@drawable/bg_soft_pill"
+                        android:orientation="vertical"
+                        android:padding="10dp">
+
+                        <TextView
+                            android:id="@+id/dashboard_galla_inflow_total"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            tools:text="Inflow: ₹ 0.00"
+                            android:textColor="@color/status_success"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/dashboard_galla_inflow_breakdown"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/dashboard_galla_inflow_breakdown"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="10dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_soft_pill"
+                        android:orientation="vertical"
+                        android:padding="10dp">
+
+                        <TextView
+                            android:id="@+id/dashboard_galla_outflow_total"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            tools:text="Outflow: ₹ 0.00"
+                            android:textColor="@color/status_error"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/dashboard_galla_outflow_breakdown"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/dashboard_galla_outflow_breakdown"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/dashboard_btn_share_closing"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="@string/dashboard_share_closing"
+                        app:cornerRadius="12dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -63,9 +425,9 @@
                 style="@style/Widget.Jewells.Card"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
+                android:layout_marginTop="20dp"
                 android:layout_marginEnd="12dp"
-                app:layout_constraintTop_toBottomOf="@id/header_card"
+                app:layout_constraintTop_toBottomOf="@id/galla_card"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toStartOf="@+id/debt_summary_column">
 
@@ -75,13 +437,28 @@
                     android:orientation="vertical"
                     android:padding="20dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/dashboard_sales_trend"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
-                        android:textColor="?attr/colorPrimary"
-                        android:textStyle="bold" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/dashboard_sales_trend"
+                            android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
+                            android:textColor="?attr/colorPrimary"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/dashboard_open_stats_btn"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/dashboard_analytics_cta" />
+                    </LinearLayout>
 
                     <com.github.mikephil.charting.charts.BarChart
                         android:id="@+id/dashboard_sales_chart"
@@ -97,9 +474,9 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:layout_marginTop="24dp"
+                android:layout_marginTop="20dp"
                 android:layout_marginStart="12dp"
-                app:layout_constraintTop_toBottomOf="@id/header_card"
+                app:layout_constraintTop_toBottomOf="@id/galla_card"
                 app:layout_constraintStart_toEndOf="@id/chart_card"
                 app:layout_constraintEnd_toEndOf="parent">
 
@@ -133,7 +510,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
-                                android:text="0 bills"
+                                tools:text="0 bills"
                                 android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
                                 android:textStyle="bold" />
 
@@ -142,7 +519,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="₹ 0.00"
+                                tools:text="₹ 0.00"
                                 android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                                 android:textColor="?attr/colorPrimary" />
                         </LinearLayout>
@@ -173,7 +550,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
-                                android:text="0 bills"
+                                tools:text="0 bills"
                                 android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
                                 android:textStyle="bold"
                                 android:textColor="?attr/colorError" />
@@ -183,7 +560,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="₹ 0.00"
+                                tools:text="₹ 0.00"
                                 android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                                 android:textColor="?attr/colorError" />
                         </LinearLayout>
@@ -216,7 +593,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="₹ 0.00"
+                            tools:text="₹ 0.00"
                             android:textAppearance="@style/TextAppearance.Material3.HeadlineLarge"
                             android:textColor="@color/jewells_on_gold_container"
                             android:textStyle="bold" />
@@ -267,74 +644,103 @@
         </androidx.constraintlayout.widget.ConstraintLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <!-- Floating Actions Container -->
+    <!-- Floating Frosted Glass Capsule Action Dock -->
     <LinearLayout
         android:id="@+id/floating_actions_container"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="32dp"
-        android:gravity="center"
-        android:background="@color/jewells_surface"
+        android:background="@android:color/transparent"
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="14dp"
         app:layout_constraintBottom_toBottomOf="parent">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/dashboard_btn_generate_bill"
-            style="@style/Widget.Material3.Button.ElevatedButton"
-            android:layout_width="0dp"
-            android:layout_height="64dp"
-            android:layout_weight="1"
-            android:text="@string/nav_generate_bill"
-            app:icon="@drawable/ic_receipt"
-            app:cornerRadius="16dp"
-            app:backgroundTint="?attr/colorSecondary"
-            android:textColor="@color/white" />
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Jewells.HeroCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:cardCornerRadius="24dp"
+            app:cardElevation="4dp">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/dashboard_btn_return_bill"
-            style="@style/Widget.Material3.Button.ElevatedButton"
-            android:layout_width="0dp"
-            android:layout_height="64dp"
-            android:layout_weight="1"
-            android:layout_marginStart="16dp"
-            android:text="@string/nav_return_bill"
-            app:icon="@android:drawable/ic_menu_revert"
-            app:cornerRadius="16dp"
-            app:backgroundTint="@color/jewells_navy"
-            android:textColor="@color/white" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="10dp">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/restore_from_pdfs_button"
-            style="@style/Widget.Material3.Button.ElevatedButton"
-            android:layout_width="0dp"
-            android:layout_height="64dp"
-            android:layout_weight="1"
-            android:layout_marginStart="16dp"
-            android:text="@string/dashboard_restore_pdfs"
-            app:icon="@drawable/ic_receipt"
-            app:cornerRadius="16dp"
-            app:backgroundTint="?attr/colorSecondary"
-            android:textColor="@color/white" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/dashboard_btn_generate_bill"
+                    style="@style/Widget.Jewells.Button.Primary"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/nav_generate_bill"
+                    android:textColor="?attr/colorOnSecondary"
+                    app:backgroundTint="?attr/colorSecondary"
+                    app:cornerRadius="18dp"
+                    app:icon="@drawable/ic_receipt"
+                    app:iconTint="?attr/colorOnSecondary" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/dashboard_open_debt_customers"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="0dp"
-            android:layout_height="64dp"
-            android:layout_weight="0.8"
-            android:layout_marginStart="16dp"
-            android:text="@string/dashboard_btn_debtors"
-            app:cornerRadius="16dp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/dashboard_btn_return_bill"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/nav_return_bill"
+                    android:textColor="@color/jewells_on_surface"
+                    app:cornerRadius="18dp"
+                    app:icon="@drawable/ic_nav_history"
+                    app:iconTint="@color/jewells_gold"
+                    app:strokeColor="@color/jewells_card_stroke" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/dashboard_open_notifications"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="0dp"
-            android:layout_height="64dp"
-            android:layout_weight="0.8"
-            android:layout_marginStart="16dp"
-            android:text="@string/dashboard_btn_alerts"
-            app:cornerRadius="16dp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/restore_from_pdfs_button"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/dashboard_restore_pdfs"
+                    app:cornerRadius="18dp"
+                    app:icon="@drawable/ic_receipt"
+                    app:strokeColor="@color/jewells_card_stroke" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/dashboard_open_debt_customers"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="0.8"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/dashboard_btn_debtors"
+                    app:cornerRadius="18dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/dashboard_open_notifications"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="0.8"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/dashboard_btn_alerts"
+                    app:cornerRadius="18dp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

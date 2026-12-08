@@ -66,6 +66,7 @@ public class SelectedItemAdapter extends RecyclerView.Adapter<SelectedItemAdapte
                 // IMPORTANT: Mark the item as "not sold" in the database
                 // so it can be added to stock again.
                 dbHelper.updateItemSoldStatus(removedItem.getId(), false);
+                GenerateBillFragment.invalidateStockCache();
 
                 // Remove item from the list
                 selectedItems.remove(currentPosition);

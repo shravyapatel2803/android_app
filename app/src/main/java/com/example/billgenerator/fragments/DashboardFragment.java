@@ -1,19 +1,29 @@
 package com.example.billgenerator.fragments;
 
+import android.Manifest;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.Cursor;
+import android.graphics.Color;
 import android.graphics.Typeface;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
+import android.text.TextUtils;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -23,13 +33,16 @@ import androidx.annotation.Nullable;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.example.billgenerator.MainActivity;
 import com.example.billgenerator.R;
 import com.example.billgenerator.databinding.FragmentDashboardBinding;
 import com.example.billgenerator.database.databaseSystem;
+import com.example.billgenerator.ui.StatsMarkerView;
 import com.example.billgenerator.ui.UiAnimationHelper;
+import com.example.billgenerator.utils.LiveMetalRateManager;
 import com.github.mikephil.charting.components.XAxis;
 import com.github.mikephil.charting.data.BarData;
 import com.github.mikephil.charting.data.BarDataSet;
@@ -66,9 +79,16 @@ public class DashboardFragment extends Fragment {
     private databaseSystem dbHelper;
     private static final String TAG = "DashboardFragment";
     private ActivityResultLauncher<String[]> importPdfsLauncher;
+    private ActivityResultLauncher<String> locationPermissionLauncher;
+    private ConnectivityManager connectivityManager;
+    private ConnectivityManager.NetworkCallback networkCallback;
+    private boolean networkCallbackRegistered = false;
     private final ExecutorService importExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
+    private databaseSystem.DailyCashbookSummary latestCashbook = new databaseSystem.DailyCashbookSummary();
+    private double latestTodaySales = 0.0;
+    private int latestTodayBills = 0;
 
     private enum RestoreMode {
         FULL,
@@ -92,6 +112,11 @@ public class DashboardFragment extends Fragment {
         super.onCreate(savedInstanceState);
         PDFBoxResourceLoader.init(requireContext().getApplicationContext());
         importPdfsLauncher = registerForActivityResult(new ActivityResultContracts.OpenMultipleDocuments(), this::onPdfFilesSelected);
+        locationPermissionLauncher = registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
+            if (isAdded() && getContext() != null) {
+                fetchLiveRatesNow(true);
+            }
+        });
     }
 
     @Nullable
@@ -121,11 +146,55 @@ public class DashboardFragment extends Fragment {
 
         binding.dashboardBtnReturnBill.setOnClickListener(v -> {
             if (requireActivity() instanceof MainActivity) {
+                ((MainActivity) requireActivity()).navigateToReturnBill();
+            }
+        });
+
+        binding.dashboardOpenOrders.setOnClickListener(v -> {
+            if (requireActivity() instanceof MainActivity) {
+                ((MainActivity) requireActivity()).navigateToDestination(8);
+            }
+        });
+
+        binding.dashboardOpenCalculator.setOnClickListener(v -> {
+            if (requireActivity() instanceof MainActivity) {
                 ((MainActivity) requireActivity()).navigateToDestination(12);
             }
         });
 
+        if (binding.dashboardOpenSchemes != null) {
+            binding.dashboardOpenSchemes.setOnClickListener(v -> {
+                if (requireActivity() instanceof MainActivity) {
+                    ((MainActivity) requireActivity()).navigateToDestination(15);
+                }
+            });
+        }
+
+        if (binding.dashboardBtnShareClosing != null) {
+            binding.dashboardBtnShareClosing.setOnClickListener(v -> shareDayClosingReport());
+        }
+
         binding.restoreFromPdfsButton.setOnClickListener(v -> showRestoreConfirmation());
+
+        if (binding.dashboardOpenStatsBtn != null) {
+            binding.dashboardOpenStatsBtn.setOnClickListener(v -> {
+                if (requireActivity() instanceof MainActivity) {
+                    ((MainActivity) requireActivity()).navigateToDestination(6);
+                }
+            });
+        }
+
+        if (binding.dashboardEditRatesBtn != null) {
+            binding.dashboardEditRatesBtn.setOnClickListener(v -> showEditMetalRatesDialog());
+        }
+
+        if (binding.dashboardFetchLiveRatesBtn != null) {
+            binding.dashboardFetchLiveRatesBtn.setOnClickListener(v -> onFetchLiveRatesClicked());
+        }
+
+        if (binding.dashboardRateAlertsBtn != null) {
+            binding.dashboardRateAlertsBtn.setOnClickListener(v -> showRateAlertsDialog());
+        }
 
         UiAnimationHelper.configureEmptyState(
                 binding.dashboardDebtorsEmpty.getRoot(),
@@ -144,8 +213,21 @@ public class DashboardFragment extends Fragment {
     }
 
     @Override
+    public void onStart() {
+        super.onStart();
+        registerNetworkCallback();
+    }
+
+    @Override
+    public void onStop() {
+        unregisterNetworkCallback();
+        super.onStop();
+    }
+
+    @Override
     public void onDestroyView() {
         super.onDestroyView();
+        mainHandler.removeCallbacksAndMessages(null);
         binding = null;
     }
 
@@ -155,24 +237,381 @@ public class DashboardFragment extends Fragment {
         // Reload data every time fragment becomes visible
         loadDashboardData();
         applyPrivacyMode();
+        if (getContext() != null) {
+            LiveMetalRateManager.fetchIfEligible(requireContext(), false, (status, snapshot) -> {
+                if (isAdded() && binding != null && status == LiveMetalRateManager.FetchStatus.UPDATED) {
+                    loadMetalRates();
+                }
+            });
+        }
     }
 
     private void applyPrivacyMode() {
         SharedPreferences sp = requireContext().getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
         boolean privacyMode = sp.getBoolean("enable_privacy_mode", false);
-        
+
         if (privacyMode) {
-            binding.tvDueTodayAmount.setText("₹ *.*");
-            binding.tvOverdueAmount.setText("₹ *.*");
-            binding.tvTotalDebt.setText("₹ *.*");
+            binding.tvDueTodayAmount.setText("₹ ••••");
+            binding.tvOverdueAmount.setText("₹ ••••");
+            binding.tvTotalDebt.setText("₹ ••••");
+            if (binding.dashboardTodaySales != null) binding.dashboardTodaySales.setText("₹ ••••");
+            if (binding.dashboardTodayCollected != null) binding.dashboardTodayCollected.setText("₹ ••••");
+            if (binding.dashboardTodayExpenses != null) binding.dashboardTodayExpenses.setText(getString(R.string.dashboard_expenses_masked));
+            if (binding.dashboardGallaNet != null) binding.dashboardGallaNet.setText(getString(R.string.dashboard_galla_net_masked));
+            if (binding.dashboardGallaInflowTotal != null) binding.dashboardGallaInflowTotal.setText("₹ ••••");
+            if (binding.dashboardGallaInflowBreakdown != null) binding.dashboardGallaInflowBreakdown.setText(getString(R.string.dashboard_hidden_privacy));
+            if (binding.dashboardGallaOutflowTotal != null) binding.dashboardGallaOutflowTotal.setText("₹ ••••");
+            if (binding.dashboardGallaOutflowBreakdown != null) binding.dashboardGallaOutflowBreakdown.setText(getString(R.string.dashboard_hidden_privacy));
         }
     }
 
     private void loadDashboardData() {
+        loadTodayPulse();
+        loadCashbookPulse();
+        loadMetalRates();
         loadTotalDebt();
         loadDebtDueInsights();
         loadTopDebtors();
         loadSalesChart();
+    }
+
+    private void loadTodayPulse() {
+        if (binding == null || binding.dashboardTodaySales == null) return;
+        SQLiteDatabase db = dbHelper.getReadableDatabase();
+        String todayIso = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+
+        double todaySales = 0.0;
+        double todayCollected = 0.0;
+        int todayBills = 0;
+        double todayExpenses = 0.0;
+
+        try (Cursor c = db.rawQuery(
+                "SELECT COUNT(*), IFNULL(SUM(total_amount), 0), " +
+                        "IFNULL(SUM(CASE WHEN debt_amount <= 0 AND paid_amount <= 0 AND total_amount > 0 THEN total_amount ELSE paid_amount END), 0) " +
+                        "FROM bills WHERE date(bill_date) = date(?) AND UPPER(IFNULL(bill_type,'')) != 'RETURN' AND total_amount >= 0", new String[]{todayIso})) {
+            if (c.moveToFirst()) {
+                todayBills = c.getInt(0);
+                todaySales = c.getDouble(1);
+                todayCollected = c.getDouble(2);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error loading today pulse", e);
+        }
+
+        try (Cursor c = db.rawQuery(
+                "SELECT IFNULL(SUM(amount), 0) FROM expenses WHERE date(date) = date(?)", new String[]{todayIso})) {
+            if (c.moveToFirst()) {
+                todayExpenses = c.getDouble(0);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error loading today expenses", e);
+        }
+
+        latestTodaySales = todaySales;
+        latestTodayBills = todayBills;
+
+        binding.dashboardTodaySales.setText(currencyFormat.format(todaySales));
+        binding.dashboardTodayBills.setText(todayBills == 1
+                ? getString(R.string.dashboard_bill_today_one_fmt, todayBills)
+                : getString(R.string.dashboard_bills_today_fmt, todayBills));
+        binding.dashboardTodayCollected.setText(currencyFormat.format(todayCollected));
+        binding.dashboardTodayExpenses.setText(getString(R.string.dashboard_expenses_fmt, currencyFormat.format(todayExpenses)));
+    }
+
+    private void loadCashbookPulse() {
+        if (binding == null || binding.dashboardGallaNet == null) return;
+        String todayIso = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        databaseSystem.databaseExecutor.execute(() -> {
+            databaseSystem.DailyCashbookSummary summary = dbHelper.getDailyCashbookSummary(todayIso);
+            mainHandler.post(() -> {
+                if (!isAdded() || binding == null) return;
+                latestCashbook = summary;
+                double net = summary.getNetBalance();
+                binding.dashboardGallaNet.setText(getString(R.string.dashboard_galla_net_fmt, currencyFormat.format(net)));
+                binding.dashboardGallaNet.setTextColor(ContextCompat.getColor(requireContext(),
+                        net >= 0 ? R.color.status_success : R.color.status_error));
+                binding.dashboardGallaInflowTotal.setText(currencyFormat.format(summary.getTotalInflow()));
+                binding.dashboardGallaInflowBreakdown.setText(getString(R.string.dashboard_galla_inflow_fmt,
+                        formatCompact(summary.billsCollected),
+                        formatCompact(summary.debtPaymentsIn),
+                        formatCompact(summary.orderAdvancesIn),
+                        formatCompact(summary.schemeInstallmentsIn)));
+                binding.dashboardGallaOutflowTotal.setText(currencyFormat.format(summary.getTotalOutflow()));
+                binding.dashboardGallaOutflowBreakdown.setText(getString(R.string.dashboard_galla_outflow_fmt,
+                        formatCompact(summary.expensesOut),
+                        formatCompact(summary.returnPayoutsOut)));
+                applyPrivacyMode();
+            });
+        });
+    }
+
+    private String formatCompact(double amount) {
+        if (amount >= 100000.0) return String.format(Locale.getDefault(), "₹%.1fL", amount / 100000.0);
+        if (amount >= 1000.0) return String.format(Locale.getDefault(), "₹%.1fK", amount / 1000.0);
+        return String.format(Locale.getDefault(), "₹%.0f", amount);
+    }
+
+    private void shareDayClosingReport() {
+        SharedPreferences sp = requireContext().getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
+        String shopName = sp.getString("shop_name", getString(R.string.app_name));
+        String dateLabel = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(new Date());
+        String report = getString(R.string.dashboard_closing_report_body_fmt,
+                shopName, dateLabel,
+                currencyFormat.format(latestTodaySales), latestTodayBills,
+                currencyFormat.format(latestCashbook.getTotalInflow()),
+                currencyFormat.format(latestCashbook.billsCollected),
+                currencyFormat.format(latestCashbook.debtPaymentsIn),
+                currencyFormat.format(latestCashbook.orderAdvancesIn),
+                currencyFormat.format(latestCashbook.schemeInstallmentsIn),
+                currencyFormat.format(latestCashbook.getTotalOutflow()),
+                currencyFormat.format(latestCashbook.expensesOut),
+                currencyFormat.format(latestCashbook.returnPayoutsOut),
+                currencyFormat.format(latestCashbook.getNetBalance()));
+
+        android.content.Intent shareIntent = new android.content.Intent(android.content.Intent.ACTION_SEND);
+        shareIntent.setType("text/plain");
+        shareIntent.putExtra(android.content.Intent.EXTRA_SUBJECT, getString(R.string.dashboard_closing_report_subject_fmt, shopName));
+        shareIntent.putExtra(android.content.Intent.EXTRA_TEXT, report);
+        startActivity(android.content.Intent.createChooser(shareIntent, getString(R.string.chooser_share_closing_report)));
+    }
+
+    private void loadMetalRates() {
+        if (binding == null || binding.dashboardGold24kValue == null) return;
+        SharedPreferences sp = requireContext().getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
+        String g24 = sp.getString(LiveMetalRateManager.KEY_GOLD_24K, "");
+        String g22 = sp.getString(LiveMetalRateManager.KEY_GOLD_22K, "");
+        String silver = sp.getString(LiveMetalRateManager.KEY_SILVER, "");
+        String updated = sp.getString(LiveMetalRateManager.KEY_UPDATED_AT, "");
+        String source = sp.getString(LiveMetalRateManager.KEY_SOURCE, "");
+        String location = sp.getString(LiveMetalRateManager.KEY_LOCATION, "");
+
+        String notSet = getString(R.string.dashboard_rate_not_set);
+        binding.dashboardGold24kValue.setText(g24.isEmpty() ? notSet : "₹" + g24);
+        binding.dashboardGold22kValue.setText(g22.isEmpty() ? notSet : "₹" + g22);
+        binding.dashboardSilverValue.setText(silver.isEmpty() ? notSet : "₹" + silver);
+        if (binding.dashboardRatesUpdatedText != null) {
+            if (updated.isEmpty()) {
+                binding.dashboardRatesUpdatedText.setText(R.string.dashboard_rates_subtitle);
+            } else if (LiveMetalRateManager.SOURCE_LIVE.equals(source) && !TextUtils.isEmpty(location)) {
+                binding.dashboardRatesUpdatedText.setText(getString(R.string.dashboard_rates_live_loc_fmt, location, updated));
+            } else if (LiveMetalRateManager.SOURCE_MANUAL.equals(source)) {
+                binding.dashboardRatesUpdatedText.setText(getString(R.string.dashboard_rates_manual_fmt, updated));
+            } else {
+                binding.dashboardRatesUpdatedText.setText(getString(R.string.dashboard_rates_updated_fmt, updated));
+            }
+        }
+    }
+
+    private void onFetchLiveRatesClicked() {
+        if (getContext() == null) return;
+        if (!LiveMetalRateManager.isOnline(requireContext())) {
+            Toast.makeText(getContext(), R.string.toast_rates_offline_kept, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!LiveMetalRateManager.hasLocationPermission(requireContext()) && locationPermissionLauncher != null) {
+            locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION);
+            return;
+        }
+        fetchLiveRatesNow(true);
+    }
+
+    private void fetchLiveRatesNow(boolean showUserFeedback) {
+        if (getContext() == null) return;
+        if (showUserFeedback) {
+            Toast.makeText(getContext(), R.string.toast_rates_fetching, Toast.LENGTH_SHORT).show();
+        }
+        LiveMetalRateManager.fetchIfEligible(requireContext(), showUserFeedback, (status, snapshot) -> {
+            if (!isAdded() || getContext() == null) return;
+            if (status == LiveMetalRateManager.FetchStatus.UPDATED && snapshot != null) {
+                loadMetalRates();
+                if (showUserFeedback) {
+                    Toast.makeText(getContext(), getString(R.string.toast_rates_updated_loc_fmt, snapshot.locationLabel), Toast.LENGTH_SHORT).show();
+                }
+            } else if (showUserFeedback) {
+                if (status == LiveMetalRateManager.FetchStatus.OFFLINE_KEPT_EXISTING) {
+                    Toast.makeText(getContext(), R.string.toast_rates_offline_kept, Toast.LENGTH_SHORT).show();
+                } else if (status == LiveMetalRateManager.FetchStatus.FAILED_KEPT_EXISTING) {
+                    Toast.makeText(getContext(), R.string.toast_rates_fetch_failed, Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+    }
+
+    private void registerNetworkCallback() {
+        if (getContext() == null || networkCallbackRegistered) return;
+        connectivityManager = (ConnectivityManager) requireContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (connectivityManager == null) return;
+
+        NetworkRequest request = new NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build();
+        networkCallback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(@NonNull Network network) {
+                mainHandler.post(() -> {
+                    if (isAdded() && getContext() != null) {
+                        LiveMetalRateManager.fetchIfEligible(requireContext(), false, (status, snapshot) -> {
+                            if (isAdded() && binding != null && status == LiveMetalRateManager.FetchStatus.UPDATED) {
+                                loadMetalRates();
+                            }
+                        });
+                    }
+                });
+            }
+        };
+        try {
+            connectivityManager.registerNetworkCallback(request, networkCallback);
+            networkCallbackRegistered = true;
+        } catch (Exception e) {
+            Log.w(TAG, "Failed registering network callback", e);
+        }
+    }
+
+    private void unregisterNetworkCallback() {
+        if (connectivityManager != null && networkCallback != null && networkCallbackRegistered) {
+            try {
+                connectivityManager.unregisterNetworkCallback(networkCallback);
+            } catch (Exception ignored) {
+            }
+        }
+        networkCallbackRegistered = false;
+    }
+
+    private void showEditMetalRatesDialog() {
+        SharedPreferences sp = requireContext().getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
+        LinearLayout container = new LinearLayout(requireContext());
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(20);
+        container.setPadding(pad, dp(12), pad, dp(4));
+
+        EditText et24k = new EditText(requireContext());
+        et24k.setHint(R.string.hint_24k_gold_rate);
+        et24k.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        et24k.setText(sp.getString("daily_gold_24k", ""));
+
+        EditText et22k = new EditText(requireContext());
+        et22k.setHint(R.string.hint_22k_gold_rate);
+        et22k.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        et22k.setText(sp.getString("daily_gold_22k", ""));
+
+        EditText etSilver = new EditText(requireContext());
+        etSilver.setHint(R.string.hint_silver_rate);
+        etSilver.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etSilver.setText(sp.getString("daily_silver_rate", ""));
+
+        container.addView(et24k);
+        container.addView(et22k);
+        container.addView(etSilver);
+
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.dialog_rates_title)
+                .setView(container)
+                .setPositiveButton(R.string.action_save, (d, w) -> {
+                    LiveMetalRateManager.markManualRatesSaved(
+                            requireContext(),
+                            et24k.getText().toString(),
+                            et22k.getText().toString(),
+                            etSilver.getText().toString());
+                    loadMetalRates();
+                    Toast.makeText(getContext(), R.string.toast_rates_updated, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void showRateAlertsDialog() {
+        Context ctx = requireContext();
+        com.example.billgenerator.utils.RateAlertManager.AlertConfig current =
+                com.example.billgenerator.utils.RateAlertManager.loadConfig(ctx);
+
+        android.widget.ScrollView scrollView = new android.widget.ScrollView(ctx);
+        LinearLayout container = new LinearLayout(ctx);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(18);
+        container.setPadding(pad, dp(10), pad, dp(4));
+
+        TextView subtitle = new TextView(ctx);
+        subtitle.setText(R.string.rate_alerts_dialog_subtitle);
+        subtitle.setTextSize(12.5f);
+        subtitle.setPadding(0, 0, 0, dp(10));
+        container.addView(subtitle);
+
+        androidx.appcompat.widget.SwitchCompat swGoldLow = new androidx.appcompat.widget.SwitchCompat(ctx);
+        swGoldLow.setText(R.string.rate_alert_gold_low_switch);
+        swGoldLow.setChecked(current.goldLowEnabled);
+        EditText etGoldLow = new EditText(ctx);
+        etGoldLow.setHint(R.string.rate_alert_target_hint);
+        etGoldLow.setInputType(InputType.TYPE_CLASS_NUMBER);
+        if (current.goldLowTarget > 0) etGoldLow.setText(String.valueOf(current.goldLowTarget));
+
+        androidx.appcompat.widget.SwitchCompat swGoldHigh = new androidx.appcompat.widget.SwitchCompat(ctx);
+        swGoldHigh.setText(R.string.rate_alert_gold_high_switch);
+        swGoldHigh.setChecked(current.goldHighEnabled);
+        EditText etGoldHigh = new EditText(ctx);
+        etGoldHigh.setHint(R.string.rate_alert_target_hint);
+        etGoldHigh.setInputType(InputType.TYPE_CLASS_NUMBER);
+        if (current.goldHighTarget > 0) etGoldHigh.setText(String.valueOf(current.goldHighTarget));
+
+        androidx.appcompat.widget.SwitchCompat swSilverLow = new androidx.appcompat.widget.SwitchCompat(ctx);
+        swSilverLow.setText(R.string.rate_alert_silver_low_switch);
+        swSilverLow.setChecked(current.silverLowEnabled);
+        EditText etSilverLow = new EditText(ctx);
+        etSilverLow.setHint(R.string.rate_alert_target_hint);
+        etSilverLow.setInputType(InputType.TYPE_CLASS_NUMBER);
+        if (current.silverLowTarget > 0) etSilverLow.setText(String.valueOf(current.silverLowTarget));
+
+        androidx.appcompat.widget.SwitchCompat swSilverHigh = new androidx.appcompat.widget.SwitchCompat(ctx);
+        swSilverHigh.setText(R.string.rate_alert_silver_high_switch);
+        swSilverHigh.setChecked(current.silverHighEnabled);
+        EditText etSilverHigh = new EditText(ctx);
+        etSilverHigh.setHint(R.string.rate_alert_target_hint);
+        etSilverHigh.setInputType(InputType.TYPE_CLASS_NUMBER);
+        if (current.silverHighTarget > 0) etSilverHigh.setText(String.valueOf(current.silverHighTarget));
+
+        container.addView(swGoldLow);
+        container.addView(etGoldLow);
+        container.addView(swGoldHigh);
+        container.addView(etGoldHigh);
+        container.addView(swSilverLow);
+        container.addView(etSilverLow);
+        container.addView(swSilverHigh);
+        container.addView(etSilverHigh);
+        scrollView.addView(container);
+
+        new AlertDialog.Builder(ctx)
+                .setTitle(R.string.rate_alerts_dialog_title)
+                .setView(scrollView)
+                .setPositiveButton(R.string.action_save, (d, w) -> {
+                    com.example.billgenerator.utils.RateAlertManager.AlertConfig updated =
+                            new com.example.billgenerator.utils.RateAlertManager.AlertConfig(
+                                    swGoldLow.isChecked(), parseLongSafe(etGoldLow.getText().toString()),
+                                    swGoldHigh.isChecked(), parseLongSafe(etGoldHigh.getText().toString()),
+                                    swSilverLow.isChecked(), parseLongSafe(etSilverLow.getText().toString()),
+                                    swSilverHigh.isChecked(), parseLongSafe(etSilverHigh.getText().toString())
+                            );
+                    com.example.billgenerator.utils.RateAlertManager.saveConfig(ctx, updated);
+                    Toast.makeText(ctx, R.string.rate_alert_saved_toast, Toast.LENGTH_SHORT).show();
+
+                    SharedPreferences sp = ctx.getSharedPreferences(LiveMetalRateManager.PREFS_APP_SETTINGS, Context.MODE_PRIVATE);
+                    long g24 = parseLongSafe(sp.getString(LiveMetalRateManager.KEY_GOLD_24K, ""));
+                    long sil = parseLongSafe(sp.getString(LiveMetalRateManager.KEY_SILVER, ""));
+                    if (g24 > 0 || sil > 0) {
+                        databaseSystem.databaseExecutor.execute(() ->
+                                com.example.billgenerator.utils.RateAlertManager.checkAndNotifyIfTriggered(ctx, g24, sil));
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private long parseLongSafe(String raw) {
+        if (raw == null) return 0L;
+        try {
+            String digits = raw.replaceAll("[^0-9]", "");
+            return digits.isEmpty() ? 0L : Long.parseLong(digits);
+        } catch (Exception e) {
+            return 0L;
+        }
     }
 
     private void loadSalesChart() {
@@ -199,49 +638,88 @@ public class DashboardFragment extends Fragment {
         }
 
         // Fill all 7 days even if no sales
-        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         SimpleDateFormat labelFormat = new SimpleDateFormat("dd MMM", Locale.getDefault());
         Calendar cal = Calendar.getInstance();
         cal.add(Calendar.DAY_OF_YEAR, -6);
 
+        float maxVal = 0f;
         for (int i = 0; i < 7; i++) {
             String dateKey = sdf.format(cal.getTime());
             String label = labelFormat.format(cal.getTime());
             Float salesVal = salesData.get(dateKey);
             float amount = salesVal != null ? salesVal : 0f;
+            if (amount > maxVal) maxVal = amount;
 
             labels.add(label);
             entries.add(new BarEntry(i, amount));
             cal.add(Calendar.DAY_OF_YEAR, 1);
         }
 
-        BarDataSet dataSet = new BarDataSet(entries, "Daily Sales");
-        dataSet.setColor(0xFF2B7FFF);
+        int navyColor = ContextCompat.getColor(requireContext(), R.color.jewells_navy_light);
+        int goldColor = ContextCompat.getColor(requireContext(), R.color.jewells_gold);
+        ArrayList<Integer> barColors = new ArrayList<>();
+        for (BarEntry e : entries) {
+            barColors.add(maxVal > 0 && Math.abs(e.getY() - maxVal) < 0.01f ? goldColor : navyColor);
+        }
+
+        int onSurfaceColor = resolveThemeColor(com.google.android.material.R.attr.colorOnSurface);
+        SharedPreferences sp = requireContext().getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
+        boolean privacyMode = sp.getBoolean("enable_privacy_mode", false);
+
+        BarDataSet dataSet = new BarDataSet(entries, getString(R.string.dashboard_chart_daily_sales));
+        dataSet.setColors(barColors);
         dataSet.setValueTextSize(10f);
+        dataSet.setValueTextColor(onSurfaceColor);
         dataSet.setValueFormatter(new com.github.mikephil.charting.formatter.ValueFormatter() {
             @Override
             public String getFormattedValue(float value) {
-                return value > 0 ? String.format(Locale.getDefault(), "₹%.0f", value) : "";
+                if (value <= 0) return "";
+                if (privacyMode) return "₹•";
+                if (value >= 100000f) return String.format(Locale.getDefault(), "₹%.1fL", value / 100000f);
+                if (value >= 1000f) return String.format(Locale.getDefault(), "₹%.0fK", value / 1000f);
+                return String.format(Locale.getDefault(), "₹%.0f", value);
             }
         });
 
         BarData data = new BarData(dataSet);
+        data.setBarWidth(0.55f);
         binding.dashboardSalesChart.setData(data);
         binding.dashboardSalesChart.getDescription().setEnabled(false);
         binding.dashboardSalesChart.getAxisRight().setEnabled(false);
         binding.dashboardSalesChart.getLegend().setEnabled(false);
-        
+
         XAxis xAxis = binding.dashboardSalesChart.getXAxis();
         xAxis.setPosition(XAxis.XAxisPosition.BOTTOM);
         xAxis.setValueFormatter(new IndexAxisValueFormatter(labels));
         xAxis.setGranularity(1f);
         xAxis.setDrawGridLines(false);
-        
+        xAxis.setTextColor(onSurfaceColor);
+
+        binding.dashboardSalesChart.getAxisLeft().setAxisMinimum(0f);
         binding.dashboardSalesChart.getAxisLeft().setDrawGridLines(true);
-        binding.dashboardSalesChart.getAxisLeft().setGridColor(0x1A000000);
+        binding.dashboardSalesChart.getAxisLeft().setTextColor(onSurfaceColor);
+        binding.dashboardSalesChart.getAxisLeft().setGridColor(Color.argb(30, Color.red(onSurfaceColor), Color.green(onSurfaceColor), Color.blue(onSurfaceColor)));
         binding.dashboardSalesChart.setFitBars(true);
-        binding.dashboardSalesChart.animateY(1000);
+
+        StatsMarkerView marker = new StatsMarkerView(requireContext());
+        marker.setChartContext(labels, true, privacyMode);
+        marker.setChartView(binding.dashboardSalesChart);
+        binding.dashboardSalesChart.setMarker(marker);
+
+        binding.dashboardSalesChart.animateY(800);
         binding.dashboardSalesChart.invalidate();
+    }
+
+    private int resolveThemeColor(int attr) {
+        TypedValue tv = new TypedValue();
+        if (requireContext().getTheme().resolveAttribute(attr, tv, true)) {
+            if (tv.resourceId != 0) {
+                return ContextCompat.getColor(requireContext(), tv.resourceId);
+            }
+            return tv.data;
+        }
+        return Color.BLACK;
     }
 
     private void loadDebtDueInsights() {
@@ -257,7 +735,9 @@ public class DashboardFragment extends Fragment {
             if (dueTodayCursor.moveToFirst()) {
                 int count = dueTodayCursor.getInt(0);
                 double amount = dueTodayCursor.getDouble(1);
-                binding.tvDueTodayCount.setText(String.format(Locale.getDefault(), "%d bill%s", count, count == 1 ? "" : "s"));
+                binding.tvDueTodayCount.setText(count == 1
+                        ? getString(R.string.bill_hist_bill_count_one, count)
+                        : getString(R.string.bill_hist_bills_count_fmt, count));
                 binding.tvDueTodayAmount.setText(currencyFormat.format(amount));
             }
 
@@ -265,7 +745,9 @@ public class DashboardFragment extends Fragment {
             if (overdueCursor.moveToFirst()) {
                 int count = overdueCursor.getInt(0);
                 double amount = overdueCursor.getDouble(1);
-                binding.tvOverdueCount.setText(String.format(Locale.getDefault(), "%d bill%s", count, count == 1 ? "" : "s"));
+                binding.tvOverdueCount.setText(count == 1
+                        ? getString(R.string.bill_hist_bill_count_one, count)
+                        : getString(R.string.bill_hist_bills_count_fmt, count));
                 binding.tvOverdueAmount.setText(currencyFormat.format(amount));
             }
         } catch (Exception e) {
@@ -288,6 +770,7 @@ public class DashboardFragment extends Fragment {
         try {
             cursor = dbHelper.fetchDebtCustomerDetails();
             if (cursor != null && cursor.moveToFirst()) {
+                int idCol = cursor.getColumnIndex("customer_id");
                 int nameCol = cursor.getColumnIndex("customer_name");
                 int villageCol = cursor.getColumnIndex("customer_village");
                 int phoneCol = cursor.getColumnIndex("customer_phone");
@@ -299,13 +782,14 @@ public class DashboardFragment extends Fragment {
                         break;
                     }
 
-                    String name = nameCol != -1 ? cursor.getString(nameCol) : "Customer";
+                    int customerId = idCol != -1 ? cursor.getInt(idCol) : -1;
+                    String name = nameCol != -1 ? cursor.getString(nameCol) : getString(R.string.pdf_customer);
                     String village = villageCol != -1 ? cursor.getString(villageCol) : "";
                     String phone = phoneCol != -1 ? cursor.getString(phoneCol) : "";
                     double debt = debtCol != -1 ? cursor.getDouble(debtCol) : 0.0;
                     String dueDate = dueDateCol != -1 ? cursor.getString(dueDateCol) : null;
 
-                    binding.dashboardTopDebtorsContainer.addView(createDebtorRow(name, village, phone, debt, dueDate));
+                    binding.dashboardTopDebtorsContainer.addView(createDebtorRow(customerId, name, village, phone, debt, dueDate));
                     shown++;
                 } while (cursor.moveToNext());
             }
@@ -320,7 +804,7 @@ public class DashboardFragment extends Fragment {
         UiAnimationHelper.setVisible(binding.dashboardDebtorsEmpty.getRoot(), shown == 0);
     }
 
-    private View createDebtorRow(String name, String village, String phone, double debt, String dueDate) {
+    private View createDebtorRow(int customerId, String name, String village, String phone, double debt, String dueDate) {
         MaterialCardView rowCard = new MaterialCardView(requireContext());
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -330,13 +814,21 @@ public class DashboardFragment extends Fragment {
         rowCard.setLayoutParams(rowParams);
         rowCard.setCardElevation(0f);
         rowCard.setRadius(dp(12));
+        if (customerId > 0) {
+            rowCard.setClickable(true);
+            rowCard.setFocusable(true);
+            rowCard.setOnClickListener(v -> {
+                DebtHistoryDialogFragment dialog = DebtHistoryDialogFragment.newInstance(customerId, name);
+                dialog.show(getChildFragmentManager(), "DebtHistoryDialogFragment");
+            });
+        }
 
         LinearLayout content = new LinearLayout(requireContext());
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(10), dp(10), dp(10), dp(10));
 
         TextView nameView = new TextView(requireContext());
-        nameView.setText(name == null || name.trim().isEmpty() ? "Customer" : name.trim());
+        nameView.setText(name == null || name.trim().isEmpty() ? getString(R.string.pdf_customer) : name.trim());
         nameView.setTextSize(14f);
         nameView.setTypeface(nameView.getTypeface(), Typeface.BOLD);
 
@@ -355,16 +847,18 @@ public class DashboardFragment extends Fragment {
             if (detailBuilder.length() > 0) {
                 detailBuilder.append(" • ");
             }
-            detailBuilder.append("Due: ").append(dueDate.trim());
+            detailBuilder.append(getString(R.string.debt_due_date, dueDate.trim()));
         }
         if (detailBuilder.length() == 0) {
-            detailBuilder.append("No additional details");
+            detailBuilder.append(getString(R.string.dashboard_no_additional_details));
         }
         detailView.setText(detailBuilder.toString());
         detailView.setTextSize(12f);
 
+        SharedPreferences sp = requireContext().getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
+        boolean privacyMode = sp.getBoolean("enable_privacy_mode", false);
         TextView debtView = new TextView(requireContext());
-        debtView.setText("Debt: " + currencyFormat.format(debt));
+        debtView.setText(privacyMode ? getString(R.string.cust_debt_masked) : getString(R.string.cust_debt_fmt, currencyFormat.format(debt)));
         debtView.setTextSize(13f);
         debtView.setTypeface(debtView.getTypeface(), Typeface.BOLD);
 
@@ -381,9 +875,14 @@ public class DashboardFragment extends Fragment {
     }
 
     private void showRestoreConfirmation() {
-        String[] options = {"Full Database Restore (Wipe Current)", "Restore Customers Only", "Restore Stock Only", "Restore Bills Only"};
+        String[] options = {
+                getString(R.string.restore_opt_full),
+                getString(R.string.restore_opt_customers),
+                getString(R.string.restore_opt_stock),
+                getString(R.string.restore_opt_bills)
+        };
         new AlertDialog.Builder(requireContext())
-                .setTitle("Select Restore Option")
+                .setTitle(R.string.dialog_restore_option_title)
                 .setItems(options, (dialog, which) -> {
                     switch (which) {
                         case 0: currentRestoreMode = RestoreMode.FULL; break;
@@ -393,45 +892,51 @@ public class DashboardFragment extends Fragment {
                     }
                     proceedWithPdfSelection();
                 })
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
     private void proceedWithPdfSelection() {
         String message = currentRestoreMode == RestoreMode.FULL
-                ? "This will replace current database data with records parsed from selected PDF reports. Continue?"
-                : "This will add records from the selected PDF to your existing data. Continue?";
+                ? getString(R.string.dashboard_restore_full_msg)
+                : getString(R.string.dashboard_restore_append_msg);
 
         new AlertDialog.Builder(requireContext())
-                .setTitle("Restore From PDFs")
+                .setTitle(R.string.dialog_restore_pdfs_title)
                 .setMessage(message)
-                .setPositiveButton("Continue", (dialog, which) -> {
+                .setPositiveButton(R.string.action_continue, (dialog, which) -> {
                     if (importPdfsLauncher != null) {
                         importPdfsLauncher.launch(new String[]{"application/pdf"});
                     }
                 })
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
     private void onPdfFilesSelected(List<Uri> uris) {
         if (uris == null || uris.isEmpty()) {
-            Toast.makeText(getContext(), "No PDF selected.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), R.string.toast_no_pdf_selected, Toast.LENGTH_SHORT).show();
             return;
         }
 
-        Toast.makeText(getContext(), "Import started...", Toast.LENGTH_SHORT).show();
+        Toast.makeText(getContext(), R.string.toast_import_started, Toast.LENGTH_SHORT).show();
         importExecutor.execute(() -> {
             try {
                 ImportBundle importBundle = parseSelectedReports(uris);
                 ImportResult result = restoreIntoDatabase(importBundle);
+                GenerateBillFragment.invalidateStockCache();
                 mainHandler.post(() -> {
+                    if (!isAdded() || binding == null || getContext() == null) return;
                     loadDashboardData();
+                    applyPrivacyMode();
                     Toast.makeText(getContext(), buildImportResultMessage(result), Toast.LENGTH_LONG).show();
                 });
             } catch (Exception e) {
                 Log.e(TAG, "Bulk restore failed", e);
-                mainHandler.post(() -> Toast.makeText(getContext(), "Restore failed: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                mainHandler.post(() -> {
+                    if (!isAdded() || getContext() == null) return;
+                    Toast.makeText(getContext(), getString(R.string.toast_restore_failed_fmt, e.getMessage()), Toast.LENGTH_LONG).show();
+                });
             }
         });
     }
@@ -754,12 +1259,11 @@ public class DashboardFragment extends Fragment {
     }
 
     private String buildImportResultMessage(ImportResult result) {
-        return "Restore complete: "
-                + result.stockCount + " stock, "
-                + result.customerCount + " customers, "
-                + result.billCount + " bills, "
-                + result.billItemCount + " bill items"
-                + (result.ignoredFiles > 0 ? ", ignored files: " + result.ignoredFiles : "");
+        String base = getString(R.string.dashboard_restore_complete_fmt,
+                result.stockCount, result.customerCount, result.billCount, result.billItemCount);
+        return result.ignoredFiles > 0
+                ? base + getString(R.string.dashboard_restore_ignored_fmt, result.ignoredFiles)
+                : base;
     }
 
     private Integer consumeMatchingItemId(Map<String, List<Integer>> keyMap, Set<Integer> usedIds, BillItemRow item) {
@@ -817,10 +1321,12 @@ public class DashboardFragment extends Fragment {
         }
 
         List<SimpleDateFormat> inputFormats = new ArrayList<>();
+        inputFormats.add(new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US));
+        inputFormats.add(new SimpleDateFormat("dd MMM yyyy", Locale.US));
         inputFormats.add(new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()));
         inputFormats.add(new SimpleDateFormat("dd MMM yyyy", Locale.getDefault()));
 
-        SimpleDateFormat outputFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
+        SimpleDateFormat outputFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
         for (SimpleDateFormat inputFormat : inputFormats) {
             try {
                 Date parsed = inputFormat.parse(rawDate.trim());
@@ -881,7 +1387,7 @@ public class DashboardFragment extends Fragment {
             }
         } catch (Exception e) {
             Log.e(TAG, "Error fetching debt", e);
-            binding.tvTotalDebt.setText("Error");
+            binding.tvTotalDebt.setText(R.string.toast_error_label);
         } finally {
             if (cursor != null) cursor.close();
         }

@@ -41,20 +41,25 @@ public class CurrencyUtils {
                 if (!s.toString().equals(current)) {
                     editText.removeTextChangedListener(this);
 
-                    String cleanString = s.toString().replaceAll("[^\\d]", "");
-
-                    if (cleanString.length() > 0) {
-                        try {
-                            double parsed = Double.parseDouble(cleanString);
-                            // We use a custom formatting approach for Indian style because default NumberFormat 
-                            // might not handle it perfectly in all Android versions for real-time EditText
-                            String formatted = formatWithIndianCommas(cleanString);
-                            current = formatted;
-                            editText.setText(formatted);
-                            editText.setSelection(formatted.length());
-                        } catch (NumberFormatException e) {
-                            // Ignore
+                    String raw = s.toString();
+                    StringBuilder cleanBuilder = new StringBuilder();
+                    boolean hasDot = false;
+                    for (int i = 0; i < raw.length(); i++) {
+                        char c = raw.charAt(i);
+                        if (Character.isDigit(c)) {
+                            cleanBuilder.append(c);
+                        } else if (c == '.' && !hasDot) {
+                            hasDot = true;
+                            cleanBuilder.append('.');
                         }
+                    }
+                    String cleanString = cleanBuilder.toString();
+
+                    if (!cleanString.isEmpty()) {
+                        String formatted = formatWithIndianCommas(cleanString);
+                        current = formatted;
+                        editText.setText(formatted);
+                        editText.setSelection(formatted.length());
                     } else {
                         current = "";
                         editText.setText("");
@@ -71,23 +76,25 @@ public class CurrencyUtils {
 
     private static String formatWithIndianCommas(String cleanString) {
         if (cleanString == null || cleanString.isEmpty()) return "";
-        
-        StringBuilder sb = new StringBuilder(cleanString);
+
+        int dotIndex = cleanString.indexOf('.');
+        String intPart = dotIndex >= 0 ? cleanString.substring(0, dotIndex) : cleanString;
+        String decPart = dotIndex >= 0 ? cleanString.substring(dotIndex) : "";
+
+        if (intPart.length() <= 3) {
+            return intPart + decPart;
+        }
+
+        StringBuilder sb = new StringBuilder(intPart);
         int n = sb.length();
-        
-        // Indian numbering system: 12,34,56,789
-        // Last group is 3 digits, others are 2 digits
-        
-        if (n <= 3) return cleanString;
-        
         sb.insert(n - 3, ",");
         int pos = n - 3;
-        
+
         while (pos > 2) {
             pos -= 2;
             sb.insert(pos, ",");
         }
-        
-        return sb.toString();
+
+        return sb.toString() + decPart;
     }
 }

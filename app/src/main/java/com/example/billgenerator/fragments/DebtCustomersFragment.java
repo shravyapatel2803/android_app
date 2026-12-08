@@ -41,7 +41,6 @@ public class DebtCustomersFragment extends Fragment {
 
     public static final String PREFS_NAME = "bill_generator_prefs";
     public static final String KEY_DEBT_WHATSAPP_TEMPLATE = "debt_whatsapp_template";
-    public static final String DEFAULT_DEBT_TEMPLATE = "Hello {name}, this is a reminder for your pending debt of Rs {amount}. Please clear it by {due_date}.";
 
     private FragmentDebtCustomersBinding binding;
     private final ArrayList<DebtCustomerItem> allItems = new ArrayList<>();
@@ -51,8 +50,24 @@ public class DebtCustomersFragment extends Fragment {
     private String queryFilter = "";
     private int dueFilter = 0; // 0 all, 1 overdue, 2 today, 3 upcoming
     private int amountFilter = 0; // 0 all, 1 low, 2 medium, 3 high
-    private static final String[] DUE_FILTER_OPTIONS = {"All Due", "Overdue", "Due Today", "Upcoming"};
-    private static final String[] AMOUNT_FILTER_OPTIONS = {"All Amounts", "Low (<10K)", "Medium (10K-50K)", "High (>50K)"};
+
+    private String[] getDueFilterOptions() {
+        return new String[]{
+                getString(R.string.debt_due_all),
+                getString(R.string.debt_due_overdue),
+                getString(R.string.debt_due_today),
+                getString(R.string.debt_due_upcoming)
+        };
+    }
+
+    private String[] getAmountFilterOptions() {
+        return new String[]{
+                getString(R.string.debt_amount_all),
+                getString(R.string.debt_amount_low),
+                getString(R.string.debt_amount_medium),
+                getString(R.string.debt_amount_high)
+        };
+    }
 
     @Nullable
     @Override
@@ -86,8 +101,8 @@ public class DebtCustomersFragment extends Fragment {
         UiAnimationHelper.configureEmptyState(
                 binding.debtCustomersEmpty.getRoot(),
                 R.drawable.ic_empty_debt,
-                "No debt records found",
-                "Customers with outstanding balances will appear here.",
+                getString(R.string.debt_empty_title),
+                getString(R.string.debt_empty_msg),
                 null,
                 null
         );
@@ -101,6 +116,11 @@ public class DebtCustomersFragment extends Fragment {
         }
 
         setupFilters();
+        getChildFragmentManager().setFragmentResultListener(
+                DebtHistoryDialogFragment.RESULT_KEY,
+                getViewLifecycleOwner(),
+                (requestKey, result) -> loadData()
+        );
         loadData();
         updateFilterButtonLabel();
     }
@@ -173,36 +193,38 @@ public class DebtCustomersFragment extends Fragment {
         View dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_debt_filters, null);
         AutoCompleteTextView dueDropdown = dialogView.findViewById(R.id.dialog_debt_due_filter_dropdown);
         AutoCompleteTextView amountDropdown = dialogView.findViewById(R.id.dialog_debt_amount_filter_dropdown);
+        String[] dueOptions = getDueFilterOptions();
+        String[] amountOptions = getAmountFilterOptions();
 
         ArrayAdapter<String> dueAdapter = new ArrayAdapter<>(
                 requireContext(),
                 android.R.layout.simple_list_item_1,
-                DUE_FILTER_OPTIONS
+                dueOptions
         );
         dueDropdown.setAdapter(dueAdapter);
-        dueDropdown.setText(DUE_FILTER_OPTIONS[Math.max(0, Math.min(dueFilter, DUE_FILTER_OPTIONS.length - 1))], false);
+        dueDropdown.setText(dueOptions[Math.max(0, Math.min(dueFilter, dueOptions.length - 1))], false);
 
         ArrayAdapter<String> amountAdapter = new ArrayAdapter<>(
                 requireContext(),
                 android.R.layout.simple_list_item_1,
-                AMOUNT_FILTER_OPTIONS
+                amountOptions
         );
         amountDropdown.setAdapter(amountAdapter);
-        amountDropdown.setText(AMOUNT_FILTER_OPTIONS[Math.max(0, Math.min(amountFilter, AMOUNT_FILTER_OPTIONS.length - 1))], false);
+        amountDropdown.setText(amountOptions[Math.max(0, Math.min(amountFilter, amountOptions.length - 1))], false);
 
         new AlertDialog.Builder(requireContext())
-                .setTitle("Debt Filters")
+                .setTitle(R.string.debt_filters_title)
                 .setView(dialogView)
-                .setNegativeButton("Cancel", null)
-                .setNeutralButton("Reset", (dialog, which) -> {
+                .setNegativeButton(R.string.action_cancel, null)
+                .setNeutralButton(R.string.action_reset, (dialog, which) -> {
                     dueFilter = 0;
                     amountFilter = 0;
                     updateFilterButtonLabel();
                     applyFilters();
                 })
-                .setPositiveButton("Apply", (dialog, which) -> {
-                    dueFilter = indexOfOption(dueDropdown.getText() == null ? null : dueDropdown.getText().toString(), DUE_FILTER_OPTIONS);
-                    amountFilter = indexOfOption(amountDropdown.getText() == null ? null : amountDropdown.getText().toString(), AMOUNT_FILTER_OPTIONS);
+                .setPositiveButton(R.string.action_apply, (dialog, which) -> {
+                    dueFilter = indexOfOption(dueDropdown.getText() == null ? null : dueDropdown.getText().toString(), dueOptions);
+                    amountFilter = indexOfOption(amountDropdown.getText() == null ? null : amountDropdown.getText().toString(), amountOptions);
                     updateFilterButtonLabel();
                     applyFilters();
                 })
@@ -227,16 +249,21 @@ public class DebtCustomersFragment extends Fragment {
         if (amountFilter != 0) activeCount++;
         
         if (binding.debtOpenFiltersButton instanceof TextView) {
-            ((TextView) binding.debtOpenFiltersButton).setText(activeCount == 0 ? "Filter" : "Filter (" + activeCount + ")");
+            ((TextView) binding.debtOpenFiltersButton).setText(
+                    activeCount == 0
+                            ? getString(R.string.debt_btn_filter)
+                            : getString(R.string.debt_filter_count_fmt, activeCount));
         }
 
         if (binding.debtActiveFiltersText != null) {
-            String due = DUE_FILTER_OPTIONS[dueFilter];
-            String amount = AMOUNT_FILTER_OPTIONS[amountFilter];
+            String[] dueOptions = getDueFilterOptions();
+            String[] amountOptions = getAmountFilterOptions();
+            String due = dueOptions[dueFilter];
+            String amount = amountOptions[amountFilter];
             if (dueFilter == 0 && amountFilter == 0) {
-                binding.debtActiveFiltersText.setText("No filters applied");
+                binding.debtActiveFiltersText.setText(R.string.debt_no_filters);
             } else {
-                binding.debtActiveFiltersText.setText("Active: " + due + " | " + amount);
+                binding.debtActiveFiltersText.setText(getString(R.string.debt_active_filters_fmt, due, amount));
             }
         }
     }
@@ -245,8 +272,8 @@ public class DebtCustomersFragment extends Fragment {
         if (binding == null) return;
         filteredItems.clear();
         String search = queryFilter == null ? "" : queryFilter.toLowerCase(Locale.getDefault()).trim();
-        String[] searchTokens = search.isEmpty() ? new String[0] : search.split("\\\\s+");
-        String todayIso = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date());
+        String[] searchTokens = search.isEmpty() ? new String[0] : search.split("\\s+");
+        String todayIso = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
 
         double filteredTotalDebt = 0.0;
         for (DebtCustomerItem item : allItems) {
@@ -272,9 +299,8 @@ public class DebtCustomersFragment extends Fragment {
             }
         }
 
-        binding.debtCustomersSummary.setText(String.format(
-                Locale.getDefault(),
-            "%d of %d customers | Rs %.2f",
+        binding.debtCustomersSummary.setText(getString(
+                R.string.debt_summary_of_fmt,
                 filteredItems.size(),
                 allItems.size(),
                 filteredTotalDebt
@@ -312,7 +338,8 @@ public class DebtCustomersFragment extends Fragment {
 
     private void showTemplateCustomizationDialog() {
         SharedPreferences prefs = requireContext().getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE);
-        String existingTemplate = prefs.getString(KEY_DEBT_WHATSAPP_TEMPLATE, DEFAULT_DEBT_TEMPLATE);
+        String defaultTemplate = getString(R.string.debt_whatsapp_default_template);
+        String existingTemplate = prefs.getString(KEY_DEBT_WHATSAPP_TEMPLATE, defaultTemplate);
 
         EditText input = new EditText(requireContext());
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
@@ -324,23 +351,23 @@ public class DebtCustomersFragment extends Fragment {
         int padding = (int) (16 * requireContext().getResources().getDisplayMetrics().density);
         input.setPadding(padding, padding, padding, padding);
 
-        String hint = "Use placeholders: {name}, {amount}, {due_date}";
+        String hint = getString(R.string.debt_whatsapp_hint);
         new AlertDialog.Builder(requireContext())
-                .setTitle("Customize Debt Message")
+                .setTitle(R.string.debt_customize_msg_title)
                 .setMessage(hint)
                 .setView(input)
-                .setNegativeButton("Cancel", null)
-                .setNeutralButton("Reset", (dialog, which) -> {
-                    prefs.edit().putString(KEY_DEBT_WHATSAPP_TEMPLATE, DEFAULT_DEBT_TEMPLATE).apply();
-                    Toast.makeText(requireContext(), "Template reset", Toast.LENGTH_SHORT).show();
+                .setNegativeButton(R.string.action_cancel, null)
+                .setNeutralButton(R.string.action_reset, (dialog, which) -> {
+                    prefs.edit().putString(KEY_DEBT_WHATSAPP_TEMPLATE, defaultTemplate).apply();
+                    Toast.makeText(requireContext(), R.string.toast_template_reset, Toast.LENGTH_SHORT).show();
                 })
-                .setPositiveButton("Save", (dialog, which) -> {
+                .setPositiveButton(R.string.action_save, (dialog, which) -> {
                     String template = input.getText() == null ? "" : input.getText().toString().trim();
                     if (template.isEmpty()) {
-                        template = DEFAULT_DEBT_TEMPLATE;
+                        template = defaultTemplate;
                     }
                     prefs.edit().putString(KEY_DEBT_WHATSAPP_TEMPLATE, template).apply();
-                    Toast.makeText(requireContext(), "Template saved", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(requireContext(), R.string.toast_template_saved, Toast.LENGTH_SHORT).show();
                 })
                 .show();
     }

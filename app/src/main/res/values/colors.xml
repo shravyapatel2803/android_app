@@ -12,40 +12,53 @@
     <color name="pink">#FFFF4800</color>
     <color name="brown">#FF8B4513</color>
     <color name="teal">#FF008080</color>
-    <color name="teal_primary">#009688</color>
-    <color name="teal_dark">#00796B</color>
-    <color name="moreblue">#2196F3</color>
-    <color name="blue_dark">#1976D2</color>
+    <color name="teal_primary">#B37912</color>
+    <color name="teal_dark">#8B5B0B</color>
+    <color name="moreblue">#2C2217</color>
+    <color name="blue_dark">#1D160E</color>
 
-    <!-- Jewells Manager — Premium Navy & Gold palette -->
-    <!-- Light Mode -->
-    <color name="jewells_navy">#0B1F3A</color>
-    <color name="jewells_navy_light">#123A63</color>
-    <color name="jewells_navy_container">#D8E6F7</color>
-    <color name="jewells_on_navy_container">#07223D</color>
+    <!-- Jewells Manager — Warm Yellowish-White Silk & Frosted Alabaster Glass (Light Mode) -->
+    <color name="jewells_navy">#241C13</color>
+    <color name="jewells_navy_light">#4A3D2D</color>
+    <color name="jewells_navy_container">#EFE6CC</color>
+    <color name="jewells_on_navy_container">#2B2113</color>
 
-    <color name="jewells_gold">#C78B2A</color>
-    <color name="jewells_gold_light">#E0B360</color>
-    <color name="jewells_gold_container">#FAE3BF</color>
-    <color name="jewells_on_gold_container">#3D2500</color>
+    <color name="jewells_gold">#A86F0C</color>
+    <color name="jewells_gold_light">#C9932B</color>
+    <color name="jewells_gold_container">#F4E3B8</color>
+    <color name="jewells_on_gold_container">#3D2800</color>
 
-    <color name="jewells_surface">#F7F9FC</color>
-    <color name="jewells_surface_variant">#DCE3EA</color>
-    <color name="jewells_on_surface">#18212B</color>
-    <color name="jewells_on_surface_variant">#4A5568</color>
-    <color name="jewells_outline">#A9B4C2</color>
+    <!-- Warm Yellowish-White Base & Frosted Glass Surfaces -->
+    <color name="jewells_surface">#FBF6E6</color>
+    <color name="jewells_card_bg">#78FFFDF8</color>
+    <color name="jewells_card_stroke">#B8FFFFFF</color>
+    <color name="jewells_pill_bg">#66FFFFFF</color>
+    <color name="jewells_surface_variant">#F2EAD3</color>
+    <color name="jewells_on_surface">#1C1812</color>
+    <color name="jewells_on_surface_variant">#665C4C</color>
+    <color name="jewells_outline">#C8BA98</color>
+    <color name="jewells_drawer_bg">#FCFCF7E8</color>
 
-    <color name="jewells_gradient_start">#EEF4FB</color>
-    <color name="jewells_gradient_center">#E3ECF7</color>
-    <color name="jewells_gradient_end">#D8E4F2</color>
+    <!-- Frosted Summary & Floating Dock Glass Tokens (Light Mode = Frosted Alabaster) -->
+    <color name="jewells_hero_bg">#CCFFFDF7</color>
+    <color name="jewells_hero_stroke">#E0FFFFFF</color>
+    <color name="jewells_hero_title">#1C1812</color>
+    <color name="jewells_hero_subtitle">#6A5F4D</color>
+    <color name="jewells_hero_accent">#9A6304</color>
+    <color name="jewells_hero_success">#166B34</color>
+    <color name="jewells_hero_error">#B3261E</color>
+
+    <color name="jewells_gradient_start">#FFFDF5</color>
+    <color name="jewells_gradient_center">#F9F1D8</color>
+    <color name="jewells_gradient_end">#EFE1BA</color>
 
     <!-- Semantic Colors -->
-    <color name="status_error">#B00020</color>
-    <color name="status_success">#2E7D32</color>
-    <color name="status_warning">#F9A825</color>
+    <color name="status_error">#B3261E</color>
+    <color name="status_success">#176933</color>
+    <color name="status_warning">#B86F00</color>
 
-    <!-- Material Design Theme Mapping -->
-    <color name="md_theme_primary">@color/jewells_navy_light</color>
+    <!-- Material Design Theme Mapping (Light) -->
+    <color name="md_theme_primary">#2C2217</color>
     <color name="md_theme_onPrimary">@color/white</color>
     <color name="md_theme_primaryContainer">@color/jewells_navy_container</color>
     <color name="md_theme_onPrimaryContainer">@color/jewells_on_navy_container</color>

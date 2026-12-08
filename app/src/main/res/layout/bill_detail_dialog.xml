@@ -1,256 +1,642 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:background="?android:colorBackground"
-    android:fitsSystemWindows="true">
+    android:background="@android:color/transparent"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="16dp">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbar_bill_detail"
+    <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorPrimary"
-        app:title="Bill Details"
-        app:titleTextColor="?attr/colorOnPrimary" />
-
-    <androidx.core.widget.NestedScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        app:cardBackgroundColor="@color/jewells_drawer_bg"
+        app:cardCornerRadius="24dp"
+        app:cardElevation="10dp"
+        app:strokeColor="@color/jewells_card_stroke"
+        app:strokeWidth="1dp">
 
         <LinearLayout
-            android:id="@+id/bill_details_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="16dp">
+            android:orientation="vertical">
 
-            <com.google.android.material.card.MaterialCardView
-                style="?attr/materialCardViewFilledStyle"
+            <!-- Frosted Header -->
+            <com.google.android.material.appbar.MaterialToolbar
+                android:id="@+id/toolbar_bill_detail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp">
+                android:background="@color/jewells_hero_bg"
+                android:minHeight="58dp"
+                android:paddingVertical="4dp"
+                app:navigationIconTint="@color/jewells_hero_title"
+                app:subtitleTextAppearance="@style/TextAppearance.Material3.LabelMedium"
+                app:subtitleTextColor="@color/jewells_hero_accent"
+                app:title="@string/bill_detail_title"
+                app:titleTextAppearance="@style/TextAppearance.Material3.TitleMedium"
+                app:titleTextColor="@color/jewells_hero_title" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/jewells_card_stroke" />
+
+            <!-- Scrollable Invoice Body -->
+            <androidx.core.widget.NestedScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fillViewport="true">
+
+                <LinearLayout
+                    android:id="@+id/bill_details_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@color/jewells_drawer_bg"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <!-- Customer & Invoice Meta Card -->
+                    <com.google.android.material.card.MaterialCardView
+                        style="@style/Widget.Jewells.Card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="14dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:id="@+id/detail_customer_name"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:ellipsize="end"
+                                    android:maxLines="2"
+                                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                                    android:textColor="@color/jewells_on_surface"
+                                    android:textSize="17sp"
+                                    android:textStyle="bold"
+                                    tools:text="ASHISHKUMAR ARVINDBH." />
+
+                                <TextView
+                                    android:id="@+id/detail_bill_type_badge"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="8dp"
+                                    android:background="@drawable/bg_badge_navy"
+                                    android:paddingHorizontal="9dp"
+                                    android:paddingVertical="3dp"
+                                    android:text="@string/bill_type_badge_est"
+                                    android:textColor="@color/jewells_on_navy_container"
+                                    android:textSize="10.5sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <ImageView
+                                    android:layout_width="15dp"
+                                    android:layout_height="15dp"
+                                    android:contentDescription="@null"
+                                    android:src="@drawable/ic_call"
+                                    app:tint="@color/jewells_gold" />
+
+                                <TextView
+                                    android:id="@+id/detail_customer_phone"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="6dp"
+                                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                                    android:textColor="@color/jewells_on_surface_variant"
+                                    tools:text="7990322635" />
+                            </LinearLayout>
+
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="1dp"
+                                android:layout_marginVertical="10dp"
+                                android:background="@color/jewells_card_stroke" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:id="@+id/detail_bill_id"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:background="@drawable/bg_badge_gold"
+                                    android:paddingHorizontal="10dp"
+                                    android:paddingVertical="3dp"
+                                    android:textColor="@color/jewells_on_gold_container"
+                                    android:textSize="11.5sp"
+                                    android:textStyle="bold"
+                                    tools:text="Bill #307" />
+
+                                <Space
+                                    android:layout_width="0dp"
+                                    android:layout_height="0dp"
+                                    android:layout_weight="1" />
+
+                                <TextView
+                                    android:id="@+id/detail_bill_date"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="end"
+                                    android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                                    android:textColor="@color/jewells_on_surface_variant"
+                                    tools:text="18 Jul 2026, 01:25 PM" />
+                            </LinearLayout>
+
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <!-- Purchased Items Card -->
+                    <com.google.android.material.card.MaterialCardView
+                        style="@style/Widget.Jewells.Card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="14dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:letterSpacing="0.08"
+                                    android:text="@string/bill_detail_purchased_items"
+                                    android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+                                    android:textColor="@color/jewells_gold"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/detail_items_count"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:background="@drawable/bg_soft_pill"
+                                    android:paddingHorizontal="8dp"
+                                    android:paddingVertical="2dp"
+                                    android:textColor="@color/jewells_on_surface_variant"
+                                    android:textSize="11sp"
+                                    android:textStyle="bold"
+                                    android:visibility="gone"
+                                    tools:text="3 items"
+                                    tools:visibility="visible" />
+                            </LinearLayout>
+
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="1dp"
+                                android:layout_marginTop="8dp"
+                                android:layout_marginBottom="4dp"
+                                android:background="@color/jewells_card_stroke" />
+
+                            <LinearLayout
+                                android:id="@+id/container_bill_items"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical" />
+
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <!-- Return Items Banner (shown only when present) -->
+                    <TextView
+                        android:id="@+id/detail_return_item_info"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_badge_gold"
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="10dp"
+                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                        android:textColor="@color/jewells_on_gold_container"
+                        android:textStyle="bold"
+                        android:visibility="gone"
+                        tools:text="Return Item: Gold 3.500 g | Deduction: ₹1,200.00"
+                        tools:visibility="visible" />
+
+                    <!-- Rates & Payment Summary Card -->
+                    <com.google.android.material.card.MaterialCardView
+                        style="@style/Widget.Jewells.Card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="14dp"
+                                android:paddingTop="14dp"
+                                android:paddingBottom="10dp">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginBottom="8dp"
+                                    android:letterSpacing="0.08"
+                                    android:text="@string/bill_detail_payment_summary"
+                                    android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+                                    android:textColor="@color/jewells_gold"
+                                    android:textStyle="bold" />
+
+                                <LinearLayout
+                                    android:id="@+id/detail_gold_rate_row"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginBottom="6dp"
+                                    android:orientation="horizontal"
+                                    android:visibility="gone"
+                                    tools:visibility="visible">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:text="@string/bill_detail_gold_rate"
+                                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                                        android:textColor="@color/jewells_on_surface_variant" />
+
+                                    <TextView
+                                        android:id="@+id/detail_gold_rate"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                                        android:textColor="@color/jewells_on_surface"
+                                        android:textStyle="bold"
+                                        tools:text="₹65,000 / 10g" />
+                                </LinearLayout>
+
+                                <LinearLayout
+                                    android:id="@+id/detail_silver_rate_row"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginBottom="6dp"
+                                    android:orientation="horizontal"
+                                    android:visibility="gone"
+                                    tools:visibility="visible">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:text="@string/bill_detail_silver_rate"
+                                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                                        android:textColor="@color/jewells_on_surface_variant" />
+
+                                    <TextView
+                                        android:id="@+id/detail_silver_rate"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                                        android:textColor="@color/jewells_on_surface"
+                                        android:textStyle="bold"
+                                        tools:text="₹80,000 / kg" />
+                                </LinearLayout>
+
+                                <LinearLayout
+                                    android:id="@+id/detail_gst_row"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginBottom="6dp"
+                                    android:orientation="horizontal"
+                                    android:visibility="gone"
+                                    tools:visibility="visible">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:text="@string/bill_detail_gst_applied"
+                                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                                        android:textColor="@color/jewells_on_surface_variant" />
+
+                                    <TextView
+                                        android:id="@+id/detail_gst_info"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                                        android:textColor="@color/jewells_on_surface"
+                                        android:textStyle="bold"
+                                        tools:text="3.00%" />
+                                </LinearLayout>
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginBottom="6dp"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:text="@string/bill_detail_billed_amount"
+                                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                                        android:textColor="@color/jewells_on_surface_variant" />
+
+                                    <TextView
+                                        android:id="@+id/detail_billed_amount"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                                        android:textColor="@color/jewells_on_surface"
+                                        android:textStyle="bold"
+                                        tools:text="₹5,100.00" />
+                                </LinearLayout>
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginBottom="6dp"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:text="@string/bill_detail_amount_paid"
+                                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                                        android:textColor="@color/jewells_on_surface_variant" />
+
+                                    <TextView
+                                        android:id="@+id/detail_paid_amount"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                                        android:textColor="@color/jewells_on_surface"
+                                        android:textStyle="bold"
+                                        tools:text="₹5,100.00" />
+                                </LinearLayout>
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:text="@string/bill_detail_balance_debt"
+                                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                                        android:textColor="@color/jewells_on_surface_variant" />
+
+                                    <TextView
+                                        android:id="@+id/detail_debt_status"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                                        android:textColor="@color/status_success"
+                                        android:textStyle="bold"
+                                        tools:text="Cleared" />
+                                </LinearLayout>
+                            </LinearLayout>
+
+                            <!-- Highlighted Total Footer inside Card -->
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="1dp"
+                                android:background="@color/jewells_card_stroke" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:background="@color/jewells_pill_bg"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:paddingHorizontal="14dp"
+                                android:paddingVertical="12dp">
+
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/bill_detail_net_total"
+                                    android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
+                                    android:textColor="@color/jewells_on_surface"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/detail_total_amount"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
+                                    android:textColor="@color/jewells_gold"
+                                    android:textStyle="bold"
+                                    tools:text="₹5,100.00" />
+                            </LinearLayout>
+
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                </LinearLayout>
+            </androidx.core.widget.NestedScrollView>
+
+            <!-- Pinned Action Footer (never clips, hidden in read-only mode) -->
+            <LinearLayout
+                android:id="@+id/bill_detail_actions_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/jewells_drawer_bg"
+                android:orientation="vertical">
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/jewells_card_stroke" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="12dp">
 
-                    <TextView
-                        android:id="@+id/detail_customer_name"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
-                        tools:text="Customer Name" />
-
-                    <TextView
-                        android:id="@+id/detail_customer_phone"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:drawableStart="@drawable/ic_phone"
-                        android:drawablePadding="8dp"
-                        android:gravity="center_vertical"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
-                        tools:text="+91 12345 67890" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="?android:attr/listDivider"
-                        android:layout_marginTop="12dp"
-                        android:layout_marginBottom="12dp"/>
-
+                    <!-- Row 1: Share / Print Pills -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal">
 
-                        <TextView
-                            android:id="@+id/detail_bill_id"
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/whatsapp_button"
+                            style="@style/Widget.Material3.Button.TonalButton"
                             android:layout_width="0dp"
-                            android:layout_height="wrap_content"
+                            android:layout_height="44dp"
+                            android:layout_marginEnd="6dp"
                             android:layout_weight="1"
-                            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                            android:textStyle="bold"
-                            tools:text="Bill #101" />
+                            android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:minHeight="44dp"
+                            android:paddingHorizontal="8dp"
+                            android:text="@string/action_whatsapp"
+                            android:textColor="@color/jewells_on_surface"
+                            android:textSize="12sp"
+                            app:backgroundTint="@color/jewells_pill_bg"
+                            app:cornerRadius="12dp"
+                            app:icon="@drawable/ic_whatsapp"
+                            app:iconGravity="textStart"
+                            app:iconPadding="5dp"
+                            app:iconSize="16dp"
+                            app:iconTint="@null" />
 
-                        <TextView
-                            android:id="@+id/detail_bill_date"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:gravity="end"
-                            android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
-                            tools:text="27 Oct 2025, 11:30 AM" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/share_button"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_marginHorizontal="3dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:minHeight="44dp"
+                            android:paddingHorizontal="8dp"
+                            android:text="@string/action_share"
+                            android:textColor="@color/jewells_on_surface"
+                            android:textSize="12sp"
+                            app:backgroundTint="@color/jewells_pill_bg"
+                            app:cornerRadius="12dp"
+                            app:icon="@drawable/ic_share"
+                            app:iconGravity="textStart"
+                            app:iconPadding="5dp"
+                            app:iconSize="16dp"
+                            app:iconTint="@color/jewells_on_surface" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/print_button"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:minHeight="44dp"
+                            android:paddingHorizontal="8dp"
+                            android:text="@string/action_print"
+                            android:textColor="@color/jewells_on_surface"
+                            android:textSize="12sp"
+                            app:backgroundTint="@color/jewells_pill_bg"
+                            app:cornerRadius="12dp"
+                            app:icon="@drawable/ic_print"
+                            app:iconGravity="textStart"
+                            app:iconPadding="5dp"
+                            app:iconSize="16dp"
+                            app:iconTint="@color/jewells_gold" />
                     </LinearLayout>
 
+                    <!-- Row 2: Delete & Edit -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/delete_bill_button"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:minHeight="48dp"
+                            android:text="@string/action_delete"
+                            android:textColor="@color/status_error"
+                            android:textSize="13sp"
+                            app:cornerRadius="12dp"
+                            app:icon="@drawable/ic_delete"
+                            app:iconGravity="textStart"
+                            app:iconPadding="6dp"
+                            app:iconSize="17dp"
+                            app:iconTint="@color/status_error"
+                            app:strokeColor="@color/status_error" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/edit_bill_button"
+                            style="@style/Widget.Jewells.Button.Primary"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1.25"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:minHeight="48dp"
+                            android:text="@string/bill_detail_edit_bill"
+                            android:textColor="?attr/colorOnSecondary"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/jewells_gold"
+                            app:cornerRadius="12dp"
+                            app:icon="@drawable/ic_edit"
+                            app:iconGravity="textStart"
+                            app:iconPadding="6dp"
+                            app:iconSize="17dp"
+                            app:iconTint="?attr/colorOnSecondary" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/unarchive_bill_button"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="8dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="44dp"
+                        android:text="@string/bill_action_unarchive"
+                        android:textSize="13sp"
+                        android:visibility="gone"
+                        app:cornerRadius="12dp" />
+
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Purchased Items"
-                android:layout_marginTop="8dp"
-                android:layout_marginStart="4dp"
-                android:layout_marginBottom="8dp"
-                android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                android:textStyle="bold"/>
-
-            <LinearLayout
-                android:id="@+id/container_bill_items"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"/>
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="?android:attr/listDivider"
-                android:layout_marginTop="16dp"
-                android:layout_marginBottom="16dp"/>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingEnd="8dp"
-                android:paddingStart="8dp">
-
-                <TextView
-                    android:id="@+id/detail_gold_rate"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="end"
-                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                    android:textColor="?attr/colorOnSurface"
-                    tools:text="Gold Rate: ₹65,000 / 10g" />
-
-                <TextView
-                    android:id="@+id/detail_silver_rate"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="end"
-                    android:layout_marginTop="4dp"
-                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                    android:textColor="?attr/colorOnSurface"
-                    tools:text="Silver Rate: ₹80,000 / kg" />
-
-                <TextView
-                    android:id="@+id/detail_return_item_info"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:gravity="end"
-                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                    android:textColor="?attr/colorOnSurface"
-                    android:visibility="gone"
-                    tools:text="Return Item: Gold 3.500 g | Deduction: ₹1,200.00"
-                    tools:visibility="visible" />
-
-                <TextView
-                    android:id="@+id/detail_billed_amount"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:gravity="end"
-                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                    android:textColor="?attr/colorOnSurface"
-                    tools:text="Billed Amount: ₹1,23,456.00" />
-
-                <TextView
-                    android:id="@+id/detail_paid_amount"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:gravity="end"
-                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                    android:textColor="?attr/colorOnSurface"
-                    tools:text="Amount Paid: ₹1,00,000.00" />
-
-                <TextView
-                    android:id="@+id/detail_debt_status"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:gravity="end"
-                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                    android:textColor="?attr/colorOnSurface"
-                    tools:text="Debt: Yes (₹23,456.00)" />
-
-                <TextView
-                    android:id="@+id/detail_total_amount"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="end"
-                    android:layout_marginTop="16dp"
-                    android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
-                    android:textColor="?attr/colorPrimary"
-                    android:textStyle="bold"
-                    tools:text="Total: ₹1,23,456.00" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginTop="24dp">
-
-                <ImageButton
-                    android:id="@+id/whatsapp_button"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:src="@drawable/ic_whatsapp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="8dp" />
-
-                <ImageButton
-                    android:id="@+id/share_button"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:src="@android:drawable/ic_menu_share"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="8dp"
-                    android:layout_marginStart="16dp"/>
-
-                <ImageButton
-                    android:id="@+id/print_button"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:src="@drawable/ic_receipt"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="8dp"
-                    android:layout_marginStart="16dp"
-                    app:tint="?attr/colorPrimary" />
-
-                <Space
-                    android:layout_width="0dp"
-                    android:layout_height="0dp"
-                    android:layout_weight="1" />
-
-                <Button
-                    android:id="@+id/delete_bill_button"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Delete" />
-
-                <Button
-                    android:id="@+id/edit_bill_button"
-                    style="@style/Widget.Material3.Button.ElevatedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="Edit" />
-
             </LinearLayout>
 
         </LinearLayout>
-    </androidx.core.widget.NestedScrollView>
-</LinearLayout>
+
+    </com.google.android.material.card.MaterialCardView>
+
+</FrameLayout>

@@ -55,5 +55,6 @@ dependencies {
     annotationProcessor(libs.room.compiler)
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.2")
     implementation("com.google.zxing:core:3.5.3")
 }

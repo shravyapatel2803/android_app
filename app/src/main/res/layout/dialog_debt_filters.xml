@@ -13,7 +13,7 @@
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Due Filter">
+            android:hint="@string/debt_due_filter_hint">
 
             <AutoCompleteTextView
                 android:id="@+id/dialog_debt_due_filter_dropdown"
@@ -30,7 +30,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:hint="Amount Filter">
+            android:hint="@string/debt_amount_filter_hint">
 
             <AutoCompleteTextView
                 android:id="@+id/dialog_debt_amount_filter_dropdown"
@@ -47,7 +47,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:hint="Sort By">
+            android:hint="@string/debt_sort_by_hint">
 
             <AutoCompleteTextView
                 android:id="@+id/dialog_debt_sort_by_dropdown"

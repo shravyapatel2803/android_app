@@ -59,24 +59,26 @@ public class KycGalleryFragment extends Fragment {
 
     private void loadKycPhotos() {
         databaseSystem.databaseExecutor.execute(() -> {
+            ArrayList<KycItem> loaded = new ArrayList<>();
             SQLiteDatabase db = dbHelper.getReadableDatabase();
-            Cursor cursor = db.query("customer", null, "customer_photo IS NOT NULL AND customer_photo != ''", null, null, null, "name ASC");
-            
-            kycList.clear();
-            if (cursor != null) {
-                while (cursor.moveToNext()) {
-                    kycList.add(new KycItem(
-                        cursor.getInt(cursor.getColumnIndexOrThrow("id")),
-                        cursor.getString(cursor.getColumnIndexOrThrow("name")),
-                        cursor.getString(cursor.getColumnIndexOrThrow("phone")),
-                        cursor.getString(cursor.getColumnIndexOrThrow("customer_photo"))
-                    ));
+            try (Cursor cursor = db.query("customer", null, "customer_photo IS NOT NULL AND customer_photo != ''", null, null, null, "name ASC")) {
+                if (cursor != null) {
+                    while (cursor.moveToNext()) {
+                        loaded.add(new KycItem(
+                                cursor.getInt(cursor.getColumnIndexOrThrow("id")),
+                                cursor.getString(cursor.getColumnIndexOrThrow("name")),
+                                cursor.getString(cursor.getColumnIndexOrThrow("phone")),
+                                cursor.getString(cursor.getColumnIndexOrThrow("customer_photo"))
+                        ));
+                    }
                 }
-                cursor.close();
             }
 
-            if (getActivity() != null) {
+            if (getActivity() != null && isAdded()) {
                 getActivity().runOnUiThread(() -> {
+                    if (!isAdded()) return;
+                    kycList.clear();
+                    kycList.addAll(loaded);
                     if (kycList.isEmpty()) {
                         emptyText.setVisibility(View.VISIBLE);
                         recyclerView.setVisibility(View.GONE);
@@ -91,10 +93,11 @@ public class KycGalleryFragment extends Fragment {
     }
 
     private void showKycDetails(KycItem item) {
+        if (!isAdded()) return;
         final Dialog dialog = new Dialog(requireContext());
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_kyc_details);
-        
+
         Window window = dialog.getWindow();
         if (window != null) {
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -109,37 +112,39 @@ public class KycGalleryFragment extends Fragment {
         nameText.setText(item.name);
         phoneText.setText(item.phone);
 
-        File file = new File(item.photoPath);
-        if (file.exists()) {
-            Bitmap bitmap = BitmapFactory.decodeFile(item.photoPath);
-            fullImage.setImageBitmap(bitmap);
+        Bitmap fullBitmap = decodeSampledBitmap(item.photoPath, 1024, 1024);
+        if (fullBitmap != null) {
+            fullImage.setImageBitmap(fullBitmap);
+        } else {
+            fullImage.setImageResource(android.R.drawable.ic_menu_gallery);
         }
 
         billsRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
-        
+
         databaseSystem.databaseExecutor.execute(() -> {
             ArrayList<BillHistoryModel> bills = new ArrayList<>();
             SQLiteDatabase db = dbHelper.getReadableDatabase();
             String query = "SELECT b.id, c.name, b.bill_date, b.total_amount, b.debt_amount " +
-                          "FROM bills b JOIN customer c ON b.customer_id = c.id " +
-                          "WHERE b.customer_id = ? ORDER BY b.id DESC";
-            Cursor cursor = db.rawQuery(query, new String[]{String.valueOf(item.customerId)});
-            if (cursor != null) {
-                while (cursor.moveToNext()) {
-                    bills.add(new BillHistoryModel(
-                        cursor.getInt(0),
-                        cursor.getString(1),
-                        cursor.getString(2),
-                        cursor.getString(2),
-                        cursor.getDouble(3),
-                        cursor.getDouble(4)
-                    ));
+                    "FROM bills b JOIN customer c ON b.customer_id = c.id " +
+                    "WHERE b.customer_id = ? ORDER BY b.id DESC";
+            try (Cursor cursor = db.rawQuery(query, new String[]{String.valueOf(item.customerId)})) {
+                if (cursor != null) {
+                    while (cursor.moveToNext()) {
+                        bills.add(new BillHistoryModel(
+                                cursor.getInt(0),
+                                cursor.getString(1),
+                                cursor.getString(2),
+                                cursor.getString(2),
+                                cursor.getDouble(3),
+                                cursor.getDouble(4)
+                        ));
+                    }
                 }
-                cursor.close();
             }
 
-            if (getActivity() != null) {
+            if (getActivity() != null && isAdded()) {
                 getActivity().runOnUiThread(() -> {
+                    if (!isAdded() || !dialog.isShowing()) return;
                     BillHistoryAdapter billsAdapter = new BillHistoryAdapter(requireContext(), bills);
                     billsRecyclerView.setAdapter(billsAdapter);
                 });
@@ -148,6 +153,26 @@ public class KycGalleryFragment extends Fragment {
 
         if (closeBtn != null) closeBtn.setOnClickListener(v -> dialog.dismiss());
         dialog.show();
+    }
+
+    private Bitmap decodeSampledBitmap(String path, int reqWidth, int reqHeight) {
+        if (path == null || path.trim().isEmpty()) return null;
+        File file = new File(path);
+        if (!file.exists()) return null;
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(path, options);
+        int inSampleSize = 1;
+        if (options.outHeight > reqHeight || options.outWidth > reqWidth) {
+            final int halfHeight = options.outHeight / 2;
+            final int halfWidth = options.outWidth / 2;
+            while ((halfHeight / inSampleSize) >= reqHeight && (halfWidth / inSampleSize) >= reqWidth) {
+                inSampleSize *= 2;
+            }
+        }
+        options.inSampleSize = inSampleSize;
+        options.inJustDecodeBounds = false;
+        return BitmapFactory.decodeFile(path, options);
     }
 
     private static class KycItem {
@@ -166,13 +191,14 @@ public class KycGalleryFragment extends Fragment {
             KycItem item = kycList.get(pos);
             h.name.setText(item.name);
             h.phone.setText(item.phone);
-            
-            File file = new File(item.photoPath);
-            if (file.exists()) {
-                Bitmap bitmap = BitmapFactory.decodeFile(item.photoPath);
+
+            Bitmap bitmap = decodeSampledBitmap(item.photoPath, 300, 300);
+            if (bitmap != null) {
                 h.img.setImageBitmap(bitmap);
+            } else {
+                h.img.setImageResource(android.R.drawable.ic_menu_gallery);
             }
-            
+
             h.itemView.setOnClickListener(v -> showKycDetails(item));
         }
         @Override public int getItemCount() { return kycList.size(); }

@@ -1,7 +1,7 @@
 package com.example.billgenerator.adapters;
 
-import android.app.Dialog;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -10,40 +10,39 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.net.Uri;
-import android.os.Environment;
-import android.provider.MediaStore;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.Button;
-import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.widget.Toolbar;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.billgenerator.MainActivity;
 import com.example.billgenerator.R;
 import com.example.billgenerator.database.databaseSystem;
+import com.example.billgenerator.fragments.GenerateBillFragment;
 import com.example.billgenerator.models.BillHistoryModel;
 import com.example.billgenerator.utils.PdfUtils;
 import com.example.billgenerator.utils.PrinterUtils;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.text.NumberFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
-import java.util.ArrayList;
 
 public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.ViewHolder> {
 
@@ -52,12 +51,31 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
     private final databaseSystem dbHelper;
     private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
     private static final String TAG = "BillHistoryAdapter";
+    private boolean privacyMode = false;
+    private boolean archivedMode = false;
+    private OnBillListChangedListener billListChangedListener;
+
+    public interface OnBillListChangedListener {
+        void onBillDeleted(int billId);
+    }
 
     public BillHistoryAdapter(Context context, ArrayList<BillHistoryModel> billList) {
         this.context = context;
         this.billList = billList;
         this.dbHelper = new databaseSystem(context);
         Log.d(TAG, "Adapter created with " + billList.size() + " bills.");
+    }
+
+    public void setPrivacyMode(boolean privacyMode) {
+        this.privacyMode = privacyMode;
+    }
+
+    public void setArchivedMode(boolean archivedMode) {
+        this.archivedMode = archivedMode;
+    }
+
+    public void setOnBillListChangedListener(OnBillListChangedListener listener) {
+        this.billListChangedListener = listener;
     }
 
     @NonNull
@@ -72,17 +90,68 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
         BillHistoryModel model = billList.get(position);
 
         holder.customerName.setText(model.customerName);
-        holder.billId.setText(String.format(Locale.getDefault(), "Bill #%d", model.billId));
-        holder.billDate.setText(model.billDate);
-        holder.totalAmount.setText(currencyFormat.format(model.totalAmount));
+        holder.billId.setText(context.getString(R.string.bill_number_fmt, model.billId));
+        holder.billDate.setText(String.format(Locale.getDefault(), "%s • %s", model.billDate, localizePaymentMode(model.paymentMode)));
+        holder.totalAmount.setText(privacyMode ? "₹ ••••" : currencyFormat.format(model.totalAmount));
+
+        if (holder.billTypeBadge != null) {
+            boolean isGst = "GST".equalsIgnoreCase(model.billType);
+            boolean isReturn = "Return".equalsIgnoreCase(model.billType) || (model.totalAmount < 0 && !isGst);
+            if (isGst) {
+                holder.billTypeBadge.setText(R.string.bill_type_badge_gst);
+                holder.billTypeBadge.setBackgroundResource(R.drawable.bg_badge_gold);
+                holder.billTypeBadge.setTextColor(ContextCompat.getColor(context, R.color.jewells_on_gold_container));
+            } else if (isReturn) {
+                holder.billTypeBadge.setText(R.string.bill_type_badge_ret);
+                holder.billTypeBadge.setBackgroundResource(R.drawable.bg_soft_pill);
+                holder.billTypeBadge.setTextColor(ContextCompat.getColor(context, R.color.jewells_on_surface));
+            } else {
+                holder.billTypeBadge.setText(R.string.bill_type_badge_est);
+                holder.billTypeBadge.setBackgroundResource(R.drawable.bg_badge_navy);
+                holder.billTypeBadge.setTextColor(ContextCompat.getColor(context, R.color.jewells_on_navy_container));
+            }
+        }
+
+        if (holder.billStatusBadge != null) {
+            boolean isReturn = "Return".equalsIgnoreCase(model.billType) || model.totalAmount < 0;
+            if (model.debtAmount > 0.001) {
+                holder.billStatusBadge.setText(privacyMode
+                        ? context.getString(R.string.bill_status_due_upper)
+                        : context.getString(R.string.bill_status_due_upper_fmt, currencyFormat.format(model.debtAmount)));
+                holder.billStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.status_error));
+            } else if (isReturn) {
+                holder.billStatusBadge.setText(R.string.bill_status_credit_upper);
+                holder.billStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.jewells_gold));
+            } else {
+                holder.billStatusBadge.setText(R.string.bill_status_paid_upper);
+                holder.billStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.status_success));
+            }
+        }
 
         holder.itemView.setOnClickListener(v -> {
             Log.d(TAG, "Item clicked: Bill ID " + model.billId);
-            showBillDetailDialog(model, holder.getAdapterPosition());
+            showBillDetailDialog(model, holder);
         });
     }
 
-    private void showBillDetailDialog(final BillHistoryModel model, final int position) {
+    private String localizePaymentMode(String mode) {
+        if (mode == null || mode.trim().isEmpty()) {
+            return context.getString(R.string.label_cash);
+        }
+        String trimmed = mode.trim();
+        if ("Cash".equalsIgnoreCase(trimmed)) {
+            return context.getString(R.string.label_cash);
+        } else if ("Online / UPI".equalsIgnoreCase(trimmed) || "Online".equalsIgnoreCase(trimmed)) {
+            return context.getString(R.string.label_online_upi);
+        } else if ("Split".equalsIgnoreCase(trimmed)) {
+            return context.getString(R.string.label_split);
+        } else if ("Credit/Due".equalsIgnoreCase(trimmed) || "Debt".equalsIgnoreCase(trimmed)) {
+            return context.getString(R.string.label_credit_due);
+        }
+        return trimmed;
+    }
+
+    private void showBillDetailDialog(final BillHistoryModel model, final ViewHolder holder) {
         Log.d(TAG, "Showing detail dialog for Bill ID: " + model.billId);
         final Dialog dialog = new Dialog(context);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -90,6 +159,7 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
 
         Window window = dialog.getWindow();
         if (window != null) {
+            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
 
@@ -98,47 +168,66 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
         TextView detailCustomerPhone = dialog.findViewById(R.id.detail_customer_phone);
         TextView detailBillId = dialog.findViewById(R.id.detail_bill_id);
         TextView detailBillDate = dialog.findViewById(R.id.detail_bill_date);
+        TextView detailBillTypeBadge = dialog.findViewById(R.id.detail_bill_type_badge);
+        TextView detailItemsCount = dialog.findViewById(R.id.detail_items_count);
+        View detailGoldRateRow = dialog.findViewById(R.id.detail_gold_rate_row);
+        View detailSilverRateRow = dialog.findViewById(R.id.detail_silver_rate_row);
+        View detailGstRow = dialog.findViewById(R.id.detail_gst_row);
         TextView detailGoldRate = dialog.findViewById(R.id.detail_gold_rate);
         TextView detailSilverRate = dialog.findViewById(R.id.detail_silver_rate);
+        TextView detailGstInfo = dialog.findViewById(R.id.detail_gst_info);
         TextView detailReturnItemInfo = dialog.findViewById(R.id.detail_return_item_info);
         TextView detailBilledAmount = dialog.findViewById(R.id.detail_billed_amount);
         TextView detailPaidAmount = dialog.findViewById(R.id.detail_paid_amount);
         TextView detailDebtStatus = dialog.findViewById(R.id.detail_debt_status);
         TextView detailTotalAmount = dialog.findViewById(R.id.detail_total_amount);
         LinearLayout itemsContainer = dialog.findViewById(R.id.container_bill_items);
-        ImageButton whatsappButton = dialog.findViewById(R.id.whatsapp_button);
-        ImageButton shareButton = dialog.findViewById(R.id.share_button);
-        ImageButton printButton = dialog.findViewById(R.id.print_button);
+        View whatsappButton = dialog.findViewById(R.id.whatsapp_button);
+        View shareButton = dialog.findViewById(R.id.share_button);
+        View printButton = dialog.findViewById(R.id.print_button);
         Button editButton = dialog.findViewById(R.id.edit_bill_button);
         Button deleteButton = dialog.findViewById(R.id.delete_bill_button);
-
-        View totalsSectionView = dialog.findViewById(R.id.detail_total_amount);
-        ViewGroup totalsSection = (totalsSectionView != null && totalsSectionView.getParent() instanceof ViewGroup)
-                ? (ViewGroup) totalsSectionView.getParent() : null;
+        Button unarchiveButton = dialog.findViewById(R.id.unarchive_bill_button);
 
         if (toolbar == null || detailCustomerName == null || detailCustomerPhone == null || detailBillId == null ||
                 detailBillDate == null || detailGoldRate == null || detailSilverRate == null ||
-            detailBilledAmount == null || detailPaidAmount == null || detailDebtStatus == null ||
-            detailTotalAmount == null || detailReturnItemInfo == null || itemsContainer == null || totalsSection == null) {
+                detailBilledAmount == null || detailPaidAmount == null || detailDebtStatus == null ||
+                detailTotalAmount == null || detailReturnItemInfo == null || itemsContainer == null) {
             Log.e(TAG, "Error: One or more views not found in bill_detail_dialog.xml");
-            Toast.makeText(context, "Error displaying bill details.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, R.string.bill_details_error_display, Toast.LENGTH_SHORT).show();
             return;
         }
 
-        TextView detailGstInfo = new TextView(context);
-        LinearLayout.LayoutParams gstParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        gstParams.setMargins(0, 4, 0, 0);
-        detailGstInfo.setLayoutParams(gstParams);
-        detailGstInfo.setGravity(android.view.Gravity.END);
-        detailGstInfo.setTextAppearance(context, androidx.appcompat.R.style.TextAppearance_AppCompat_Body2);
-        detailGstInfo.setVisibility(View.GONE);
-        int totalIndex = totalsSection.indexOfChild(detailTotalAmount);
-        totalsSection.addView(detailGstInfo, totalIndex);
-
         toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material);
+        if (toolbar.getNavigationIcon() != null) {
+            toolbar.getNavigationIcon().setTint(ContextCompat.getColor(context, R.color.jewells_hero_title));
+        }
         toolbar.setNavigationOnClickListener(v -> dialog.dismiss());
-        toolbar.setTitle("Bill #" + model.billId);
+        toolbar.setTitle(context.getString(R.string.bill_number_fmt, model.billId));
+
+        boolean isGstHeader = "GST".equalsIgnoreCase(model.billType);
+        boolean isReturnHeader = "Return".equalsIgnoreCase(model.billType) || (model.totalAmount < 0 && !isGstHeader);
+        String headerTypeLabel = context.getString(
+                isGstHeader ? R.string.bill_header_gst_invoice
+                        : (isReturnHeader ? R.string.bill_header_return_credit : R.string.bill_header_estimate));
+        String modeLabel = localizePaymentMode(model.paymentMode);
+        toolbar.setSubtitle(headerTypeLabel + " • " + modeLabel);
+
+        if (detailBillTypeBadge != null) {
+            if (isGstHeader) {
+                detailBillTypeBadge.setText(R.string.bill_type_badge_gst);
+                detailBillTypeBadge.setBackgroundResource(R.drawable.bg_badge_gold);
+                detailBillTypeBadge.setTextColor(ContextCompat.getColor(context, R.color.jewells_on_gold_container));
+            } else if (isReturnHeader) {
+                detailBillTypeBadge.setText(R.string.bill_type_badge_return);
+                detailBillTypeBadge.setBackgroundResource(R.drawable.bg_badge_gold);
+                detailBillTypeBadge.setTextColor(ContextCompat.getColor(context, R.color.jewells_on_gold_container));
+            } else {
+                detailBillTypeBadge.setText(R.string.bill_type_badge_estimate);
+                detailBillTypeBadge.setBackgroundResource(R.drawable.bg_badge_navy);
+                detailBillTypeBadge.setTextColor(ContextCompat.getColor(context, R.color.jewells_on_navy_container));
+            }
+        }
 
         final String[] customerPhone = new String[1];
         Cursor billCursor = null;
@@ -148,8 +237,10 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
                 Log.d(TAG, "Bill details found for ID: " + model.billId);
                 detailCustomerName.setText(billCursor.getString(billCursor.getColumnIndexOrThrow("name")));
                 customerPhone[0] = billCursor.getString(billCursor.getColumnIndexOrThrow("phone"));
-                detailCustomerPhone.setText(customerPhone[0]);
-                detailBillId.setText(String.format(Locale.getDefault(), "Bill #%d", model.billId));
+                detailCustomerPhone.setText((customerPhone[0] == null || customerPhone[0].trim().isEmpty())
+                        ? context.getString(R.string.label_no_phone)
+                        : customerPhone[0]);
+                detailBillId.setText(context.getString(R.string.bill_number_fmt, model.billId));
                 detailBillDate.setText(formatDialogDateTime(billCursor.getString(billCursor.getColumnIndexOrThrow("bill_date"))));
 
                 double goldRate = billCursor.getDouble(billCursor.getColumnIndexOrThrow("calc_gold_rate"));
@@ -166,15 +257,26 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
                 double billedAmount = billedAmountIndex != -1 ? billCursor.getDouble(billedAmountIndex) : totalAmount;
                 double paidAmount = paidAmountIndex != -1 ? billCursor.getDouble(paidAmountIndex) : Math.max(0.0, totalAmount - debtAmount);
 
-                if (billedAmount <= 0.001) {
+                if (Math.abs(billedAmount) <= 0.001) {
                     billedAmount = totalAmount;
                 }
-                if (paidAmount <= 0.001 && debtAmount <= 0.001) {
+                if (paidAmount <= 0.001 && debtAmount <= 0.001 && totalAmount > 0.001) {
                     paidAmount = totalAmount;
                 }
 
-                detailGoldRate.setText(goldRate > 0 ? String.format(Locale.getDefault(), "Approx. Gold Rate: %s / 10g", currencyFormat.format(goldRate)) : "Gold Rate: N/A");
-                detailSilverRate.setText(silverRate > 0 ? String.format(Locale.getDefault(), "Approx. Silver Rate: %s / kg", currencyFormat.format(silverRate)) : "Silver Rate: N/A");
+                if (goldRate > 0) {
+                    detailGoldRate.setText(context.getString(R.string.bill_rate_gold_fmt, currencyFormat.format(goldRate)));
+                    if (detailGoldRateRow != null) detailGoldRateRow.setVisibility(View.VISIBLE);
+                } else {
+                    if (detailGoldRateRow != null) detailGoldRateRow.setVisibility(View.GONE);
+                }
+
+                if (silverRate > 0) {
+                    detailSilverRate.setText(context.getString(R.string.bill_rate_silver_fmt, currencyFormat.format(silverRate)));
+                    if (detailSilverRateRow != null) detailSilverRateRow.setVisibility(View.VISIBLE);
+                } else {
+                    if (detailSilverRateRow != null) detailSilverRateRow.setVisibility(View.GONE);
+                }
 
                 if (returnItemType != null && !returnItemType.trim().isEmpty()) {
                     StringBuilder returnInfoBuilder = new StringBuilder();
@@ -189,11 +291,11 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
                                 String type = returnCursor.getString(typeCol);
                                 double weight = returnCursor.getDouble(weightCol);
                                 double deduction = returnCursor.getDouble(deductCol);
-                                
+
                                 if (returnInfoBuilder.length() > 0) returnInfoBuilder.append("\n");
-                                returnInfoBuilder.append(String.format(Locale.getDefault(),
-                                        "Return Item: %s %.3f g | Deduction: %s",
-                                        (type == null || type.isEmpty()) ? "N/A" : type,
+                                returnInfoBuilder.append(context.getString(
+                                        R.string.bill_detail_return_line,
+                                        (type == null || type.isEmpty()) ? context.getString(R.string.label_na) : type,
                                         weight,
                                         currencyFormat.format(deduction)));
                             } while (returnCursor.moveToNext());
@@ -201,14 +303,13 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
                     } finally {
                         if (returnCursor != null) returnCursor.close();
                     }
-                    
+
                     if (returnInfoBuilder.length() > 0) {
                         detailReturnItemInfo.setText(returnInfoBuilder.toString());
                         detailReturnItemInfo.setVisibility(View.VISIBLE);
                     } else {
-                        // Fallback to single column if table is empty but column isn't
-                        detailReturnItemInfo.setText(String.format(Locale.getDefault(),
-                                "Return Item: %s %.3f g | Deduction: %s",
+                        detailReturnItemInfo.setText(context.getString(
+                                R.string.bill_detail_return_line,
                                 returnItemType,
                                 returnItemWeight,
                                 currencyFormat.format(returnItemDeduction)));
@@ -218,434 +319,252 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
                     detailReturnItemInfo.setVisibility(View.GONE);
                 }
 
-                if (gstPercent > 0.001) {
-                    detailGstInfo.setText(String.format(Locale.getDefault(), "GST Applied: %.2f%%", gstPercent));
-                    detailGstInfo.setVisibility(View.VISIBLE);
-                } else {
-                    detailGstInfo.setVisibility(View.GONE);
+                if (gstPercent > 0.001 && detailGstInfo != null) {
+                    detailGstInfo.setText(String.format(Locale.getDefault(), "%.2f%%", gstPercent));
+                    if (detailGstRow != null) detailGstRow.setVisibility(View.VISIBLE);
+                } else if (detailGstRow != null) {
+                    detailGstRow.setVisibility(View.GONE);
                 }
 
-                detailBilledAmount.setText(String.format(Locale.getDefault(), "Billed Amount: %s", currencyFormat.format(billedAmount)));
-                detailPaidAmount.setText(String.format(Locale.getDefault(), "Amount Paid: %s", currencyFormat.format(paidAmount)));
+                detailBilledAmount.setText(currencyFormat.format(billedAmount));
+                detailPaidAmount.setText(currencyFormat.format(paidAmount));
                 if (debtAmount > 0.001) {
-                    detailDebtStatus.setText(String.format(Locale.getDefault(), "Debt: Yes (%s)", currencyFormat.format(debtAmount)));
-                    detailDebtStatus.setTextColor(Color.parseColor("#D32F2F"));
+                    detailDebtStatus.setText(context.getString(R.string.bill_status_due_fmt, currencyFormat.format(debtAmount)));
+                    detailDebtStatus.setTextColor(ContextCompat.getColor(context, R.color.status_error));
                 } else {
-                    detailDebtStatus.setText("Debt: No");
-                    detailDebtStatus.setTextColor(Color.parseColor("#4CAF50"));
+                    detailDebtStatus.setText(R.string.bill_status_cleared);
+                    detailDebtStatus.setTextColor(ContextCompat.getColor(context, R.color.status_success));
                 }
 
-                detailTotalAmount.setText(String.format("Total: %s", currencyFormat.format(totalAmount)));
+                detailTotalAmount.setText(currencyFormat.format(totalAmount));
             } else {
                 Log.e(TAG, "Bill details cursor is null or empty for ID: " + model.billId);
-                Toast.makeText(context, "Could not find bill details.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(context, R.string.bill_details_not_found, Toast.LENGTH_SHORT).show();
                 dialog.dismiss();
                 return;
             }
         } catch (Exception e) {
             Log.e(TAG, "Error reading bill details cursor: " + e.getMessage());
-            Toast.makeText(context, "Error reading bill details.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, R.string.bill_details_error_read, Toast.LENGTH_SHORT).show();
         } finally {
             if (billCursor != null) billCursor.close();
         }
 
         itemsContainer.removeAllViews();
         Cursor itemCursor = null;
-        boolean itemsFound = false;
+        int itemCount = 0;
         try {
             itemCursor = dbHelper.getItemsForBill(model.billId);
             if (itemCursor != null && itemCursor.moveToFirst()) {
                 Log.d(TAG, "Found " + itemCursor.getCount() + " items for bill ID: " + model.billId);
-                itemsFound = true;
                 int nameCol = itemCursor.getColumnIndexOrThrow("name");
                 int weightCol = itemCursor.getColumnIndexOrThrow("weight");
                 int typeCol = itemCursor.getColumnIndexOrThrow("type");
 
+                int onSurfaceColor = ContextCompat.getColor(context, R.color.jewells_on_surface);
+                int onSurfaceVariantColor = ContextCompat.getColor(context, R.color.jewells_on_surface_variant);
+                int dividerColor = ContextCompat.getColor(context, R.color.jewells_card_stroke);
+                float density = context.getResources().getDisplayMetrics().density;
+
                 do {
+                    if (itemCount > 0) {
+                        View divider = new View(context);
+                        divider.setLayoutParams(new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * density))));
+                        divider.setBackgroundColor(dividerColor);
+                        itemsContainer.addView(divider);
+                    }
+
                     String name = itemCursor.getString(nameCol);
                     double weight = itemCursor.getDouble(weightCol);
                     String type = itemCursor.getString(typeCol);
 
-                    TextView itemTextView = new TextView(context);
-                    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    params.setMargins(0, 4, 0, 4);
-                    itemTextView.setLayoutParams(params);
-                    itemTextView.setText(String.format(Locale.getDefault(), "• %s (%s) - %.3f g", name, type, weight));
-                    itemTextView.setTextAppearance(context, androidx.appcompat.R.style.TextAppearance_AppCompat_Body1);
-                    itemsContainer.addView(itemTextView);
-                    Log.v(TAG, "Added item to dialog view: " + name);
+                    LinearLayout row = new LinearLayout(context);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    int vPad = (int) (9 * density);
+                    row.setPadding(0, vPad, 0, vPad);
+
+                    LinearLayout leftCol = new LinearLayout(context);
+                    leftCol.setOrientation(LinearLayout.VERTICAL);
+                    leftCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                    TextView nameTv = new TextView(context);
+                    nameTv.setText(name);
+                    nameTv.setTextColor(onSurfaceColor);
+                    nameTv.setTextSize(14f);
+                    nameTv.setTypeface(null, android.graphics.Typeface.BOLD);
+                    leftCol.addView(nameTv);
+
+                    if (type != null && !type.trim().isEmpty()) {
+                        TextView typeTv = new TextView(context);
+                        typeTv.setText(type.trim());
+                        typeTv.setTextColor(onSurfaceVariantColor);
+                        typeTv.setTextSize(11.5f);
+                        leftCol.addView(typeTv);
+                    }
+
+                    TextView weightTv = new TextView(context);
+                    weightTv.setText(String.format(Locale.getDefault(), "%.3f g", weight));
+                    weightTv.setTextColor(onSurfaceColor);
+                    weightTv.setTextSize(13.5f);
+                    weightTv.setTypeface(null, android.graphics.Typeface.BOLD);
+                    weightTv.setPadding((int) (12 * density), 0, 0, 0);
+
+                    row.addView(leftCol);
+                    row.addView(weightTv);
+                    itemsContainer.addView(row);
+                    itemCount++;
                 } while (itemCursor.moveToNext());
             }
-        } catch(Exception e) {
+        } catch (Exception e) {
             Log.e(TAG, "Error reading item cursor: " + e.getMessage());
-            itemsFound = false;
+            itemCount = 0;
         } finally {
             if (itemCursor != null) itemCursor.close();
         }
 
-        if (!itemsFound) {
+        if (detailItemsCount != null) {
+            if (itemCount > 0) {
+                detailItemsCount.setText(context.getString(
+                        itemCount == 1 ? R.string.bill_detail_item_count_one : R.string.bill_detail_item_count_many,
+                        itemCount));
+                detailItemsCount.setVisibility(View.VISIBLE);
+            } else {
+                detailItemsCount.setVisibility(View.GONE);
+            }
+        }
+
+        if (itemCount == 0) {
             Log.d(TAG, "No items found or error reading items for bill ID: " + model.billId);
             TextView noItemsTextView = new TextView(context);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.setMargins(0, 12, 0, 12);
             noItemsTextView.setLayoutParams(params);
-            noItemsTextView.setText("(No items recorded for this bill)");
-            noItemsTextView.setTextAppearance(context, androidx.appcompat.R.style.TextAppearance_AppCompat_Caption);
+            noItemsTextView.setText(R.string.bill_detail_no_items);
+            noItemsTextView.setTextColor(ContextCompat.getColor(context, R.color.jewells_on_surface_variant));
+            noItemsTextView.setTextSize(13f);
             itemsContainer.addView(noItemsTextView);
         }
 
-        whatsappButton.setOnClickListener(v -> {
-            sharePdfBill(model.billId, customerPhone[0]);
-            dialog.dismiss();
-        });
-
-        shareButton.setOnClickListener(v -> {
-            View billView = dialog.findViewById(R.id.bill_details_layout);
-            Bitmap bitmap = viewToBitmap(billView);
-            shareBillImage(bitmap);
-        });
-
-        if (printButton != null) {
-            printButton.setOnClickListener(v -> {
-                PrinterUtils.printBill(context, model.billId);
+        if (whatsappButton != null) {
+            whatsappButton.setOnClickListener(v -> {
+                sharePdfBill(model.billId, customerPhone[0]);
+                dialog.dismiss();
             });
         }
 
+        if (shareButton != null) {
+            shareButton.setOnClickListener(v -> {
+                View billView = dialog.findViewById(R.id.bill_details_layout);
+                Bitmap bitmap = viewToBitmap(billView);
+                shareBillImage(bitmap);
+            });
+        }
+
+        if (printButton != null) {
+            printButton.setOnClickListener(v -> PrinterUtils.printBill(context, model.billId));
+        }
+
         editButton.setOnClickListener(v -> {
-            if (context instanceof com.example.billgenerator.MainActivity) {
-                ((com.example.billgenerator.MainActivity) context).navigateToEditBill(model.billId);
+            if (context instanceof MainActivity) {
+                ((MainActivity) context).navigateToEditBill(model.billId);
                 dialog.dismiss();
             } else {
-                Toast.makeText(context, "Edit feature is only available from Main Dashboard.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(context, R.string.bill_edit_only_dashboard, Toast.LENGTH_SHORT).show();
             }
         });
 
         deleteButton.setOnClickListener(v -> {
             new AlertDialog.Builder(context)
-                    .setTitle("Delete Bill")
-                    .setMessage("Are you sure you want to delete this bill? This action cannot be undone.")
-                    .setPositiveButton("Yes, Delete", (dialogInterface, i) -> {
-                        dbHelper.deleteBill(model.billId);
-                        billList.remove(position);
-                        notifyItemRemoved(position);
-                        notifyItemRangeChanged(position, billList.size());
-                        Toast.makeText(context, "Bill #" + model.billId + " deleted", Toast.LENGTH_SHORT).show();
-                        dialog.dismiss();
+                    .setTitle(R.string.bill_delete_title)
+                    .setMessage(R.string.bill_delete_message)
+                    .setPositiveButton(R.string.bill_delete_confirm, (dialogInterface, i) -> {
+                        databaseSystem.databaseExecutor.execute(() -> {
+                            boolean deleted = dbHelper.deleteBillAndRevertEffects(model.billId);
+                            GenerateBillFragment.invalidateStockCache();
+                            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                                if (!deleted) {
+                                    Toast.makeText(context, R.string.bill_delete_failed_toast, Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                int currentPos = holder.getBindingAdapterPosition();
+                                if (currentPos == RecyclerView.NO_POSITION) {
+                                    currentPos = billList.indexOf(model);
+                                }
+                                if (currentPos >= 0 && currentPos < billList.size()) {
+                                    billList.remove(currentPos);
+                                    notifyItemRemoved(currentPos);
+                                    notifyItemRangeChanged(currentPos, billList.size());
+                                }
+                                if (billListChangedListener != null) {
+                                    billListChangedListener.onBillDeleted(model.billId);
+                                }
+                                Toast.makeText(context, context.getString(R.string.bill_deleted_toast, model.billId), Toast.LENGTH_SHORT).show();
+                                if (dialog.isShowing()) {
+                                    dialog.dismiss();
+                                }
+                            });
+                        });
                     })
-                    .setNegativeButton("Cancel", null)
+                    .setNegativeButton(R.string.action_cancel, null)
                     .show();
         });
+
+        if (unarchiveButton != null) {
+            if (archivedMode) {
+                unarchiveButton.setVisibility(View.VISIBLE);
+                unarchiveButton.setOnClickListener(v -> databaseSystem.databaseExecutor.execute(() -> {
+                    dbHelper.setBillArchived(model.billId, false);
+                    new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                        int currentPos = holder.getBindingAdapterPosition();
+                        if (currentPos == RecyclerView.NO_POSITION) {
+                            currentPos = billList.indexOf(model);
+                        }
+                        if (currentPos >= 0 && currentPos < billList.size()) {
+                            billList.remove(currentPos);
+                            notifyItemRemoved(currentPos);
+                            notifyItemRangeChanged(currentPos, billList.size());
+                        }
+                        if (billListChangedListener != null) {
+                            billListChangedListener.onBillDeleted(model.billId);
+                        }
+                        Toast.makeText(context, R.string.toast_bill_unarchived, Toast.LENGTH_SHORT).show();
+                        if (dialog.isShowing()) {
+                            dialog.dismiss();
+                        }
+                    });
+                }));
+            } else {
+                unarchiveButton.setVisibility(View.GONE);
+            }
+        }
 
         dialog.show();
     }
 
     private void sharePdfBill(int billId, String phoneNumber) {
         try {
+            String targetPhone = phoneNumber;
+            if (targetPhone == null || targetPhone.trim().isEmpty()) {
+                try (Cursor cursor = dbHelper.getBillDetails(billId)) {
+                    if (cursor != null && cursor.moveToFirst()) {
+                        targetPhone = cursor.getString(cursor.getColumnIndexOrThrow("phone"));
+                    }
+                } catch (Exception e) {
+                    Log.e(TAG, "Error fetching phone for bill " + billId, e);
+                }
+            }
+
             File pdfFile = PdfUtils.generateBillPdf(context, billId);
             SharedPreferences shopPrefs = context.getSharedPreferences("shop_profile_prefs", Context.MODE_PRIVATE);
             String message = shopPrefs.getString("whatsapp_note", "Thank you for shopping with us! Your bill is attached.");
-            sharePdf(pdfFile, phoneNumber, message);
+            sharePdf(pdfFile, targetPhone, message);
         } catch (IOException e) {
             Log.e(TAG, "Error generating or sharing PDF", e);
-            Toast.makeText(context, "Failed to share PDF: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, context.getString(R.string.bill_share_pdf_failed, e.getMessage()), Toast.LENGTH_SHORT).show();
         }
-    }
-
-
-    private void generateAndSharePdfBill(int billId, String phoneNumber) {
-        LayoutInflater inflater = LayoutInflater.from(context);
-        Cursor billCursor = dbHelper.getBillDetails(billId);
-        if (billCursor == null || !billCursor.moveToFirst()) {
-            Toast.makeText(context, "Bill details not found.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        View billView;
-        try {
-            double totalAmt = billCursor.getDouble(billCursor.getColumnIndexOrThrow("total_amount"));
-            double gstPercent = billCursor.getDouble(billCursor.getColumnIndexOrThrow("gst_percent"));
-            String paymentMode = billCursor.getString(billCursor.getColumnIndexOrThrow("payment_mode"));
-
-            boolean isOnline = paymentMode != null && paymentMode.contains("Online");
-            boolean isGstBill = isOnline || gstPercent > 0;
-
-            int layoutResId = isGstBill ? R.layout.professional_bill_layout : R.layout.estimate_bill_layout;
-            billView = inflater.inflate(layoutResId, null);
-
-            TextView billTitle = billView.findViewById(R.id.bill_title_textview);
-            TextView shopName = billView.findViewById(R.id.shop_name_textview);
-            TextView customerName = billView.findViewById(R.id.customer_name_textview);
-            TextView billDate = billView.findViewById(R.id.bill_date_textview);
-            TextView customerPhone = billView.findViewById(R.id.customer_phone_textview);
-            TextView shopMetaLine1 = billView.findViewById(R.id.shop_meta_line1_textview);
-            TextView shopMetaLine2 = billView.findViewById(R.id.shop_meta_line2_textview);
-            TextView shopTagline = billView.findViewById(R.id.shop_tagline_textview);
-            TextView invoiceNo = billView.findViewById(R.id.invoice_no_value_textview);
-            LinearLayout itemsContainer = billView.findViewById(R.id.items_container);
-            TextView subtotal = billView.findViewById(R.id.subtotal_textview);
-            LinearLayout gstLayout = billView.findViewById(R.id.gst_layout);
-            TextView gstLabel = billView.findViewById(R.id.gst_label_textview);
-            TextView gstAmount = billView.findViewById(R.id.gst_amount_textview);
-            TextView totalAmount = billView.findViewById(R.id.total_amount_textview);
-            TextView paymentSummary = billView.findViewById(R.id.payment_summary_textview);
-            TextView debtDueDate = billView.findViewById(R.id.debt_due_date_textview);
-            TextView returnItemInfo = billView.findViewById(R.id.return_item_textview);
-
-            int pdfTextColor = Color.parseColor("#111111");
-            billTitle.setTextColor(pdfTextColor);
-            shopName.setTextColor(pdfTextColor);
-            customerName.setTextColor(pdfTextColor);
-            billDate.setTextColor(pdfTextColor);
-            customerPhone.setTextColor(pdfTextColor);
-            subtotal.setTextColor(pdfTextColor);
-            gstLabel.setTextColor(pdfTextColor);
-            gstAmount.setTextColor(pdfTextColor);
-            totalAmount.setTextColor(pdfTextColor);
-            shopMetaLine1.setTextColor(pdfTextColor);
-            shopMetaLine2.setTextColor(pdfTextColor);
-            shopTagline.setTextColor(pdfTextColor);
-
-            applyShopProfileToBillHeader(shopName, shopMetaLine1, shopMetaLine2, shopTagline);
-
-            if (isGstBill) {
-                billTitle.setText(isOnline ? "GST Bill" : "Tax Invoice");
-                gstLayout.setVisibility(View.VISIBLE);
-
-                double subTotalAmt = totalAmt / (1 + (gstPercent / 100));
-                double gstAmt = totalAmt - subTotalAmt;
-
-                subtotal.setText(currencyFormat.format(subTotalAmt));
-                gstLabel.setText(String.format(Locale.getDefault(), "GST (%.2f%%)", gstPercent));
-                gstAmount.setText(currencyFormat.format(gstAmt));
-                if (invoiceNo != null) {
-                    invoiceNo.setText(String.format(Locale.getDefault(), "INV-%05d", billId));
-                }
-            } else {
-                billTitle.setText("Estimate Bill");
-                gstLayout.setVisibility(View.GONE);
-                subtotal.setText(currencyFormat.format(totalAmt));
-                if (invoiceNo != null) {
-                    invoiceNo.setText(String.format(Locale.getDefault(), "EST-%05d", billId));
-                }
-            }
-
-            String customerNameValue = safeText(billCursor.getString(billCursor.getColumnIndexOrThrow("name")));
-            String customerPhoneValue = safeText(billCursor.getString(billCursor.getColumnIndexOrThrow("phone")));
-            double debtAmount = billCursor.getDouble(billCursor.getColumnIndexOrThrow("debt_amount"));
-            String debtDueDateValue = safeText(billCursor.getString(billCursor.getColumnIndexOrThrow("debt_due_date")));
-
-            int billedAmountIndex = billCursor.getColumnIndex("billed_amount");
-            int paidAmountIndex = billCursor.getColumnIndex("paid_amount");
-            double billedAmount = billedAmountIndex != -1 ? billCursor.getDouble(billedAmountIndex) : totalAmt;
-            double paidAmount = paidAmountIndex != -1 ? billCursor.getDouble(paidAmountIndex) : Math.max(0.0, totalAmt - debtAmount);
-
-            if (billedAmount <= 0.001) {
-                billedAmount = totalAmt;
-            }
-            if (paidAmount < 0.0) {
-                paidAmount = 0.0;
-            }
-            customerName.setText(customerNameValue.isEmpty() ? "Customer" : customerNameValue);
-            billDate.setText(formatPdfInvoiceDate(billCursor.getString(billCursor.getColumnIndexOrThrow("bill_date"))));
-            customerPhone.setText(customerPhoneValue.isEmpty() ? "Phone: NA" : "Phone: " + customerPhoneValue);
-            totalAmount.setText(currencyFormat.format(totalAmt));
-
-            if (paymentSummary != null) {
-                paymentSummary.setText(String.format(
-                        Locale.getDefault(),
-                        "Billed: %s | Paid: %s | Debt: %s",
-                        currencyFormat.format(billedAmount),
-                        currencyFormat.format(paidAmount),
-                        currencyFormat.format(debtAmount)
-                ));
-            }
-
-            if (debtDueDate != null) {
-                if (debtAmount > 0.001 && !debtDueDateValue.isEmpty()) {
-                    debtDueDate.setVisibility(View.VISIBLE);
-                    debtDueDate.setText("Debt Due: " + debtDueDateValue);
-                } else {
-                    debtDueDate.setVisibility(View.GONE);
-                }
-            }
-
-            if (returnItemInfo != null) {
-                StringBuilder returnInfoBuilder = new StringBuilder();
-                Cursor returnCursor = dbHelper.getReturnItemsForBill(billId);
-                if (returnCursor != null && returnCursor.moveToFirst()) {
-                    int typeCol = returnCursor.getColumnIndexOrThrow("return_type");
-                    int weightCol = returnCursor.getColumnIndexOrThrow("return_weight");
-                    int deductCol = returnCursor.getColumnIndexOrThrow("return_deduct_amount");
-                    do {
-                        String type = safeText(returnCursor.getString(typeCol));
-                        double weight = returnCursor.getDouble(weightCol);
-                        double deduction = returnCursor.getDouble(deductCol);
-                        
-                        if (returnInfoBuilder.length() > 0) returnInfoBuilder.append("\n");
-                        returnInfoBuilder.append(String.format(Locale.getDefault(),
-                                "Return Item: %s %.3f g | Deduction: %s",
-                                type.isEmpty() ? "N/A" : type,
-                                weight,
-                                currencyFormat.format(deduction)));
-                    } while (returnCursor.moveToNext());
-                    returnCursor.close();
-                }
-
-                if (returnInfoBuilder.length() > 0) {
-                    returnItemInfo.setText(returnInfoBuilder.toString());
-                    returnItemInfo.setVisibility(View.VISIBLE);
-                } else {
-                    returnItemInfo.setText("Return Item: No return item");
-                    // Optionally hide if no return items
-                    // returnItemInfo.setVisibility(View.GONE);
-                }
-            }
-
-            itemsContainer.removeAllViews();
-            Cursor itemCursor = dbHelper.getItemsForBill(billId);
-            if (itemCursor != null && itemCursor.moveToFirst()) {
-                int serialNo = 1;
-                do {
-                    String name = itemCursor.getString(itemCursor.getColumnIndexOrThrow("name"));
-                    double weight = itemCursor.getDouble(itemCursor.getColumnIndexOrThrow("weight"));
-                    String type = itemCursor.getString(itemCursor.getColumnIndexOrThrow("type"));
-                    String safeType = (type == null || type.trim().isEmpty()) ? "Item" : type;
-
-                    View itemRow = inflater.inflate(R.layout.pdf_bill_item_row, itemsContainer, false);
-                    TextView rowNo = itemRow.findViewById(R.id.row_no_textview);
-                    TextView rowName = itemRow.findViewById(R.id.row_name_textview);
-                    TextView rowQty = itemRow.findViewById(R.id.row_qty_textview);
-                    TextView rowWeight = itemRow.findViewById(R.id.row_weight_textview);
-
-                    rowNo.setText(String.valueOf(serialNo));
-                    rowName.setText(String.format(Locale.getDefault(), "%s (%s)", name, safeType));
-                    rowQty.setText("1");
-                    rowWeight.setText(String.format(Locale.getDefault(), "%.3f g", weight));
-
-                    itemsContainer.addView(itemRow);
-                    serialNo++;
-                } while (itemCursor.moveToNext());
-            } else {
-                TextView emptyView = new TextView(context);
-                emptyView.setText("No items available");
-                emptyView.setTextSize(11f);
-                emptyView.setPadding(12, 12, 12, 12);
-                emptyView.setTextColor(pdfTextColor);
-                itemsContainer.addView(emptyView);
-            }
-            if (itemCursor != null) {
-                itemCursor.close();
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error populating PDF bill layout: " + e.getMessage());
-            Toast.makeText(context, "Error generating bill PDF.", Toast.LENGTH_SHORT).show();
-            billCursor.close();
-            return;
-        }
-        billCursor.close();
-
-        // Generate PDF from the view
-        try {
-            File pdfFile = createPdfFromView(billView, "bill_" + billId);
-            SharedPreferences shopPrefs = context.getSharedPreferences("shop_profile_prefs", Context.MODE_PRIVATE);
-            String message = shopPrefs.getString("whatsapp_note", "Thank you for shopping with us! Your bill is attached.");
-            sharePdf(pdfFile, phoneNumber, message);
-        } catch (IOException e) {
-            Log.e(TAG, "Error creating or sharing PDF: " + e.getMessage());
-            Toast.makeText(context, "Could not create or share bill PDF.", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void applyShopProfileToBillHeader(TextView shopName, TextView metaLine1, TextView metaLine2, TextView taglineView) {
-        SharedPreferences prefs = context.getSharedPreferences("shop_profile_prefs", Context.MODE_PRIVATE);
-
-        String profileShopName = safeText(prefs.getString("shop_name", ""));
-        String owner = safeText(prefs.getString("owner_name", ""));
-        String phone = safeText(prefs.getString("phone", ""));
-        String whatsapp = safeText(prefs.getString("whatsapp", ""));
-        String address = safeText(prefs.getString("address", ""));
-        String gstin = safeText(prefs.getString("gstin", ""));
-        String tagline = safeText(prefs.getString("tagline", ""));
-
-        if (!profileShopName.isEmpty()) {
-            shopName.setText(profileShopName);
-        }
-
-        ArrayList<String> partsLine1 = new ArrayList<>();
-        if (!owner.isEmpty()) {
-            partsLine1.add("Owner: " + owner);
-        }
-        if (!phone.isEmpty()) {
-            partsLine1.add("Phone: " + phone);
-        } else if (!whatsapp.isEmpty()) {
-            partsLine1.add("WhatsApp: " + whatsapp);
-        }
-
-        ArrayList<String> partsLine2 = new ArrayList<>();
-        if (!address.isEmpty()) {
-            partsLine2.add(address);
-        }
-        if (!gstin.isEmpty()) {
-            partsLine2.add("GSTIN: " + gstin);
-        }
-
-        bindOptionalLine(metaLine1, joinParts(partsLine1));
-        bindOptionalLine(metaLine2, joinParts(partsLine2));
-        bindOptionalLine(taglineView, tagline);
-    }
-
-    private void bindOptionalLine(TextView view, String value) {
-        if (value.isEmpty()) {
-            view.setVisibility(View.GONE);
-        } else {
-            view.setVisibility(View.VISIBLE);
-            view.setText(value);
-        }
-    }
-
-    private String joinParts(ArrayList<String> parts) {
-        if (parts == null || parts.isEmpty()) {
-            return "";
-        }
-        StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < parts.size(); i++) {
-            if (i > 0) {
-                builder.append(" | ");
-            }
-            builder.append(parts.get(i));
-        }
-        return builder.toString();
-    }
-
-    private String safeText(String value) {
-        return value == null ? "" : value.trim();
-    }
-
-    private File createPdfFromView(View view, String filename) throws IOException {
-        // Measure and layout the view
-        view.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
-
-        // Create a bitmap from the view
-        Bitmap bitmap = Bitmap.createBitmap(view.getMeasuredWidth(), view.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        view.draw(canvas);
-
-        // Create a PDF file
-        File pdfFile = new File(context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS), filename + ".pdf");
-        FileOutputStream outputStream = new FileOutputStream(pdfFile);
-
-        // Write the bitmap to the PDF
-        android.graphics.pdf.PdfDocument document = new android.graphics.pdf.PdfDocument();
-        android.graphics.pdf.PdfDocument.PageInfo pageInfo = new android.graphics.pdf.PdfDocument.PageInfo.Builder(bitmap.getWidth(), bitmap.getHeight(), 1).create();
-        android.graphics.pdf.PdfDocument.Page page = document.startPage(pageInfo);
-        page.getCanvas().drawBitmap(bitmap, 0, 0, null);
-        document.finishPage(page);
-        document.writeTo(outputStream);
-        document.close();
-
-        return pdfFile;
     }
 
     private void sharePdf(File pdfFile, String phoneNumber, String message) {
@@ -667,15 +586,15 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
             if ("com.whatsapp".equals(shareIntent.getPackage())) {
                 context.startActivity(shareIntent);
             } else {
-                context.startActivity(Intent.createChooser(shareIntent, "Share Bill PDF"));
+                context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.bill_share_pdf_chooser)));
             }
         } catch (android.content.ActivityNotFoundException ex) {
-            Toast.makeText(context, "No app to handle this action.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, R.string.bill_no_app_handle, Toast.LENGTH_SHORT).show();
         } catch (Exception ex) {
             if (!normalizedPhone.isEmpty()) {
                 openWhatsAppChat(normalizedPhone);
             }
-            Toast.makeText(context, "Could not attach PDF directly to that chat. Opened WhatsApp contact.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, R.string.bill_whatsapp_fallback, Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -689,7 +608,6 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
             return "";
         }
 
-        // For common India local numbers, prepend country code so WhatsApp can resolve chat.
         if (digits.length() == 10) {
             return "91" + digits;
         }
@@ -705,7 +623,6 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + normalizedPhone));
             context.startActivity(intent);
         } catch (Exception ignored) {
-            // Keep silent here; caller already handles user feedback.
         }
     }
 
@@ -717,53 +634,42 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
     }
 
     private void shareBillImage(Bitmap bitmap) {
-        try {
-            File cachePath = new File(context.getCacheDir(), "images");
-            cachePath.mkdirs();
-            FileOutputStream stream = new FileOutputStream(cachePath + "/bill_image.png");
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream);
-            stream.close();
+        databaseSystem.databaseExecutor.execute(() -> {
+            try {
+                File cachePath = new File(context.getCacheDir(), "images");
+                if (!cachePath.exists() && !cachePath.mkdirs()) {
+                    Log.w(TAG, "Could not create image cache directory");
+                }
+                File newFile = new File(cachePath, "bill_image.png");
+                try (FileOutputStream stream = new FileOutputStream(newFile)) {
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream);
+                }
+                Uri contentUri = FileProvider.getUriForFile(context, "com.example.billgenerator.provider", newFile);
 
-            File imagePath = new File(context.getCacheDir(), "images");
-            File newFile = new File(imagePath, "bill_image.png");
-            Uri contentUri = FileProvider.getUriForFile(context, "com.example.billgenerator.provider", newFile);
-
-            if (contentUri != null) {
-                Intent shareIntent = new Intent();
-                shareIntent.setAction(Intent.ACTION_SEND);
-                shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                shareIntent.setDataAndType(contentUri, context.getContentResolver().getType(contentUri));
-                shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
-                context.startActivity(Intent.createChooser(shareIntent, "Share bill via"));
+                if (contentUri != null) {
+                    new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                        Intent shareIntent = new Intent();
+                        shareIntent.setAction(Intent.ACTION_SEND);
+                        shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        shareIntent.setDataAndType(contentUri, context.getContentResolver().getType(contentUri));
+                        shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+                        context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.bill_share_via_chooser)));
+                    });
+                }
+            } catch (IOException e) {
+                Log.e(TAG, "Failed sharing bill image", e);
             }
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        });
     }
 
     private String formatDialogDateTime(String dateStr) {
-        if (dateStr == null) return "N/A";
-        SimpleDateFormat inputFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
+        if (dateStr == null) return context.getString(R.string.label_na);
+        SimpleDateFormat inputFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
         SimpleDateFormat outputFormat = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault());
         try {
             Date date = inputFormat.parse(dateStr);
             if (date != null) { return outputFormat.format(date); }
         } catch (ParseException e) { Log.w(TAG, "Could not parse date for dialog: " + dateStr); }
-        return dateStr;
-    }
-
-    private String formatPdfInvoiceDate(String dateStr) {
-        if (dateStr == null) return "NA";
-        SimpleDateFormat inputFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
-        SimpleDateFormat outputFormat = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault());
-        try {
-            Date date = inputFormat.parse(dateStr);
-            if (date != null) {
-                return outputFormat.format(date);
-            }
-        } catch (ParseException e) {
-            Log.w(TAG, "Could not parse date for PDF: " + dateStr);
-        }
         return dateStr;
     }
 
@@ -773,13 +679,15 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
-        TextView customerName, billId, billDate, totalAmount;
+        TextView customerName, billId, billDate, totalAmount, billTypeBadge, billStatusBadge;
         public ViewHolder(@NonNull View itemView) {
             super(itemView);
             customerName = itemView.findViewById(R.id.customer_name_textview);
             billId = itemView.findViewById(R.id.bill_id_textview);
             billDate = itemView.findViewById(R.id.bill_date_textview);
             totalAmount = itemView.findViewById(R.id.total_amount_textview);
+            billTypeBadge = itemView.findViewById(R.id.bill_type_badge);
+            billStatusBadge = itemView.findViewById(R.id.bill_status_badge);
         }
     }
 }

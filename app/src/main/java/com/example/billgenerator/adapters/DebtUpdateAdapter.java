@@ -1,5 +1,6 @@
 package com.example.billgenerator.adapters;
 
+import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,7 +13,6 @@ import com.example.billgenerator.R;
 import com.example.billgenerator.models.DebtUpdateItem;
 
 import java.util.ArrayList;
-import java.util.Locale;
 
 public class DebtUpdateAdapter extends RecyclerView.Adapter<DebtUpdateAdapter.ViewHolder> {
 
@@ -32,13 +32,14 @@ public class DebtUpdateAdapter extends RecyclerView.Adapter<DebtUpdateAdapter.Vi
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         DebtUpdateItem item = items.get(position);
+        Context ctx = holder.itemView.getContext();
         String changeLabel = item.debtChange >= 0
-                ? String.format(Locale.getDefault(), "Debt +Rs %.2f", item.debtChange)
-                : String.format(Locale.getDefault(), "Credit Rs %.2f", Math.abs(item.debtChange));
+                ? ctx.getString(R.string.debt_update_plus_fmt, item.debtChange)
+                : ctx.getString(R.string.debt_update_credit_fmt, Math.abs(item.debtChange));
         holder.changeText.setText(changeLabel);
-        holder.balanceText.setText(String.format(Locale.getDefault(), "Balance: Rs %.2f", item.resultingBalance));
+        holder.balanceText.setText(ctx.getString(R.string.debt_update_balance_fmt, item.resultingBalance));
         holder.billText.setText(item.billId > 0
-                ? String.format(Locale.getDefault(), "Bill #%d | Billed %.2f | Paid %.2f", item.billId, item.billedAmount, item.paidAmount)
+                ? ctx.getString(R.string.debt_update_bill_info_fmt, item.billId, item.billedAmount, item.paidAmount)
                 : item.note);
         holder.dateText.setText(item.createdAt == null ? "-" : item.createdAt);
         holder.noteText.setText(item.note == null || item.note.trim().isEmpty() ? "-" : item.note);

@@ -56,7 +56,7 @@ public class ShopProfileFragment extends Fragment {
                         selectedLogoUri = internalUri;
                         if (binding.profileLogoPreview != null) binding.profileLogoPreview.setImageURI(selectedLogoUri);
                     } else {
-                        Toast.makeText(requireContext(), "Failed to process image", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(requireContext(), R.string.toast_profile_image_failed, Toast.LENGTH_SHORT).show();
                     }
                 }
             }
@@ -154,7 +154,7 @@ public class ShopProfileFragment extends Fragment {
         }
 
         editor.apply();
-        Toast.makeText(requireContext(), "Profile Saved!", Toast.LENGTH_SHORT).show();
+        Toast.makeText(requireContext(), R.string.toast_profile_saved, Toast.LENGTH_SHORT).show();
     }
 
     private void clearProfile() {
@@ -164,7 +164,7 @@ public class ShopProfileFragment extends Fragment {
             binding.profileLogoPreview.setImageURI(null);
             loadProfile();
         }
-        Toast.makeText(requireContext(), "Profile Cleared", Toast.LENGTH_SHORT).show();
+        Toast.makeText(requireContext(), R.string.toast_profile_cleared, Toast.LENGTH_SHORT).show();
     }
 
     private String textFrom(TextInputEditText input) {

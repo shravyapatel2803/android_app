@@ -22,7 +22,6 @@ import com.example.billgenerator.models.item_recycler_model_stocks;
 import java.util.ArrayList;
 import java.util.Locale;
 
-import com.example.billgenerator.database.databaseSystem;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -55,11 +54,12 @@ public class item_recycler_adapter_stocks extends RecyclerView.Adapter<item_recy
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         item_recycler_model_stocks model = itemList.get(position);
 
+        String safeType = model.getType() == null ? "" : model.getType();
         holder.itemName.setText(model.getName());
-        holder.itemType.setText(model.getType().toUpperCase());
-        holder.itemWeight.setText(String.format(Locale.getDefault(), "%.3f grams", model.getWeight()));
+        holder.itemType.setText(getLocalizedMetalType(safeType).toUpperCase(Locale.getDefault()));
+        holder.itemWeight.setText(context.getString(R.string.stock_weight_grams_fmt, model.getWeight()));
 
-        if ("Gold".equalsIgnoreCase(model.getType())) {
+        if ("Gold".equalsIgnoreCase(safeType)) {
             holder.itemIcon.setImageResource(R.drawable.ic_gold_ingot);
         } else {
             holder.itemIcon.setImageResource(R.drawable.ic_silver_bar);
@@ -81,22 +81,30 @@ public class item_recycler_adapter_stocks extends RecyclerView.Adapter<item_recy
 
         holder.itemView.setOnLongClickListener(v -> {
             boolean newSoldStatus = !model.isSold();
-            String message = newSoldStatus ? "Mark this item as sold?" : "Mark this item as available?";
+            int messageRes = newSoldStatus ? R.string.stock_mark_sold_msg : R.string.stock_mark_available_msg;
 
             new AlertDialog.Builder(context)
-                    .setTitle("Update Status")
-                    .setMessage(message)
-                    .setPositiveButton("Yes", (dialog, which) -> {
+                    .setTitle(R.string.stock_update_status_title)
+                    .setMessage(messageRes)
+                    .setPositiveButton(R.string.action_yes, (dialog, which) -> {
                         databaseSystem.databaseExecutor.execute(() -> {
                             dbHelper.updateItemSoldStatus(model.getId(), newSoldStatus);
+                            com.example.billgenerator.fragments.GenerateBillFragment.invalidateStockCache();
                             mainHandler.post(() -> {
+                                if (parentFragment != null && !parentFragment.isAdded()) return;
                                 model.isSold = newSoldStatus;
-                                notifyItemChanged(holder.getBindingAdapterPosition());
-                                Toast.makeText(context, "Status Updated", Toast.LENGTH_SHORT).show();
+                                int pos = holder.getBindingAdapterPosition();
+                                if (pos != RecyclerView.NO_POSITION) {
+                                    notifyItemChanged(pos);
+                                }
+                                Toast.makeText(context, R.string.toast_status_updated, Toast.LENGTH_SHORT).show();
+                                if (parentFragment instanceof com.example.billgenerator.fragments.StockManagementFragment) {
+                                    ((com.example.billgenerator.fragments.StockManagementFragment) parentFragment).onStockDataMutated();
+                                }
                             });
                         });
                     })
-                    .setNegativeButton("No", null)
+                    .setNegativeButton(R.string.action_no, null)
                     .show();
 
             return true;
@@ -104,25 +112,46 @@ public class item_recycler_adapter_stocks extends RecyclerView.Adapter<item_recy
 
         holder.deleteButton.setOnClickListener(v -> {
             new AlertDialog.Builder(context)
-                    .setTitle("Delete Item")
-                    .setMessage("Are you sure you want to delete this item?")
-                    .setPositiveButton("Yes", (dialog, which) -> {
+                    .setTitle(R.string.stock_delete_item_title)
+                    .setMessage(R.string.stock_delete_item_msg)
+                    .setPositiveButton(R.string.action_yes, (dialog, which) -> {
                         databaseSystem.databaseExecutor.execute(() -> {
-                            dbHelper.deleteItem(model.getId());
+                            boolean deleted = dbHelper.moveItemToRecycleBin(model.getId());
+                            if (deleted) {
+                                com.example.billgenerator.fragments.GenerateBillFragment.invalidateStockCache();
+                            }
                             mainHandler.post(() -> {
+                                if (parentFragment != null && !parentFragment.isAdded()) return;
+                                if (!deleted) {
+                                    Toast.makeText(context, R.string.toast_item_delete_linked, Toast.LENGTH_LONG).show();
+                                    return;
+                                }
                                 int pos = holder.getBindingAdapterPosition();
-                                if (pos != RecyclerView.NO_POSITION) {
+                                if (pos != RecyclerView.NO_POSITION && pos < itemList.size()) {
                                     itemList.remove(pos);
                                     notifyItemRemoved(pos);
                                     notifyItemRangeChanged(pos, itemList.size());
-                                    Toast.makeText(context, "Item Deleted", Toast.LENGTH_SHORT).show();
+                                    Toast.makeText(context, R.string.toast_moved_to_recycle_bin, Toast.LENGTH_SHORT).show();
+                                }
+                                if (parentFragment instanceof com.example.billgenerator.fragments.StockManagementFragment) {
+                                    ((com.example.billgenerator.fragments.StockManagementFragment) parentFragment).onStockDataMutated();
                                 }
                             });
                         });
                     })
-                    .setNegativeButton("No", null)
+                    .setNegativeButton(R.string.action_no, null)
                     .show();
         });
+    }
+
+    private String getLocalizedMetalType(String rawType) {
+        if ("Gold".equalsIgnoreCase(rawType)) {
+            return context.getString(R.string.stock_metal_gold);
+        }
+        if ("Silver".equalsIgnoreCase(rawType)) {
+            return context.getString(R.string.stock_metal_silver);
+        }
+        return rawType;
     }
 
     @Override

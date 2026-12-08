@@ -152,7 +152,7 @@ public class generate_add_item_adapter extends RecyclerView.Adapter<generate_add
 
             if (alreadyAdded) {
                 Log.w(TAG, "Item ID " + selectedItem.getId() + " is already in the bill list.");
-                Toast.makeText(context, selectedItem.getName() + " already added.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(context, context.getString(R.string.toast_item_already_added, selectedItem.getName()), Toast.LENGTH_SHORT).show();
                 return; // Stop processing if already added
             }
 
@@ -180,8 +180,9 @@ public class generate_add_item_adapter extends RecyclerView.Adapter<generate_add
 
             // 3. Mark item as "sold" in the database
             dbHelper.updateItemSoldStatus(selectedItem.getId(), true);
+            GenerateBillFragment.invalidateStockCache();
             Log.d(TAG, "Marked item ID " + selectedItem.getId() + " as sold in DB.");
-            Toast.makeText(context, selectedItem.getName() + " added to bill.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, context.getString(R.string.toast_item_added_bill, selectedItem.getName()), Toast.LENGTH_SHORT).show();
 
             // 4. IMPORTANT: Remove the item from *this adapter's lists* (filtered and source)
             // It's critical to remove the correct object from the source list.
@@ -217,7 +218,7 @@ public class generate_add_item_adapter extends RecyclerView.Adapter<generate_add
                 }
             } else if (filteredAvailableItemsList.isEmpty()){
                 Log.d(TAG, "Filtered list is empty, source list size: " + allAvailableItemsList.size());
-                Toast.makeText(context, "No more items match search.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(context, R.string.toast_no_more_items_match, Toast.LENGTH_SHORT).show();
             }
         });
     }

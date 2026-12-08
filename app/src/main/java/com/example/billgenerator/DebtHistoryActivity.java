@@ -15,7 +15,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.FileProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -32,7 +32,7 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Locale;
 
-public class DebtHistoryActivity extends AppCompatActivity {
+public class DebtHistoryActivity extends BaseActivity {
 
     public static final String EXTRA_CUSTOMER_ID = "extra_customer_id";
     public static final String EXTRA_CUSTOMER_NAME = "extra_customer_name";
@@ -79,25 +79,24 @@ public class DebtHistoryActivity extends AppCompatActivity {
         recyclerView.setAdapter(adapter);
 
         if (customerId <= 0) {
-            Toast.makeText(this, "Invalid customer", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.toast_invalid_customer, Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
 
         if (customerName == null || customerName.trim().isEmpty()) {
-            customerName = "Customer #" + customerId;
+            customerName = getString(R.string.customer_id_fmt, customerId);
         }
         nameText.setText(customerName);
 
-        loadDebtUpdates();
-
-        if (currentBalance >= 0) {
-            balanceText.setText(String.format(Locale.getDefault(), "Current debt: Rs %.2f", currentBalance));
-        } else {
-            balanceText.setText(String.format(Locale.getDefault(), "Current credit: Rs %.2f", Math.abs(currentBalance)));
+        Toolbar toolbar = findViewById(R.id.debt_history_toolbar);
+        if (toolbar != null) {
+            toolbar.setTitle(customerName != null ? customerName : getString(R.string.debt_history_title));
+            toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material);
+            toolbar.setNavigationOnClickListener(v -> finish());
         }
 
-        emptyText.setVisibility(updates.isEmpty() ? TextView.VISIBLE : TextView.GONE);
+        loadDebtUpdates();
 
         downloadButton.setOnClickListener(v -> saveDebtHistoryPdfToDownloads());
         shareButton.setOnClickListener(v -> shareDebtHistoryPdf());
@@ -112,47 +111,33 @@ public class DebtHistoryActivity extends AppCompatActivity {
 
         new AlertDialog.Builder(this)
                 .setView(view)
-                .setPositiveButton("Save Payment", (dialog, which) -> {
-                    String amountStr = amountInput.getText().toString();
-                    if (!amountStr.isEmpty()) {
-                        double amount = Double.parseDouble(amountStr);
-                        String note = noteInput.getText().toString();
-                        processPartialPayment(amount, note);
+                .setPositiveButton(R.string.debt_history_save_payment, (dialog, which) -> {
+                    String amountStr = amountInput.getText() == null ? "" : amountInput.getText().toString().trim().replace(",", "");
+                    if (amountStr.isEmpty()) {
+                        Toast.makeText(this, R.string.toast_enter_payment_amount, Toast.LENGTH_SHORT).show();
+                        return;
                     }
+                    double amount;
+                    try {
+                        amount = Double.parseDouble(amountStr);
+                    } catch (NumberFormatException e) {
+                        Toast.makeText(this, R.string.toast_invalid_payment_amount, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (amount <= 0) {
+                        Toast.makeText(this, R.string.toast_amount_positive, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    String note = noteInput.getText() == null ? "" : noteInput.getText().toString().trim();
+                    processPartialPayment(amount, note);
                 })
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
     private void processPartialPayment(double amount, String note) {
-        // Find the most recent bill for this customer that has debt
-        Cursor cursor = null;
-        long billId = -1;
-        try {
-            cursor = dbHelper.fetchDebtUpdatesForCustomer(customerId);
-            if (cursor != null && cursor.moveToFirst()) {
-                billId = cursor.getLong(cursor.getColumnIndexOrThrow("bill_id"));
-            }
-        } finally {
-            if (cursor != null) cursor.close();
-        }
-
-        if (billId <= 0) {
-            Toast.makeText(this, "No active bill found to apply payment", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        // Insert into debt_payments
-        dbHelper.insertDebtPayment(billId, amount);
-
-        // Update overall customer debt
-        dbHelper.updateCustomerDebt(customerId, -amount);
-
-        // Log this as a debt update
-        double newBalance = currentBalance - amount;
-        dbHelper.insertDebtUpdate(customerId, billId, -amount, newBalance, 0, amount, "", note);
-
-        Toast.makeText(this, "Payment of Rs " + amount + " saved", Toast.LENGTH_SHORT).show();
+        dbHelper.recordPartialDebtPayment(customerId, amount, note);
+        Toast.makeText(this, getString(R.string.toast_payment_saved_fmt, amount), Toast.LENGTH_SHORT).show();
         loadDebtUpdates();
     }
 
@@ -201,12 +186,16 @@ public class DebtHistoryActivity extends AppCompatActivity {
 
         // Update UI components
         updateDebtProgressUI(totalDebt, totalPaid);
-        
+
         TextView balanceText = findViewById(R.id.debt_history_balance);
         if (currentBalance >= 0) {
-            balanceText.setText(String.format(Locale.getDefault(), "Current debt: Rs %.2f", currentBalance));
+            balanceText.setText(getString(R.string.debt_current_debt_fmt, currentBalance));
         } else {
-            balanceText.setText(String.format(Locale.getDefault(), "Current credit: Rs %.2f", Math.abs(currentBalance)));
+            balanceText.setText(getString(R.string.debt_current_credit_fmt, Math.abs(currentBalance)));
+        }
+        TextView emptyText = findViewById(R.id.debt_history_empty);
+        if (emptyText != null) {
+            emptyText.setVisibility(updates.isEmpty() ? View.VISIBLE : View.GONE);
         }
 
         adapter.notifyDataSetChanged();
@@ -214,7 +203,7 @@ public class DebtHistoryActivity extends AppCompatActivity {
 
     private void updateDebtProgressUI(double totalDebt, double totalPaid) {
         if (totalDebt > 0) {
-            int progress = (int) ((totalPaid / totalDebt) * 100);
+            int progress = Math.max(0, Math.min(100, (int) ((totalPaid / totalDebt) * 100)));
             paymentProgressBar.setProgress(progress);
         } else {
             paymentProgressBar.setProgress(0);
@@ -227,7 +216,6 @@ public class DebtHistoryActivity extends AppCompatActivity {
     private void saveDebtHistoryPdfToDownloads() {
         String fileName = buildFileName();
         try {
-            OutputStream outputStream;
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                 android.content.ContentValues values = new android.content.ContentValues();
                 values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
@@ -235,30 +223,31 @@ public class DebtHistoryActivity extends AppCompatActivity {
                 values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/BillGenerator");
                 Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
                 if (uri == null) {
-                    Toast.makeText(this, "Unable to create PDF file", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.toast_pdf_create_failed, Toast.LENGTH_SHORT).show();
                     return;
                 }
-                outputStream = getContentResolver().openOutputStream(uri);
+                try (OutputStream outputStream = getContentResolver().openOutputStream(uri)) {
+                    if (outputStream == null) {
+                        Toast.makeText(this, R.string.toast_pdf_stream_failed, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    writeDebtHistoryPdf(outputStream);
+                }
+                Toast.makeText(this, R.string.toast_debt_pdf_downloaded, Toast.LENGTH_SHORT).show();
             } else {
-                File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "BillGenerator");
-                if (!dir.exists() && !dir.mkdirs()) {
-                    Toast.makeText(this, "Unable to create folder", Toast.LENGTH_SHORT).show();
+                File dir = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
+                if (dir == null || (!dir.exists() && !dir.mkdirs())) {
+                    Toast.makeText(this, R.string.toast_folder_create_failed, Toast.LENGTH_SHORT).show();
                     return;
                 }
                 File file = new File(dir, fileName);
-                outputStream = new FileOutputStream(file);
+                try (OutputStream outputStream = new FileOutputStream(file)) {
+                    writeDebtHistoryPdf(outputStream);
+                }
+                Toast.makeText(this, getString(R.string.toast_saved_documents_fmt, fileName), Toast.LENGTH_LONG).show();
             }
-
-            if (outputStream == null) {
-                Toast.makeText(this, "Unable to open output stream", Toast.LENGTH_SHORT).show();
-                return;
-            }
-
-            writeDebtHistoryPdf(outputStream);
-            outputStream.close();
-            Toast.makeText(this, "Debt history PDF downloaded", Toast.LENGTH_SHORT).show();
         } catch (Exception ex) {
-            Toast.makeText(this, "Failed to save PDF: " + ex.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.toast_pdf_save_failed_fmt, ex.getMessage()), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -274,9 +263,9 @@ public class DebtHistoryActivity extends AppCompatActivity {
             shareIntent.setType("application/pdf");
             shareIntent.putExtra(Intent.EXTRA_STREAM, uri);
             shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(shareIntent, "Send debt history PDF"));
+            startActivity(Intent.createChooser(shareIntent, getString(R.string.chooser_send_debt_pdf)));
         } catch (Exception ex) {
-            Toast.makeText(this, "Failed to send PDF: " + ex.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.toast_pdf_send_failed_fmt, ex.getMessage()), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -291,9 +280,9 @@ public class DebtHistoryActivity extends AppCompatActivity {
             Intent openIntent = new Intent(Intent.ACTION_VIEW);
             openIntent.setDataAndType(uri, "application/pdf");
             openIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(openIntent, "Open PDF to print"));
+            startActivity(Intent.createChooser(openIntent, getString(R.string.chooser_open_pdf_print)));
         } catch (Exception ex) {
-            Toast.makeText(this, "Failed to open PDF: " + ex.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.toast_pdf_open_failed_fmt, ex.getMessage()), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -315,11 +304,11 @@ public class DebtHistoryActivity extends AppCompatActivity {
         PdfDocument.PageInfo pageInfo = new PdfDocument.PageInfo.Builder(595, 842, pageNumber).create();
         PdfDocument.Page page = document.startPage(pageInfo);
 
-        page.getCanvas().drawText("Debt Update History", 40, y, titlePaint);
+        page.getCanvas().drawText(getString(R.string.debt_pdf_title), 40, y, titlePaint);
         y += 24;
-        page.getCanvas().drawText("Customer: " + customerName, 40, y, textPaint);
+        page.getCanvas().drawText(getString(R.string.debt_pdf_customer_fmt, customerName), 40, y, textPaint);
         y += 20;
-        page.getCanvas().drawText(String.format(Locale.getDefault(), "Current balance: Rs %.2f", currentBalance), 40, y, textPaint);
+        page.getCanvas().drawText(getString(R.string.debt_pdf_balance_fmt, currentBalance), 40, y, textPaint);
         y += 24;
 
         for (DebtUpdateItem update : updates) {
@@ -332,16 +321,16 @@ public class DebtHistoryActivity extends AppCompatActivity {
             }
 
             String changeText = update.debtChange >= 0
-                    ? String.format(Locale.getDefault(), "Debt +Rs %.2f", update.debtChange)
-                    : String.format(Locale.getDefault(), "Credit Rs %.2f", Math.abs(update.debtChange));
+                    ? getString(R.string.debt_pdf_change_plus_fmt, update.debtChange)
+                    : getString(R.string.debt_pdf_change_credit_fmt, Math.abs(update.debtChange));
 
-            page.getCanvas().drawText("Date: " + safe(update.createdAt), 40, y, textPaint);
+            page.getCanvas().drawText(getString(R.string.debt_pdf_date_fmt, safe(update.createdAt)), 40, y, textPaint);
             y += 16;
-            page.getCanvas().drawText("Change: " + changeText + " | Balance: Rs " + String.format(Locale.getDefault(), "%.2f", update.resultingBalance), 40, y, textPaint);
+            page.getCanvas().drawText(getString(R.string.debt_pdf_change_line_fmt, changeText, update.resultingBalance), 40, y, textPaint);
             y += 16;
-            page.getCanvas().drawText("Bill #" + update.billId + " | Billed: Rs " + String.format(Locale.getDefault(), "%.2f", update.billedAmount) + " | Paid: Rs " + String.format(Locale.getDefault(), "%.2f", update.paidAmount), 40, y, textPaint);
+            page.getCanvas().drawText(getString(R.string.debt_pdf_bill_line_fmt, update.billId, update.billedAmount, update.paidAmount), 40, y, textPaint);
             y += 16;
-            page.getCanvas().drawText("Due: " + safe(update.dueDate) + " | Note: " + safe(update.note), 40, y, textPaint);
+            page.getCanvas().drawText(getString(R.string.debt_pdf_due_note_fmt, safe(update.dueDate), safe(update.note)), 40, y, textPaint);
             y += 20;
         }
 

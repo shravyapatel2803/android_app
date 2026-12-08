@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/jewells_surface"
+    android:background="@android:color/transparent"
     android:orientation="vertical"
     tools:context=".fragments.GenerateBillFragment">
 
@@ -23,37 +23,30 @@
             android:padding="16dp"
             android:clipToPadding="false">
 
-            <!-- Premium Header -->
-            <com.google.android.material.card.MaterialCardView
+            <!-- Open Canvas Header -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                app:cardCornerRadius="24dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp"
-                app:cardBackgroundColor="@color/jewells_navy">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
+                android:layout_marginBottom="14dp"
+                android:orientation="vertical"
+                android:paddingHorizontal="4dp">
+                <TextView
+                    android:id="@+id/bill_header_title"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="24dp">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/bill_gen_new_invoice"
-                        android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium"
-                        android:textColor="@color/white"
-                        android:textStyle="bold" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="@string/bill_gen_header_subtitle"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                        android:textColor="#B0C4DE" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+                    android:text="@string/bill_gen_new_invoice"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
+                    android:textColor="@color/jewells_on_surface"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/bill_header_subtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/bill_gen_header_subtitle"
+                    android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
 
             <!-- Bill Type Selection Card -->
             <com.google.android.material.card.MaterialCardView
@@ -69,22 +62,40 @@
                     android:gravity="center">
                     <com.google.android.material.button.MaterialButtonToggleGroup
                         android:id="@+id/bill_type_toggle_group"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         app:singleSelection="true"
                         app:selectionRequired="true">
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_type_estimate"
                             style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:text="@string/estimate_bill" />
+                            android:layout_weight="1"
+                            android:maxLines="1"
+                            android:paddingHorizontal="6dp"
+                            android:text="@string/bill_type_chip_estimate"
+                            android:textSize="12sp" />
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_type_gst"
                             style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:text="@string/tax_invoice" />
+                            android:layout_weight="1"
+                            android:maxLines="1"
+                            android:paddingHorizontal="6dp"
+                            android:text="@string/bill_type_chip_tax_invoice"
+                            android:textSize="12sp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_type_return_only"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:maxLines="1"
+                            android:paddingHorizontal="6dp"
+                            android:text="@string/bill_type_chip_return_only"
+                            android:textSize="12sp" />
                     </com.google.android.material.button.MaterialButtonToggleGroup>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -140,13 +151,22 @@
                             android:inputType="phone" />
                     </com.google.android.material.textfield.TextInputLayout>
 
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/bill_clipboard_chip"
+                        style="@style/Widget.Jewells.Chip.Assist"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:visibility="gone"
+                        app:chipIcon="@drawable/ic_phone" />
+
                     <TextView
                         android:id="@+id/customer_lookup_hint"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:padding="12dp"
-                        android:background="@drawable/pdf_header_strip_bg"
+                        android:background="@drawable/bg_soft_pill"
                         android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                         android:visibility="gone" />
 
@@ -197,7 +217,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
                                 android:scaleType="centerCrop"
-                                android:src="@android:drawable/ic_menu_camera"
+                                android:src="@drawable/ic_camera"
                                 android:padding="16dp"/>
                         </com.google.android.material.card.MaterialCardView>
 
@@ -214,6 +234,7 @@
 
             <!-- Items Purchased Card -->
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/items_purchased_card"
                 style="@style/Widget.Jewells.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -298,7 +319,7 @@
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
-                        <com.google.android.material.switchmaterial.SwitchMaterial
+                        <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/gst_switch"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -355,6 +376,7 @@
                     android:padding="16dp">
 
                     <TextView
+                        android:id="@+id/payment_returns_title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/bill_gen_payment_returns"
@@ -396,7 +418,7 @@
                             android:layout_height="wrap_content" />
                     </com.google.android.material.textfield.TextInputLayout>
 
-                    <com.google.android.material.switchmaterial.SwitchMaterial
+                    <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/return_item_switch"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -483,12 +505,33 @@
                             android:text="@string/bill_gen_btn_add_return"
                             app:icon="@drawable/ic_add" />
 
+                        <TextView
+                            android:id="@+id/return_credit_summary_text"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:background="@drawable/bg_soft_pill"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="8dp"
+                            tools:text="Total Return Credit: ₹0.00"
+                            android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
+                            android:textColor="?attr/colorSecondary"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
+
                         <androidx.recyclerview.widget.RecyclerView
                             android:id="@+id/return_items_recycler_view"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
+                            android:layout_marginTop="10dp"
                             tools:listitem="@layout/selected_item_layout" />
+
+                        <include
+                            android:id="@+id/return_items_empty"
+                            layout="@layout/view_empty_state"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:visibility="gone" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -496,28 +539,41 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <!-- Guaranteed Non-Overlapping Bottom Action -->
-    <com.google.android.material.card.MaterialCardView
+    <!-- Floating Frosted Glass Dock -->
+    <LinearLayout
         android:id="@+id/bottom_action_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:cardCornerRadius="0dp"
-        app:cardElevation="16dp"
-        app:strokeWidth="0dp"
-        app:cardBackgroundColor="@color/jewells_surface">
+        android:background="@android:color/transparent"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="12dp">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/generate_bill_button"
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Jewells.HeroCard"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:layout_margin="16dp"
-            android:text="@string/bill_gen_btn_finalize"
-            android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
-            android:textColor="@color/white"
-            app:cornerRadius="16dp"
-            app:icon="@drawable/ic_receipt"
-            app:iconPadding="12dp"
-            app:backgroundTint="?attr/colorSecondary" />
-    </com.google.android.material.card.MaterialCardView>
+            android:layout_height="wrap_content"
+            app:cardCornerRadius="24dp"
+            app:cardElevation="4dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/generate_bill_button"
+                style="@style/Widget.Jewells.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_margin="8dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/bill_gen_btn_finalize"
+                android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                android:textColor="?attr/colorOnSecondary"
+                app:backgroundTint="?attr/colorSecondary"
+                app:cornerRadius="18dp"
+                app:icon="@drawable/ic_receipt"
+                app:iconPadding="10dp"
+                app:iconTint="?attr/colorOnSecondary" />
+        </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
 
 </LinearLayout>

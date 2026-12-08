@@ -14,7 +14,6 @@ import com.example.billgenerator.R;
 import com.example.billgenerator.models.Item;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * This adapter is used by StockManagementFragment to display the list of all items.
@@ -43,7 +42,7 @@ public class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.ViewHolder> {
         Item model = itemList.get(position);
 
         holder.itemName.setText(model.getName());
-        holder.itemWeight.setText(String.format(Locale.getDefault(), "%.3f grams", model.getWeight()));
+        holder.itemWeight.setText(context.getString(R.string.stock_weight_grams_fmt, model.getWeight()));
 
         // Set icon based on item type
         if ("Gold".equalsIgnoreCase(model.getType())) {

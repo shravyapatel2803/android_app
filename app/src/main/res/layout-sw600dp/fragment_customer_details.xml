@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/jewells_surface"
+    android:background="@android:color/transparent"
     tools:context=".fragments.CustomerDetailsFragment">
 
     <LinearLayout
@@ -14,93 +14,194 @@
         android:padding="24dp"
         android:clipToPadding="false">
 
-        <!-- Header Card (Full Width) -->
-        <com.google.android.material.card.MaterialCardView
+        <!-- Open Canvas Header + Inline Frosted KPI Card (Tablet) -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="24dp"
-            app:cardCornerRadius="24dp"
-            app:cardElevation="0dp"
-            app:strokeWidth="0dp"
-            app:cardBackgroundColor="@color/jewells_navy">
+            android:layout_marginBottom="20dp"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:padding="24dp"
-                android:gravity="center_vertical">
-
-                <LinearLayout
-                    android:layout_width="0dp"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingHorizontal="4dp">
+                <TextView
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Customers"
-                        android:textAppearance="@style/TextAppearance.Material3.HeadlineLarge"
-                        android:textColor="@color/white"
-                        android:textStyle="bold" />
+                    android:text="@string/cust_screen_title"
+                    android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium"
+                    android:textColor="@color/jewells_on_surface"
+                    android:textStyle="bold" />
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Manage client profiles and outstanding balances."
-                        android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
-                        android:textColor="#B0C4DE" />
-                </LinearLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/cust_header_subtitle"
+                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                    android:textColor="@color/jewells_on_surface_variant" />
+            </LinearLayout>
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.Jewells.Card"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content">
 
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="20dp"
+                    android:paddingVertical="14dp">
 
                     <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
                         android:gravity="center"
-                        android:layout_marginEnd="32dp">
+                        android:orientation="vertical">
                         <TextView
                             android:id="@+id/customer_total_count"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="0"
-                            android:textColor="@color/white"
+                            android:fontFeatureSettings="tnum"
+                            tools:text="0"
+                            android:textColor="@color/jewells_on_surface"
                             android:textStyle="bold"
                             android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Total Clients"
-                            android:textColor="#B0C4DE"
+                            android:text="@string/cust_total_clients_label"
+                            android:textColor="@color/jewells_on_surface_variant"
                             android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
                     </LinearLayout>
+
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="36dp"
+                        android:layout_marginHorizontal="24dp"
+                        android:background="@color/jewells_card_stroke" />
 
                     <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:gravity="center">
+                        android:gravity="center"
+                        android:orientation="vertical">
                         <TextView
                             android:id="@+id/customer_total_debt"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="₹ 0"
-                            android:textColor="@color/jewells_gold_light"
+                            android:fontFeatureSettings="tnum"
+                            tools:text="₹ 0"
+                            android:textColor="@color/jewells_gold"
                             android:textStyle="bold"
                             android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Outstanding Balance"
-                            android:textColor="#B0C4DE"
+                            android:text="@string/cust_outstanding_balance_label"
+                            android:textColor="@color/jewells_on_surface_variant"
                             android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
                     </LinearLayout>
                 </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+
+        <!-- Auto-detected Duplicate Alert Banner -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/customer_duplicates_banner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/jewells_gold_container"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/jewells_gold"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp">
+
+                <TextView
+                    android:id="@+id/customer_duplicates_banner_text"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="12dp"
+                    android:layout_weight="1"
+                    android:textColor="@color/jewells_on_gold_container"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    tools:text="2 duplicate customer groups found" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_review_duplicates"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="36dp"
+                    android:paddingHorizontal="14dp"
+                    android:text="@string/cust_dup_banner_action"
+                    android:textSize="12sp"
+                    app:cornerRadius="10dp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Copied Phone Quick-Lookup Banner (#71) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/customer_clipboard_banner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/jewells_pill_bg"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="0dp"
+            app:strokeColor="?attr/colorPrimary"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp">
+
+                <TextView
+                    android:id="@+id/customer_clipboard_banner_text"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="12dp"
+                    android:layout_weight="1"
+                    android:textColor="?attr/colorPrimary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_clipboard_lookup"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="36dp"
+                    android:paddingHorizontal="14dp"
+                    android:text="@string/action_apply"
+                    android:textSize="12sp"
+                    app:cornerRadius="10dp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -126,7 +227,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Filter Clients"
+                        android:text="@string/cust_filter_clients_label"
                         android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                         android:textColor="?attr/colorPrimary"
                         android:textStyle="bold"
@@ -142,67 +243,79 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_customer_all"
-                            style="@style/Widget.Material3.Chip.Filter"
+                            style="@style/Widget.Jewells.Chip.Filter"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:checked="true"
-                            android:text="All Clients" />
+                            android:text="@string/cust_filter_all" />
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_customer_debt"
-                            style="@style/Widget.Material3.Chip.Filter"
+                            style="@style/Widget.Jewells.Chip.Filter"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Outstanding Debt" />
+                            android:text="@string/cust_filter_debt" />
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_customer_credit"
-                            style="@style/Widget.Material3.Chip.Filter"
+                            style="@style/Widget.Jewells.Chip.Filter"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Credit Balances" />
+                            android:text="@string/cust_filter_credit" />
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_customer_clear"
-                            style="@style/Widget.Material3.Chip.Filter"
+                            style="@style/Widget.Jewells.Chip.Filter"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="No Balance" />
+                            android:text="@string/cust_filter_clear" />
                     </com.google.android.material.chip.ChipGroup>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:layout_marginBottom="8dp"
+                        android:text="@string/cust_sort_order_label"
+                        android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
+                        android:textColor="?attr/colorPrimary"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_customer_sort"
+                        style="@style/Widget.Jewells.Chip.Assist"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        tools:text="Sort: Name A–Z ▾"
+                        app:chipCornerRadius="12dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- List Container -->
-            <com.google.android.material.card.MaterialCardView
-                style="@style/Widget.Jewells.Card"
+            <!-- List Container (Uncaged) -->
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:layout_marginStart="24dp">
+                android:layout_marginStart="20dp">
 
-                <FrameLayout
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/customer_detail_recyclerView"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent">
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:paddingBottom="88dp"
+                    tools:listitem="@layout/customer_layout_recyclerview"
+                    tools:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
+                    tools:spanCount="2"/>
 
-                    <androidx.recyclerview.widget.RecyclerView
-                        android:id="@+id/customer_detail_recyclerView"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:clipToPadding="false"
-                        android:padding="12dp"
-                        tools:listitem="@layout/customer_layout_recyclerview"
-                        tools:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
-                        tools:spanCount="2"/>
-
-                    <include
-                        android:id="@+id/empty_view_include"
-                        layout="@layout/view_empty_state"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:layout_gravity="center"
-                        android:visibility="gone" />
-                </FrameLayout>
-            </com.google.android.material.card.MaterialCardView>
+                <include
+                    android:id="@+id/empty_view_include"
+                    layout="@layout/view_empty_state"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="center"
+                    android:visibility="gone" />
+            </FrameLayout>
         </LinearLayout>
     </LinearLayout>
 
@@ -212,12 +325,12 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_margin="32dp"
-        android:text="New Client"
+        android:text="@string/cust_new_client_fab"
         app:icon="@drawable/ic_add"
-        android:contentDescription="Add Client"
+        android:contentDescription="@string/cust_add_new"
         app:backgroundTint="?attr/colorSecondary"
-        app:iconTint="@android:color/white"
-        android:textColor="@android:color/white"
+        app:iconTint="?attr/colorOnSecondary"
+        android:textColor="?attr/colorOnSecondary"
         app:elevation="6dp" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

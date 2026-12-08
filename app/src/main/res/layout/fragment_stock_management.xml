@@ -5,7 +5,7 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/jewells_surface"
+    android:background="@android:color/transparent"
     tools:context=".fragments.StockManagementFragment">
 
     <LinearLayout
@@ -13,149 +13,251 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <com.google.android.material.card.MaterialCardView
+        <!-- Open Canvas Minimalist Header -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_margin="12dp"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="4dp"
-            app:cardBackgroundColor="?attr/colorPrimary">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="18dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/stock_summary_title"
+                android:textColor="@color/jewells_on_surface"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/stock_audit_btn"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginEnd="6dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="40dp"
+                android:paddingHorizontal="12dp"
+                android:text="@string/stock_audit_btn"
+                android:textColor="@color/jewells_on_surface"
+                android:textSize="12sp"
+                app:cornerRadius="16dp"
+                app:icon="@drawable/ic_sold_check"
+                app:iconSize="16dp"
+                app:iconTint="@color/jewells_gold"
+                app:strokeColor="@color/jewells_card_stroke" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/stock_scan_search_btn"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="40dp"
+                android:paddingHorizontal="12dp"
+                android:text="@string/bill_gen_btn_scan"
+                android:textColor="?attr/colorOnSecondary"
+                android:textSize="12sp"
+                app:backgroundTint="?attr/colorSecondary"
+                app:cornerRadius="16dp"
+                app:icon="@drawable/ic_camera"
+                app:iconSize="16dp"
+                app:iconTint="?attr/colorOnSecondary" />
+        </LinearLayout>
+
+        <!-- Frosted Inventory Summary Strip -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Jewells.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginBottom="10dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="12dp">
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="12dp">
 
-                <!-- Summary Row -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:paddingBottom="8dp">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/stock_summary_title"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
-                        android:textColor="@color/white" />
+                    android:orientation="horizontal">
 
                     <TextView
                         android:id="@+id/stock_total_count"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="0"
-                        android:textColor="@color/white"
-                        android:textStyle="bold" />
+                        android:fontFeatureSettings="tnum"
+                        android:textColor="@color/jewells_on_surface"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        tools:text="0" />
+
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="14dp"
                         android:text="@string/stock_label_total"
-                        android:textColor="#B0C4DE"
-                        android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
-                        android:layout_marginEnd="8dp"/>
+                        android:textColor="@color/jewells_on_surface_variant"
+                        android:textSize="11.5sp" />
 
                     <TextView
                         android:id="@+id/stock_available_count"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="0"
-                        android:textColor="@color/jewells_gold_light"
-                        android:textStyle="bold" />
+                        android:fontFeatureSettings="tnum"
+                        android:textColor="@color/jewells_gold"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        tools:text="0" />
+
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="14dp"
                         android:text="@string/stock_label_in"
-                        android:textColor="#B0C4DE"
-                        android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
-                        android:layout_marginEnd="8dp"/>
+                        android:textColor="@color/jewells_on_surface_variant"
+                        android:textSize="11.5sp" />
 
                     <TextView
                         android:id="@+id/stock_sold_count"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="0"
-                        android:textColor="#4CAF50"
-                        android:textStyle="bold" />
+                        android:fontFeatureSettings="tnum"
+                        android:textColor="@color/status_success"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        tools:text="0" />
+
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
                         android:text="@string/stock_label_sold"
-                        android:textColor="#B0C4DE"
-                        android:textAppearance="@style/TextAppearance.Material3.LabelSmall" />
+                        android:textColor="@color/jewells_on_surface_variant"
+                        android:textSize="11.5sp" />
                 </LinearLayout>
 
-                <!-- Filters -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
                     android:orientation="horizontal">
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                    <TextView
+                        android:id="@+id/stock_gold_weight"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:layout_marginEnd="4dp"
-                        app:boxBackgroundColor="#20FFFFFF"
-                        app:boxStrokeColor="@color/white"
-                        app:hintEnabled="false">
-                        <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                            android:id="@+id/stock_status_dropdown"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:inputType="none"
-                            android:paddingVertical="8dp"
-                            android:textSize="12sp"
-                            android:textColor="@color/white"
-                            android:text="@string/stock_filter_status" />
-                    </com.google.android.material.textfield.TextInputLayout>
+                        android:fontFeatureSettings="tnum"
+                        android:textColor="@color/jewells_gold"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        tools:text="Gold In-Stock: 0.000 g" />
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-                        android:layout_width="0dp"
+                    <TextView
+                        android:id="@+id/stock_silver_weight"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1.2"
-                        android:layout_marginHorizontal="4dp"
-                        app:boxBackgroundColor="#20FFFFFF"
-                        app:boxStrokeColor="@color/white"
-                        app:hintEnabled="false">
-                        <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                            android:id="@+id/stock_type_dropdown"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:inputType="none"
-                            android:paddingVertical="8dp"
-                            android:textSize="12sp"
-                            android:textColor="@color/white"
-                            android:text="@string/stock_filter_types" />
-                    </com.google.android.material.textfield.TextInputLayout>
-
-                    <com.google.android.material.textfield.TextInputLayout
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1.3"
-                        android:layout_marginStart="4dp"
-                        app:boxBackgroundColor="#20FFFFFF"
-                        app:boxStrokeColor="@color/white"
-                        app:hintEnabled="false">
-                        <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                            android:id="@+id/stock_weight_dropdown"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:inputType="none"
-                            android:paddingVertical="8dp"
-                            android:textSize="12sp"
-                            android:textColor="@color/white"
-                            android:text="@string/stock_filter_weights" />
-                    </com.google.android.material.textfield.TextInputLayout>
+                        android:fontFeatureSettings="tnum"
+                        android:textColor="@color/jewells_on_surface_variant"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        tools:text="Silver In-Stock: 0.000 g" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
+
+        <!-- Single Unified Horizontal Capsule Filter & Sort Bar -->
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipToPadding="false"
+            android:paddingHorizontal="16dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/stock_status_chip_group"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_stock_all"
+                        style="@style/Widget.Jewells.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="@string/stock_filter_all" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_stock_available"
+                        style="@style/Widget.Jewells.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/stock_filter_in_stock" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_stock_sold"
+                        style="@style/Widget.Jewells.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/stock_label_sold" />
+                </com.google.android.material.chip.ChipGroup>
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_stock_metal"
+                    style="@style/Widget.Jewells.Chip.Assist"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    tools:text="Metal: All ▾" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_stock_weight"
+                    style="@style/Widget.Jewells.Chip.Assist"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    tools:text="Weight: All ▾" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_stock_sort"
+                    style="@style/Widget.Jewells.Chip.Assist"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    tools:text="Sort: Default ▾" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <TextView
+            android:id="@+id/stock_filtered_summary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="6dp"
+            tools:text="Showing 0 items • 0.000 g"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="12sp" />
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -167,8 +269,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingHorizontal="8dp"
-                android:paddingBottom="80dp"
+                android:paddingHorizontal="12dp"
+                android:paddingBottom="84dp"
                 tools:listitem="@layout/item_layout_recyclerview" />
 
             <include
@@ -187,10 +289,10 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_margin="20dp"
+        android:contentDescription="@string/stock_add_item"
         android:src="@drawable/ic_add"
-        android:contentDescription="Add New Stock"
         app:backgroundTint="?attr/colorSecondary"
-        app:tint="@android:color/white"
-        app:elevation="6dp" />
+        app:elevation="4dp"
+        app:tint="?attr/colorOnSecondary" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

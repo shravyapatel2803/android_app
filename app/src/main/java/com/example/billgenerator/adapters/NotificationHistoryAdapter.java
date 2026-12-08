@@ -40,9 +40,18 @@ public class NotificationHistoryAdapter extends RecyclerView.Adapter<Notificatio
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         NotificationHistoryItem item = items.get(position);
-        holder.customerText.setText(item.customerName + " (Bill #" + item.billId + ")");
+        holder.customerText.setText(holder.itemView.getContext().getString(R.string.notif_customer_bill_fmt, item.customerName, item.billId));
         holder.messageText.setText(item.message);
-        holder.metaText.setText("Due: " + safe(item.notifiedDate) + " • Logged: " + safe(item.createdAt));
+        holder.metaText.setText(holder.itemView.getContext().getString(R.string.notif_meta_fmt, safe(item.notifiedDate), safe(item.createdAt)));
+
+        if (holder.typeBadge != null) {
+            boolean isPdc = "PDC_DUE".equalsIgnoreCase(item.type);
+            holder.typeBadge.setText(isPdc ? R.string.notif_pdc_badge : R.string.notif_debt_badge);
+            holder.typeBadge.setBackgroundResource(isPdc ? R.drawable.bg_badge_gold : R.drawable.bg_badge_navy);
+            holder.typeBadge.setTextColor(androidx.core.content.ContextCompat.getColor(
+                    holder.itemView.getContext(),
+                    isPdc ? R.color.jewells_on_gold_container : R.color.jewells_on_navy_container));
+        }
 
         holder.itemView.setOnClickListener(v -> {
             if (listener != null) {
@@ -62,12 +71,14 @@ public class NotificationHistoryAdapter extends RecyclerView.Adapter<Notificatio
 
     static class ViewHolder extends RecyclerView.ViewHolder {
         TextView customerText;
+        TextView typeBadge;
         TextView messageText;
         TextView metaText;
 
         ViewHolder(@NonNull View itemView) {
             super(itemView);
             customerText = itemView.findViewById(R.id.item_notification_customer);
+            typeBadge = itemView.findViewById(R.id.item_notification_type_badge);
             messageText = itemView.findViewById(R.id.item_notification_message);
             metaText = itemView.findViewById(R.id.item_notification_meta);
         }

@@ -2,6 +2,7 @@ package com.example.billgenerator.utils;
 
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.net.Uri;
 
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.MultiFormatWriter;
@@ -12,15 +13,15 @@ public class QrCodeGenerator {
 
     public static Bitmap generateUpiQrCode(String upiId, String name, String amount, String note) {
         // UPI URL format: upi://pay?pa=upiId&pn=name&am=amount&tn=note&cu=INR
-        StringBuilder uri = new StringBuilder("upi://pay?pa=").append(upiId);
+        StringBuilder uri = new StringBuilder("upi://pay?pa=").append(Uri.encode(upiId == null ? "" : upiId.trim()));
         if (name != null && !name.isEmpty()) {
-            uri.append("&pn=").append(UriEncoder.encode(name));
+            uri.append("&pn=").append(Uri.encode(name));
         }
         if (amount != null && !amount.isEmpty()) {
-            uri.append("&am=").append(amount);
+            uri.append("&am=").append(Uri.encode(amount));
         }
         if (note != null && !note.isEmpty()) {
-            uri.append("&tn=").append(UriEncoder.encode(note));
+            uri.append("&tn=").append(Uri.encode(note));
         }
         uri.append("&cu=INR");
 
@@ -43,13 +44,6 @@ public class QrCodeGenerator {
         } catch (WriterException e) {
             e.printStackTrace();
             return null;
-        }
-    }
-
-    private static class UriEncoder {
-        public static String encode(String text) {
-            if (text == null) return "";
-            return text.replace(" ", "%20");
         }
     }
 }

@@ -1,40 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Jewells Manager — Premium Navy & Gold palette -->
-    <!-- Dark Mode -->
-    <color name="jewells_navy">#081425</color>
-    <color name="jewells_navy_light">#17344D</color>
-    <color name="jewells_navy_container">#17344D</color>
-    <color name="jewells_on_navy_container">#D8E9F9</color>
+    <!-- Jewells Manager — Pure Black OLED & Smoked Obsidian Glassmorphism (Dark Mode) -->
+    <color name="jewells_navy">#121216</color>
+    <color name="jewells_navy_light">#A4B0C0</color>
+    <color name="jewells_navy_container">#1E1D19</color>
+    <color name="jewells_on_navy_container">#EFE4C8</color>
 
-    <color name="jewells_gold">#E0B360</color>
-    <color name="jewells_gold_light">#F0C878</color>
-    <color name="jewells_gold_container">#4A360E</color>
-    <color name="jewells_on_gold_container">#FFEBC4</color>
+    <color name="jewells_gold">#E2B857</color>
+    <color name="jewells_gold_light">#F2D384</color>
+    <color name="jewells_gold_container">#2B210E</color>
+    <color name="jewells_on_gold_container">#F8E3AA</color>
 
-    <color name="jewells_surface">#161D25</color>
-    <color name="jewells_surface_variant">#24303C</color>
-    <color name="jewells_on_surface">#E7EEF6</color>
-    <color name="jewells_on_surface_variant">#B7C2CD</color>
-    <color name="jewells_outline">#526273</color>
+    <!-- Pure Black Canvas + True Translucent Smoked Obsidian Glass -->
+    <color name="jewells_surface">#000000</color>
+    <color name="jewells_card_bg">#6E16161C</color>
+    <color name="jewells_card_stroke">#2BFFFFFF</color>
+    <color name="jewells_pill_bg">#18FFFFFF</color>
+    <color name="jewells_surface_variant">#16161B</color>
+    <color name="jewells_on_surface">#F4F4F6</color>
+    <color name="jewells_on_surface_variant">#A4A4B0</color>
+    <color name="jewells_outline">#383842</color>
+    <color name="jewells_drawer_bg">#FC0B0B10</color>
 
-    <color name="jewells_gradient_start">#0F141A</color>
-    <color name="jewells_gradient_center">#121922</color>
-    <color name="jewells_gradient_end">#161D25</color>
+    <!-- Frosted Summary & Floating Dock Glass Tokens (Dark Mode = Smoked Obsidian) -->
+    <color name="jewells_hero_bg">#AA14141A</color>
+    <color name="jewells_hero_stroke">#38FFFFFF</color>
+    <color name="jewells_hero_title">#F5F5F7</color>
+    <color name="jewells_hero_subtitle">#A0A0AC</color>
+    <color name="jewells_hero_accent">#F2D384</color>
+    <color name="jewells_hero_success">#4ADE80</color>
+    <color name="jewells_hero_error">#FF7480</color>
+
+    <color name="jewells_gradient_start">#000000</color>
+    <color name="jewells_gradient_center">#040406</color>
+    <color name="jewells_gradient_end">#120D05</color>
 
     <!-- Semantic Colors (Dark) -->
-    <color name="status_error">#CF6679</color>
-    <color name="status_success">#81C784</color>
-    <color name="status_warning">#FFD54F</color>
+    <color name="status_error">#FF6B7A</color>
+    <color name="status_success">#4ADE80</color>
+    <color name="status_warning">#FBBF24</color>
 
     <!-- Material Design Theme Mapping (Dark) -->
-    <color name="md_theme_primary">#6FA8DC</color>
-    <color name="md_theme_onPrimary">#003258</color>
+    <color name="md_theme_primary">#F0CA75</color>
+    <color name="md_theme_onPrimary">#1A1200</color>
     <color name="md_theme_primaryContainer">@color/jewells_navy_container</color>
     <color name="md_theme_onPrimaryContainer">@color/jewells_on_navy_container</color>
 
     <color name="md_theme_secondary">@color/jewells_gold</color>
-    <color name="md_theme_onSecondary">#442B00</color>
+    <color name="md_theme_onSecondary">#1A1200</color>
     <color name="md_theme_secondaryContainer">@color/jewells_gold_container</color>
     <color name="md_theme_onSecondaryContainer">@color/jewells_on_gold_container</color>
 

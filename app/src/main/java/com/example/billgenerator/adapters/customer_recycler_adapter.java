@@ -29,10 +29,11 @@ public class customer_recycler_adapter extends RecyclerView.Adapter<customer_rec
     ArrayList<customer_recycler_model> arrayList;
     ArrayList<customer_recycler_model> arrayListFull;
     Context context;
-    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN")); // Currency formatter
-    private static final String TAG = "CustomerAdapter"; // For logging
+    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
+    private static final String TAG = "CustomerAdapter";
+    private boolean privacyMode = false;
 
-    private CustomerDetailsFragment fragment;
+    private final CustomerDetailsFragment fragment;
 
     public customer_recycler_adapter(Context context, ArrayList<customer_recycler_model> arrayList, CustomerDetailsFragment fragment) {
         this.context = context;
@@ -42,10 +43,13 @@ public class customer_recycler_adapter extends RecyclerView.Adapter<customer_rec
         Log.d(TAG, "Adapter created with " + arrayList.size() + " items.");
     }
 
+    public void setPrivacyMode(boolean privacyMode) {
+        this.privacyMode = privacyMode;
+    }
+
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        Log.d(TAG, "onCreateViewHolder called");
         View view = LayoutInflater.from(context).inflate(R.layout.customer_layout_recyclerview, parent, false);
         return new ViewHolder(view);
     }
@@ -53,11 +57,22 @@ public class customer_recycler_adapter extends RecyclerView.Adapter<customer_rec
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         customer_recycler_model model = arrayList.get(position);
-        Log.d(TAG, "Binding view holder for position " + position + ", Customer: " + model.name);
 
         holder.customerName.setText(model.name);
         holder.customerPhone.setText(model.phone);
         holder.customerVillage.setText(model.village);
+
+        if (model.debt > 0.001) {
+            holder.customerDebt.setText(privacyMode ? context.getString(R.string.cust_debt_masked) : context.getString(R.string.cust_debt_fmt, currencyFormat.format(model.debt)));
+            holder.customerDebt.setTextColor(ContextCompat.getColor(context, R.color.status_error));
+            holder.customerDebt.setVisibility(View.VISIBLE);
+        } else if (model.debt < -0.001) {
+            holder.customerDebt.setText(privacyMode ? context.getString(R.string.cust_credit_masked) : context.getString(R.string.cust_credit_fmt, currencyFormat.format(Math.abs(model.debt))));
+            holder.customerDebt.setTextColor(ContextCompat.getColor(context, R.color.status_success));
+            holder.customerDebt.setVisibility(View.VISIBLE);
+        } else {
+            holder.customerDebt.setVisibility(View.GONE);
+        }
 
         holder.itemView.setOnClickListener(v -> {
             if (fragment != null) {
@@ -65,58 +80,35 @@ public class customer_recycler_adapter extends RecyclerView.Adapter<customer_rec
             }
         });
 
-        if (model.debt > 0.001) {
-            holder.customerDebt.setText(String.format("Debt: %s", currencyFormat.format(model.debt)));
-            holder.customerDebt.setTextColor(ContextCompat.getColor(context, android.R.color.holo_red_dark));
-            holder.customerDebt.setVisibility(View.VISIBLE);
-        } else if (model.debt < -0.001) {
-            holder.customerDebt.setText(String.format("Credit: %s", currencyFormat.format(Math.abs(model.debt))));
-            holder.customerDebt.setTextColor(ContextCompat.getColor(context, R.color.teal_primary));
-            holder.customerDebt.setVisibility(View.VISIBLE);
-        }
-        else {
-            holder.customerDebt.setVisibility(View.GONE);
-        }
-
-        holder.itemView.setOnClickListener(v -> {
-            Log.d(TAG, "Item clicked for editing: " + model.name);
-            if (fragment != null) {
-                fragment.showEditCustomerDialog(model);
-            } else {
-                Log.e(TAG, "Fragment reference is null, cannot show edit dialog.");
-            }
-        });
-
-
         holder.itemView.setOnLongClickListener(v -> {
-    Log.d(TAG, "Item long-clicked for deletion: " + model.name);
-    new AlertDialog.Builder(context)
-            .setTitle("Delete Customer")
-            .setMessage("Are you sure you want to delete " + model.name + "?\n(This action cannot be undone)")
-            .setIcon(android.R.drawable.ic_dialog_alert)
-            .setPositiveButton("Yes", (dialog, which) -> {
-                int currentPosition = holder.getBindingAdapterPosition();
-                if (currentPosition != RecyclerView.NO_POSITION) {
-                    Log.w(TAG, "Deleting customer: " + arrayList.get(currentPosition).name);
-                    databaseSystem db = new databaseSystem(context);
-                    boolean isDeleted = db.deleteCustomer(arrayList.get(currentPosition).id);
+            new AlertDialog.Builder(context)
+                    .setTitle(R.string.cust_delete_title)
+                    .setMessage(context.getString(R.string.cust_delete_msg, model.name))
+                    .setIcon(android.R.drawable.ic_dialog_alert)
+                    .setPositiveButton(R.string.action_yes, (dialog, which) -> {
+                        int currentPosition = holder.getBindingAdapterPosition();
+                        if (currentPosition != RecyclerView.NO_POSITION) {
+                            customer_recycler_model target = arrayList.get(currentPosition);
+                            databaseSystem db = new databaseSystem(context);
+                            boolean isDeleted = db.deleteCustomer(target.id);
 
-                    if (isDeleted) {
-                        arrayListFull.remove(arrayList.get(currentPosition));
-                        arrayList.remove(currentPosition);
-                        notifyItemRemoved(currentPosition);
-                        Toast.makeText(context, "Customer deleted", Toast.LENGTH_SHORT).show();
-                    } else {
-                        Toast.makeText(context, "Cannot delete customer with existing bills.", Toast.LENGTH_LONG).show();
-                    }
-                } else {
-                    Log.w(TAG, "Could not get adapter position for deletion.");
-                }
-            })
-            .setNegativeButton("No", (dialog, which) -> Log.d(TAG, "Deletion cancelled for: " + model.name))
-            .show();
-    return true;
-});
+                            if (isDeleted) {
+                                arrayListFull.remove(target);
+                                arrayList.remove(currentPosition);
+                                notifyItemRemoved(currentPosition);
+                                Toast.makeText(context, R.string.toast_customer_deleted, Toast.LENGTH_SHORT).show();
+                                if (fragment != null) {
+                                    fragment.onCustomerDeleted(target.id);
+                                }
+                            } else {
+                                Toast.makeText(context, R.string.toast_customer_delete_has_bills, Toast.LENGTH_LONG).show();
+                            }
+                        }
+                    })
+                    .setNegativeButton(R.string.action_no, null)
+                    .show();
+            return true;
+        });
     }
 
     @Override
@@ -139,8 +131,8 @@ public class customer_recycler_adapter extends RecyclerView.Adapter<customer_rec
                 String filterPattern = constraint.toString().toLowerCase().trim();
                 for (customer_recycler_model item : arrayListFull) {
                     if (item.name.toLowerCase().contains(filterPattern) ||
-                        item.phone.toLowerCase().contains(filterPattern) ||
-                        item.village.toLowerCase().contains(filterPattern)) {
+                            item.phone.toLowerCase().contains(filterPattern) ||
+                            item.village.toLowerCase().contains(filterPattern)) {
                         filteredList.add(item);
                     }
                 }
@@ -151,9 +143,10 @@ public class customer_recycler_adapter extends RecyclerView.Adapter<customer_rec
         }
 
         @Override
+        @SuppressWarnings("unchecked")
         protected void publishResults(CharSequence constraint, FilterResults results) {
             arrayList.clear();
-            arrayList.addAll((List) results.values);
+            arrayList.addAll((List<customer_recycler_model>) results.values);
             notifyDataSetChanged();
         }
     };
@@ -162,7 +155,7 @@ public class customer_recycler_adapter extends RecyclerView.Adapter<customer_rec
         TextView customerName;
         TextView customerPhone;
         TextView customerVillage;
-        TextView customerDebt; 
+        TextView customerDebt;
 
         public ViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -174,7 +167,6 @@ public class customer_recycler_adapter extends RecyclerView.Adapter<customer_rec
     }
 
     public void updateList(ArrayList<customer_recycler_model> newList) {
-        Log.d(TAG, "Updating adapter list with " + newList.size() + " items.");
         this.arrayList = newList;
         this.arrayListFull = new ArrayList<>(newList);
         notifyDataSetChanged();

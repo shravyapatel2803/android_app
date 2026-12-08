@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="200dp"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -33,7 +34,7 @@
                 android:id="@+id/kyc_customer_name"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Customer Name"
+                tools:text="Customer Name"
                 android:textSize="14sp"
                 android:textStyle="bold"
                 android:maxLines="1"
@@ -44,7 +45,7 @@
                 android:id="@+id/kyc_customer_phone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="9876543210"
+                tools:text="9876543210"
                 android:textSize="12sp"
                 android:textColor="?attr/colorOnSurfaceVariant"/>
         </LinearLayout>

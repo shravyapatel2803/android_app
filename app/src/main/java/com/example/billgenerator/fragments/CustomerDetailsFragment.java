@@ -2,7 +2,9 @@ package com.example.billgenerator.fragments;
 
 import android.app.Dialog;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -12,6 +14,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -23,36 +27,50 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
-import androidx.core.view.MenuProvider;
-import androidx.lifecycle.Lifecycle;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SearchView;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
+import androidx.core.view.MenuProvider;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.Lifecycle;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.example.billgenerator.R;
 import com.example.billgenerator.MainActivity;
+import com.example.billgenerator.R;
 import com.example.billgenerator.adapters.customer_recycler_adapter;
 import com.example.billgenerator.database.databaseSystem;
 import com.example.billgenerator.databinding.FragmentCustomerDetailsBinding;
-import com.example.billgenerator.models.customer_recycler_model; 
+import com.example.billgenerator.models.customer_recycler_model;
 import com.example.billgenerator.ui.UiAnimationHelper;
+import com.example.billgenerator.utils.ClipboardPhoneHelper;
+import com.example.billgenerator.utils.CustomerDuplicateFinder;
+import com.example.billgenerator.utils.OcrTextParser;
+import com.example.billgenerator.utils.SmartOcrHelper;
+import com.google.android.material.button.MaterialButton;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.text.NumberFormat; 
+import java.nio.charset.StandardCharsets;
+import java.text.NumberFormat;
+import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
-
 
 public class CustomerDetailsFragment extends Fragment {
 
@@ -65,24 +83,60 @@ public class CustomerDetailsFragment extends Fragment {
 
     private FragmentCustomerDetailsBinding binding;
     private customer_recycler_adapter adapter;
-    private ArrayList<customer_recycler_model> customerList = new ArrayList<>();
+    private final ArrayList<customer_recycler_model> customerList = new ArrayList<>();
+    private final ArrayList<customer_recycler_model> filteredList = new ArrayList<>();
     private databaseSystem dbHelper;
-    private static final String TAG = "CustomerDetailsFrag"; 
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private static final String TAG = "CustomerDetailsFrag";
     private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
     private CustomerBalanceFilter selectedBalanceFilter = CustomerBalanceFilter.ALL;
+    private int selectedSortIndex = 0; // 0=Name A-Z, 1=Highest Debt, 2=Highest Credit
     private String searchQuery = "";
+    private boolean privacyMode = false;
 
+    private ActivityResultLauncher<String> ocrCameraPermLauncher;
+    private ActivityResultLauncher<Uri> ocrCameraLauncher;
+    private ActivityResultLauncher<String> ocrGalleryLauncher;
+    private SmartOcrHelper.TempCapture pendingOcrCapture;
+    private java.util.function.Consumer<OcrTextParser.CustomerScanResult> pendingOcrConsumer;
+
+    private String[] getSortOptions() {
+        return new String[]{
+                getString(R.string.cust_sort_name_az),
+                getString(R.string.cust_sort_highest_debt),
+                getString(R.string.cust_sort_highest_credit)
+        };
+    }
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        Log.d(TAG, "onCreate called");
+        ocrCameraPermLauncher = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+            if (granted && isAdded()) {
+                launchCameraOcr();
+            } else if (isAdded() && getContext() != null) {
+                Toast.makeText(getContext(), R.string.toast_camera_perm_generic, Toast.LENGTH_SHORT).show();
+            }
+        });
+        ocrCameraLauncher = registerForActivityResult(new ActivityResultContracts.TakePicture(), success -> {
+            SmartOcrHelper.TempCapture cap = pendingOcrCapture;
+            pendingOcrCapture = null;
+            if (success && cap != null && isAdded() && getContext() != null) {
+                runCustomerOcr(cap.uri, cap.file);
+            } else if (cap != null) {
+                SmartOcrHelper.deleteTempFile(cap.file);
+            }
+        });
+        ocrGalleryLauncher = registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
+            if (uri != null && isAdded() && getContext() != null) {
+                runCustomerOcr(uri, null);
+            }
+        });
     }
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        Log.d(TAG, "onCreateView called");
         binding = FragmentCustomerDetailsBinding.inflate(inflater, container, false);
         return binding.getRoot();
     }
@@ -90,13 +144,13 @@ public class CustomerDetailsFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        mainHandler.removeCallbacksAndMessages(null);
         binding = null;
     }
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        Log.d(TAG, "onViewCreated called");
 
         requireActivity().addMenuProvider(new MenuProvider() {
             @Override
@@ -105,6 +159,7 @@ public class CustomerDetailsFragment extends Fragment {
                 MenuItem searchItem = menu.findItem(R.id.action_search);
                 SearchView searchView = (SearchView) searchItem.getActionView();
                 if (searchView != null) {
+                    searchView.setQueryHint(getString(R.string.cust_search_long_hint));
                     searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
                         @Override
                         public boolean onQueryTextSubmit(String query) {
@@ -117,7 +172,7 @@ public class CustomerDetailsFragment extends Fragment {
                         public boolean onQueryTextChange(String newText) {
                             searchQuery = newText == null ? "" : newText;
                             applyCustomerFilters();
-                            return false;
+                            return true;
                         }
                     });
                 }
@@ -125,8 +180,15 @@ public class CustomerDetailsFragment extends Fragment {
 
             @Override
             public boolean onMenuItemSelected(@NonNull MenuItem menuItem) {
-                if (menuItem.getItemId() == R.id.action_generate_pdf) {
+                int id = menuItem.getItemId();
+                if (id == R.id.action_generate_pdf) {
                     generateCustomersPdf();
+                    return true;
+                } else if (id == R.id.action_merge_duplicates) {
+                    showMergeDuplicatesDialog();
+                    return true;
+                } else if (id == R.id.action_export_csv) {
+                    exportCustomersCsv();
                     return true;
                 }
                 return false;
@@ -135,19 +197,19 @@ public class CustomerDetailsFragment extends Fragment {
 
         dbHelper = new databaseSystem(getContext());
 
-        // Customize empty state using helper
         UiAnimationHelper.configureEmptyState(
                 binding.emptyViewInclude.getRoot(),
-                R.drawable.ic_empty_bills, // Using existing drawable
-                "No Customers Found",
-                "Try adjusting your search or filters to find what you're looking for.",
-                "Add Customer",
+                R.drawable.ic_empty_bills,
+                getString(R.string.cust_empty_state_title),
+                getString(R.string.cust_empty_state_msg),
+                getString(R.string.cust_add_new),
                 this::showAddCustomerDialog
         );
 
-        setupFilterChips(view);
+        setupFilterChips();
+        setupSortDropdown();
+        binding.btnReviewDuplicates.setOnClickListener(v -> showMergeDuplicatesDialog());
 
-        // Dynamic column count for tablets
         boolean isTablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
         if (isTablet) {
             binding.customerDetailRecyclerView.setLayoutManager(new androidx.recyclerview.widget.GridLayoutManager(getContext(), 2));
@@ -155,20 +217,97 @@ public class CustomerDetailsFragment extends Fragment {
             binding.customerDetailRecyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
         }
 
-        adapter = new customer_recycler_adapter(requireContext(), customerList, this);
+        adapter = new customer_recycler_adapter(requireContext(), filteredList, this);
         binding.customerDetailRecyclerView.setAdapter(adapter);
 
         loadCustomersFromDB();
-        openCustomerFromNotificationIfRequested();
 
-        binding.fabAddCustomer.setOnClickListener(v -> {
-            Log.d(TAG, "FAB clicked - showing Add Customer dialog");
-            showAddCustomerDialog();
-        });
-        Log.d(TAG, "View setup complete");
+        binding.fabAddCustomer.setOnClickListener(v -> showAddCustomerDialog());
     }
 
-    private void setupFilterChips(View view) {
+    private void checkClipboardPhoneBanner() {
+        if (binding == null || getContext() == null || !isAdded()) return;
+        String copiedPhone = ClipboardPhoneHelper.getCopiedPhoneIfAny(requireContext());
+        if (copiedPhone.isEmpty()) {
+            binding.customerClipboardBanner.setVisibility(View.GONE);
+            return;
+        }
+        binding.customerClipboardBanner.setVisibility(View.VISIBLE);
+        binding.customerClipboardBannerText.setText(getString(R.string.clipboard_cust_lookup_fmt, copiedPhone));
+        binding.btnClipboardLookup.setOnClickListener(v -> {
+            customer_recycler_model match = null;
+            for (customer_recycler_model c : customerList) {
+                String norm = CustomerDuplicateFinder.normalizeIndianPhoneDisplay(c.phone);
+                if (copiedPhone.equals(norm)) {
+                    match = c;
+                    break;
+                }
+            }
+            if (match != null) {
+                showTransactionTimeline(match);
+            } else {
+                showAddCustomerDialog(copiedPhone);
+            }
+        });
+    }
+
+    private void startCustomerOcrScan(java.util.function.Consumer<OcrTextParser.CustomerScanResult> consumer) {
+        pendingOcrConsumer = consumer;
+        String[] opts = new String[]{
+                getString(R.string.ocr_source_camera),
+                getString(R.string.ocr_source_gallery)
+        };
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.ocr_source_title)
+                .setItems(opts, (d, which) -> {
+                    if (which == 0) {
+                        if (ContextCompat.checkSelfPermission(requireContext(), android.Manifest.permission.CAMERA)
+                                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            launchCameraOcr();
+                        } else {
+                            ocrCameraPermLauncher.launch(android.Manifest.permission.CAMERA);
+                        }
+                    } else {
+                        ocrGalleryLauncher.launch("image/*");
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void launchCameraOcr() {
+        if (getContext() == null) return;
+        SmartOcrHelper.TempCapture cap = SmartOcrHelper.createTempOcrImage(requireContext());
+        if (cap == null) {
+            Toast.makeText(getContext(), R.string.toast_camera_open_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        pendingOcrCapture = cap;
+        ocrCameraLauncher.launch(cap.uri);
+    }
+
+    private void runCustomerOcr(@NonNull Uri uri, @Nullable File tempFile) {
+        if (getContext() == null) return;
+        Toast.makeText(getContext(), R.string.ocr_scanning, Toast.LENGTH_SHORT).show();
+        SmartOcrHelper.recognizeTextFromUri(requireContext(), uri, tempFile, (text, error) -> {
+            if (!isAdded() || getContext() == null) return;
+            if (error != null) {
+                Toast.makeText(getContext(), getString(R.string.ocr_failed_fmt, error), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            OcrTextParser.CustomerScanResult res = OcrTextParser.parseCustomerCard(text);
+            if (res.isEmpty()) {
+                Toast.makeText(getContext(), R.string.ocr_no_text_found, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (pendingOcrConsumer != null) {
+                pendingOcrConsumer.accept(res);
+                Toast.makeText(getContext(), R.string.ocr_customer_filled, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void setupFilterChips() {
         binding.customerFilterGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds == null || checkedIds.isEmpty()) {
                 selectedBalanceFilter = CustomerBalanceFilter.ALL;
@@ -188,46 +327,92 @@ public class CustomerDetailsFragment extends Fragment {
         });
     }
 
-    private void loadCustomersFromDB() {
-        Log.d(TAG, "Loading customers from DB...");
-        customerList.clear();
-        double totalDebt = 0;
-        Cursor cursor = dbHelper.fetchCustomers();
-        if (cursor != null) {
-            Log.d(TAG, "Cursor has " + cursor.getCount() + " rows.");
-            try {
-                int idIndex = cursor.getColumnIndexOrThrow("id");
-                int nameIndex = cursor.getColumnIndexOrThrow("name");
-                int phoneIndex = cursor.getColumnIndexOrThrow("phone");
-                int villageIndex = cursor.getColumnIndexOrThrow("village");
-                int debtIndex = cursor.getColumnIndexOrThrow("debt");
+    private void setupSortDropdown() {
+        String[] options = getSortOptions();
+        binding.chipCustomerSort.setText(options[selectedSortIndex] + " ▾");
+        binding.chipCustomerSort.setOnClickListener(v -> {
+            String[] currentOptions = getSortOptions();
+            android.widget.PopupMenu popup = new android.widget.PopupMenu(requireContext(), v);
+            for (int i = 0; i < currentOptions.length; i++) {
+                popup.getMenu().add(0, i, i, currentOptions[i]);
+            }
+            popup.setOnMenuItemClickListener(item -> {
+                selectedSortIndex = item.getItemId();
+                binding.chipCustomerSort.setText(currentOptions[selectedSortIndex] + " ▾");
+                applyCustomerFilters();
+                return true;
+            });
+            popup.show();
+        });
+    }
 
-                while (cursor.moveToNext()) {
-                    int id = cursor.getInt(idIndex);
-                    String name = cursor.getString(nameIndex);
-                    String phone = cursor.getString(phoneIndex);
-                    String village = cursor.getString(villageIndex);
-                    double debt = cursor.getDouble(debtIndex);
-                    
-                    totalDebt += debt;
-                    customerList.add(new customer_recycler_model(id, name, phone, village, debt));
-                    Log.v(TAG, "Loaded: ID=" + id + ", Name=" + name + ", Debt=" + debt);
+    public void onCustomerDeleted(int deletedCustomerId) {
+        for (int i = 0; i < customerList.size(); i++) {
+            if (customerList.get(i).id == deletedCustomerId) {
+                customerList.remove(i);
+                break;
+            }
+        }
+        applyCustomerFilters();
+    }
+
+    private void loadCustomersFromDB() {
+        SharedPreferences sp = requireContext().getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
+        privacyMode = sp.getBoolean("enable_privacy_mode", false);
+        if (adapter != null) {
+            adapter.setPrivacyMode(privacyMode);
+        }
+
+        databaseSystem.databaseExecutor.execute(() -> {
+            ArrayList<customer_recycler_model> loaded = new ArrayList<>();
+            try (Cursor cursor = dbHelper.fetchCustomers()) {
+                if (cursor != null) {
+                    int idIndex = cursor.getColumnIndexOrThrow("id");
+                    int nameIndex = cursor.getColumnIndexOrThrow("name");
+                    int phoneIndex = cursor.getColumnIndexOrThrow("phone");
+                    int villageIndex = cursor.getColumnIndexOrThrow("village");
+                    int debtIndex = cursor.getColumnIndexOrThrow("debt");
+
+                    while (cursor.moveToNext()) {
+                        loaded.add(new customer_recycler_model(
+                                cursor.getInt(idIndex),
+                                cursor.getString(nameIndex),
+                                cursor.getString(phoneIndex),
+                                cursor.getString(villageIndex),
+                                cursor.getDouble(debtIndex)
+                        ));
+                    }
                 }
             } catch (Exception e) {
-                Log.e(TAG, "Error reading customer data from cursor: " + e.getMessage());
-            } finally {
-                cursor.close();
+                Log.e(TAG, "Error loading customers", e);
             }
+
+            List<CustomerDuplicateFinder.CustomerCandidate> cleanupCandidates = dbHelper.fetchCustomerCandidatesForCleanup();
+            int duplicateGroupCount = CustomerDuplicateFinder.findDuplicates(cleanupCandidates).size();
+
+            mainHandler.post(() -> {
+                if (!isAdded() || binding == null || getContext() == null) return;
+                customerList.clear();
+                customerList.addAll(loaded);
+                applyCustomerFilters();
+                updateDuplicateBanner(duplicateGroupCount);
+                openCustomerFromNotificationIfRequested();
+            });
+        });
+    }
+
+    private void updateDuplicateBanner(int duplicateGroupCount) {
+        if (binding == null || !isAdded()) return;
+        if (duplicateGroupCount <= 0) {
+            binding.customerDuplicatesBanner.setVisibility(View.GONE);
         } else {
-            Log.w(TAG, "fetchCustomers returned a null cursor.");
+            binding.customerDuplicatesBanner.setVisibility(View.VISIBLE);
+            binding.customerDuplicatesBannerText.setText(
+                    duplicateGroupCount == 1
+                            ? getString(R.string.cust_dup_banner_one)
+                            : getString(R.string.cust_dup_banner_many_fmt, duplicateGroupCount)
+            );
         }
-
-        if (binding != null) {
-            binding.customerTotalCount.setText(String.valueOf(customerList.size()));
-            binding.customerTotalDebt.setText(currencyFormat.format(totalDebt));
-        }
-
-        applyCustomerFilters();
     }
 
     private void applyCustomerFilters() {
@@ -239,13 +424,11 @@ public class CustomerDetailsFragment extends Fragment {
 
         for (customer_recycler_model customer : customerList) {
             boolean matchesSearch = search.isEmpty()
-                    || customer.name.toLowerCase(Locale.getDefault()).contains(search)
-                    || customer.phone.toLowerCase(Locale.getDefault()).contains(search)
-                    || customer.village.toLowerCase(Locale.getDefault()).contains(search);
+                    || (customer.name != null && customer.name.toLowerCase(Locale.getDefault()).contains(search))
+                    || (customer.phone != null && customer.phone.toLowerCase(Locale.getDefault()).contains(search))
+                    || (customer.village != null && customer.village.toLowerCase(Locale.getDefault()).contains(search));
 
-            if (!matchesSearch) {
-                continue;
-            }
+            if (!matchesSearch) continue;
 
             boolean matchesBalance;
             switch (selectedBalanceFilter) {
@@ -270,10 +453,30 @@ public class CustomerDetailsFragment extends Fragment {
             }
         }
 
-        binding.customerTotalCount.setText(String.valueOf(filtered.size()));
-        binding.customerTotalDebt.setText(currencyFormat.format(totalDebt));
+        switch (selectedSortIndex) {
+            case 1: // Highest Debt First
+                filtered.sort((a, b) -> Double.compare(b.debt, a.debt));
+                break;
+            case 2: // Highest Credit First (most negative first)
+                filtered.sort((a, b) -> Double.compare(a.debt, b.debt));
+                break;
+            case 0:
+            default: // Name A-Z
+                filtered.sort((a, b) -> {
+                    String na = a.name == null ? "" : a.name;
+                    String nb = b.name == null ? "" : b.name;
+                    return na.compareToIgnoreCase(nb);
+                });
+                break;
+        }
 
-        if (filtered.isEmpty()) {
+        filteredList.clear();
+        filteredList.addAll(filtered);
+
+        binding.customerTotalCount.setText(String.valueOf(filteredList.size()));
+        binding.customerTotalDebt.setText(privacyMode ? "₹ ••••" : currencyFormat.format(totalDebt));
+
+        if (filteredList.isEmpty()) {
             binding.customerDetailRecyclerView.setVisibility(View.GONE);
             binding.emptyViewInclude.getRoot().setVisibility(View.VISIBLE);
         } else {
@@ -282,21 +485,17 @@ public class CustomerDetailsFragment extends Fragment {
         }
 
         if (adapter != null) {
-            adapter.updateList(filtered);
-            Log.d(TAG, "Adapter notified of data change. Filtered count: " + filtered.size());
+            adapter.updateList(filteredList);
         }
     }
 
     private void openCustomerFromNotificationIfRequested() {
+        if (!isAdded()) return;
         Intent intent = requireActivity().getIntent();
-        if (intent == null) {
-            return;
-        }
+        if (intent == null) return;
 
         int requestedCustomerId = intent.getIntExtra(MainActivity.EXTRA_OPEN_CUSTOMER_ID, -1);
-        if (requestedCustomerId <= 0) {
-            return;
-        }
+        if (requestedCustomerId <= 0) return;
 
         intent.removeExtra(MainActivity.EXTRA_OPEN_CUSTOMER_ID);
         intent.removeExtra(MainActivity.EXTRA_OPEN_BILL_ID);
@@ -304,65 +503,227 @@ public class CustomerDetailsFragment extends Fragment {
 
         for (customer_recycler_model customer : customerList) {
             if (customer.id == requestedCustomerId) {
-                showEditCustomerDialog(customer);
+                showTransactionTimeline(customer);
                 return;
             }
         }
 
-        Toast.makeText(getContext(), "Customer record not found", Toast.LENGTH_SHORT).show();
+        Toast.makeText(getContext(), R.string.toast_customer_not_found, Toast.LENGTH_SHORT).show();
+    }
+
+    private static class TimelineEntry {
+        final String type;
+        final int id;
+        final String date;
+        final double amount;
+        final double paid;
+        final double balance;
+        final String note;
+
+        TimelineEntry(String type, int id, String date, double amount, double paid, double balance, String note) {
+            this.type = type;
+            this.id = id;
+            this.date = date;
+            this.amount = amount;
+            this.paid = paid;
+            this.balance = balance;
+            this.note = note;
+        }
     }
 
     public void showTransactionTimeline(customer_recycler_model model) {
         final Dialog dialog = new Dialog(requireContext());
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        LinearLayout layout = new LinearLayout(requireContext());
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(32, 32, 32, 32);
-        
-        TextView title = new TextView(requireContext());
-        title.setText("Timeline: " + model.name);
-        title.setTextSize(20f);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        layout.addView(title);
+        dialog.setContentView(R.layout.dialog_customer_timeline);
+        UiAnimationHelper.applyDialogAnimations(dialog);
 
-        RecyclerView rv = new RecyclerView(requireContext());
-        rv.setLayoutManager(new LinearLayoutManager(requireContext()));
-        
-        ArrayList<String> timelineData = new ArrayList<>();
-        Cursor cursor = dbHelper.fetchAllTransactionsForCustomer(model.id);
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                String type = cursor.getString(0);
-                String date = cursor.getString(2);
-                double amt = cursor.getDouble(3);
-                String note = cursor.getString(6);
-                timelineData.add(String.format("[%s] %s: ₹%.2f %s", date, type.toUpperCase(), amt, note));
-            }
-            cursor.close();
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
 
-        rv.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-            @NonNull @Override public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup p, int vt) {
-                TextView tv = new TextView(p.getContext());
-                tv.setPadding(16, 16, 16, 16);
-                return new RecyclerView.ViewHolder(tv) {};
+        TextView nameTv = dialog.findViewById(R.id.timeline_customer_name);
+        TextView metaTv = dialog.findViewById(R.id.timeline_customer_meta);
+        TextView balanceBadge = dialog.findViewById(R.id.timeline_balance_badge);
+        MaterialButton btnCall = dialog.findViewById(R.id.btn_timeline_call);
+        MaterialButton btnWhatsapp = dialog.findViewById(R.id.btn_timeline_whatsapp);
+        MaterialButton btnLedger = dialog.findViewById(R.id.btn_timeline_ledger);
+        MaterialButton btnKhataPdf = dialog.findViewById(R.id.btn_timeline_khata_pdf);
+        MaterialButton btnEdit = dialog.findViewById(R.id.btn_timeline_edit);
+        MaterialButton btnClose = dialog.findViewById(R.id.btn_timeline_close);
+        RecyclerView rv = dialog.findViewById(R.id.timeline_recycler_view);
+        TextView emptyTv = dialog.findViewById(R.id.timeline_empty_text);
+
+        nameTv.setText(model.name);
+        String meta = (model.phone != null ? model.phone : "") +
+                ((model.village != null && !model.village.trim().isEmpty()) ? " • " + model.village.trim() : "");
+        metaTv.setText(meta);
+
+        if (model.debt > 0.001) {
+            balanceBadge.setText(privacyMode ? getString(R.string.cust_debt_masked) : getString(R.string.cust_due_prefix_fmt, currencyFormat.format(model.debt)));
+            balanceBadge.setTextColor(Color.parseColor("#FF8A80"));
+        } else if (model.debt < -0.001) {
+            balanceBadge.setText(privacyMode ? getString(R.string.cust_credit_masked) : getString(R.string.cust_credit_prefix_fmt, currencyFormat.format(Math.abs(model.debt))));
+            balanceBadge.setTextColor(Color.parseColor("#81C784"));
+        } else {
+            balanceBadge.setText(R.string.cust_settled);
+            balanceBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.jewells_gold_light));
+        }
+
+        btnCall.setOnClickListener(v -> {
+            if (model.phone != null && !model.phone.trim().isEmpty()) {
+                startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + model.phone.trim())));
+            } else {
+                Toast.makeText(getContext(), R.string.toast_no_phone, Toast.LENGTH_SHORT).show();
             }
-            @Override public void onBindViewHolder(@NonNull RecyclerView.ViewHolder h, int pos) {
-                ((TextView)h.itemView).setText(timelineData.get(pos));
-            }
-            @Override public int getItemCount() { return timelineData.size(); }
         });
 
-        layout.addView(rv);
-        dialog.setContentView(layout);
+        btnWhatsapp.setOnClickListener(v -> {
+            String digits = model.phone == null ? "" : model.phone.replaceAll("[^0-9]", "");
+            if (digits.length() == 10) digits = "91" + digits;
+            if (digits.isEmpty()) {
+                Toast.makeText(getContext(), R.string.toast_no_phone, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + digits)));
+            } catch (Exception e) {
+                Toast.makeText(getContext(), R.string.toast_unable_open_whatsapp, Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        btnLedger.setOnClickListener(v -> {
+            dialog.dismiss();
+            DebtHistoryDialogFragment.newInstance(model.id, model.name)
+                    .show(getParentFragmentManager(), "debt_history_dialog");
+        });
+
+        if (btnKhataPdf != null) {
+            btnKhataPdf.setOnClickListener(v -> exportCustomerKhataPdf(model));
+        }
+
+        btnEdit.setOnClickListener(v -> {
+            dialog.dismiss();
+            showEditCustomerDialog(model);
+        });
+
+        btnClose.setOnClickListener(v -> dialog.dismiss());
+
+        ArrayList<TimelineEntry> entries = new ArrayList<>();
+        rv.setLayoutManager(new LinearLayoutManager(requireContext()));
+        RecyclerView.Adapter<RecyclerView.ViewHolder> timelineAdapter = new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            @NonNull
+            @Override
+            public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+                View row = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_customer_timeline, parent, false);
+                return new RecyclerView.ViewHolder(row) {};
+            }
+
+            @Override
+            public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+                TimelineEntry e = entries.get(position);
+                TextView typeBadge = holder.itemView.findViewById(R.id.timeline_item_type_badge);
+                TextView dateTv = holder.itemView.findViewById(R.id.timeline_item_date);
+                TextView amountTv = holder.itemView.findViewById(R.id.timeline_item_amount);
+                TextView detailsTv = holder.itemView.findViewById(R.id.timeline_item_details);
+                TextView noteTv = holder.itemView.findViewById(R.id.timeline_item_note);
+
+                boolean isBill = "bill".equalsIgnoreCase(e.type);
+                typeBadge.setText(isBill
+                        ? getString(R.string.cust_timeline_bill_id_fmt, e.id)
+                        : getString(R.string.cust_timeline_ledger_id_fmt, e.id));
+                typeBadge.setBackgroundResource(isBill ? R.drawable.bg_badge_gold : R.drawable.bg_badge_navy);
+                typeBadge.setTextColor(ContextCompat.getColor(requireContext(),
+                        isBill ? R.color.jewells_on_gold_container : R.color.jewells_on_navy_container));
+
+                dateTv.setText(formatTimelineDate(e.date));
+                amountTv.setText(privacyMode ? "₹ ••••" : currencyFormat.format(e.amount));
+                amountTv.setTextColor(ContextCompat.getColor(requireContext(),
+                        e.amount < 0 ? R.color.status_success : R.color.jewells_navy_light));
+
+                detailsTv.setText(privacyMode
+                        ? getString(R.string.cust_timeline_details_masked)
+                        : getString(R.string.cust_timeline_details_fmt,
+                                currencyFormat.format(e.paid), currencyFormat.format(e.balance)));
+
+                if (e.note != null && !e.note.trim().isEmpty()) {
+                    noteTv.setVisibility(View.VISIBLE);
+                    noteTv.setText(getString(R.string.cust_note_fmt, e.note.trim()));
+                } else {
+                    noteTv.setVisibility(View.GONE);
+                }
+            }
+
+            @Override
+            public int getItemCount() {
+                return entries.size();
+            }
+        };
+        rv.setAdapter(timelineAdapter);
+
+        databaseSystem.databaseExecutor.execute(() -> {
+            ArrayList<TimelineEntry> loaded = new ArrayList<>();
+            try (Cursor cursor = dbHelper.fetchAllTransactionsForCustomer(model.id)) {
+                if (cursor != null) {
+                    while (cursor.moveToNext()) {
+                        loaded.add(new TimelineEntry(
+                                cursor.getString(0),
+                                cursor.getInt(1),
+                                cursor.getString(2),
+                                cursor.getDouble(3),
+                                cursor.getDouble(4),
+                                cursor.getDouble(5),
+                                cursor.getString(6)
+                        ));
+                    }
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Error loading timeline", e);
+            }
+
+            mainHandler.post(() -> {
+                if (!isAdded() || getContext() == null || !dialog.isShowing()) return;
+                entries.clear();
+                entries.addAll(loaded);
+                timelineAdapter.notifyDataSetChanged();
+                if (entries.isEmpty()) {
+                    rv.setVisibility(View.GONE);
+                    emptyTv.setVisibility(View.VISIBLE);
+                } else {
+                    rv.setVisibility(View.VISIBLE);
+                    emptyTv.setVisibility(View.GONE);
+                }
+            });
+        });
+
         dialog.show();
     }
 
+    private String formatTimelineDate(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return getString(R.string.label_na);
+        SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
+        SimpleDateFormat out = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault());
+        try {
+            Date d = in.parse(raw);
+            if (d != null) return out.format(d);
+        } catch (ParseException ignored) {}
+        return raw;
+    }
+
     private void showAddCustomerDialog() {
-        Log.d(TAG, "Showing Add Customer dialog.");
+        showAddCustomerDialog(null);
+    }
+
+    private void showAddCustomerDialog(@Nullable String prefillPhone) {
         final Dialog dialog = new Dialog(requireContext());
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.add_customer_dialog);
+        UiAnimationHelper.applyDialogAnimations(dialog);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int width = Math.round(getResources().getDisplayMetrics().widthPixels * 0.92f);
+            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
 
         TextView titleTextView = dialog.findViewById(R.id.dialog_title);
         EditText editName = dialog.findViewById(R.id.edit_customer_name);
@@ -370,14 +731,25 @@ public class CustomerDetailsFragment extends Fragment {
         EditText editVillage = dialog.findViewById(R.id.edit_customer_village);
         EditText editDebt = dialog.findViewById(R.id.edit_customer_debt);
         Button saveButton = dialog.findViewById(R.id.save_button);
+        MaterialButton scanOcrBtn = dialog.findViewById(R.id.btn_scan_customer_ocr);
 
-        if (titleTextView != null) titleTextView.setText("Add New Customer");
-        else dialog.setTitle("Add New Customer");
+        if (titleTextView != null) titleTextView.setText(R.string.cust_add_dialog_title);
 
         editDebt.setText("0.0");
         editPhone.setEnabled(true);
         editPhone.setFocusableInTouchMode(true);
-        editPhone.setTextColor(ContextCompat.getColor(requireContext(), android.R.color.primary_text_light));
+        editPhone.setTextColor(ContextCompat.getColor(requireContext(), R.color.jewells_on_surface));
+        if (prefillPhone != null && !prefillPhone.isEmpty()) {
+            editPhone.setText(prefillPhone);
+        }
+
+        if (scanOcrBtn != null) {
+            scanOcrBtn.setOnClickListener(v -> startCustomerOcrScan(scanResult -> {
+                if (!scanResult.name.isEmpty()) editName.setText(scanResult.name);
+                if (!scanResult.phone.isEmpty()) editPhone.setText(scanResult.phone);
+                if (!scanResult.village.isEmpty()) editVillage.setText(scanResult.village);
+            }));
+        }
 
         saveButton.setOnClickListener(v -> {
             String name = editName.getText().toString().trim();
@@ -386,57 +758,53 @@ public class CustomerDetailsFragment extends Fragment {
             String debtStr = editDebt.getText().toString().trim();
 
             if (name.isEmpty() || phone.isEmpty() || village.isEmpty()) {
-                Toast.makeText(getContext(), "Name, Phone, and Village are required", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), R.string.toast_customer_fields_required, Toast.LENGTH_SHORT).show();
                 return;
             }
 
-            Cursor existing = null;
-            try {
-                existing = dbHelper.getCustomerByPhone(phone);
+            try (Cursor existing = dbHelper.getCustomerByPhone(phone)) {
                 if (existing != null && existing.getCount() > 0) {
-                    Log.w(TAG, "Attempted to add customer with existing phone: " + phone);
-                    Toast.makeText(getContext(), "Phone number already. Cannot add duplicate.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(getContext(), R.string.toast_customer_phone_duplicate, Toast.LENGTH_LONG).show();
                     return;
-                }
-            } finally {
-                if (existing != null) {
-                    existing.close();
                 }
             }
 
             double initialDebt = 0.0;
             if (!debtStr.isEmpty()) {
                 try {
-                    initialDebt = Double.parseDouble(debtStr);
+                    initialDebt = Double.parseDouble(debtStr.replace(",", ""));
                 } catch (NumberFormatException e) {
-                    Log.w(TAG, "Invalid initial debt format entered: " + debtStr + ". Defaulting to 0.");
+                    Toast.makeText(getContext(), R.string.toast_customer_invalid_debt, Toast.LENGTH_SHORT).show();
+                    return;
                 }
             }
 
-            Log.d(TAG, "Attempting to insert new customer: " + name);
             long result = dbHelper.insertCustomer(name, phone, village);
 
             if (result != -1) {
                 if (Math.abs(initialDebt) > 0.001) {
                     dbHelper.updateCustomerDebt(result, initialDebt);
-                    Log.d(TAG, "Set initial debt for new customer ID " + result + " to " + initialDebt);
                 }
-                Toast.makeText(getContext(), "Customer Saved", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), R.string.toast_customer_saved, Toast.LENGTH_SHORT).show();
                 dialog.dismiss();
                 loadCustomersFromDB();
             } else {
-                Log.e(TAG, "Error saving new customer (insert returned -1 despite check): " + name);
-                Toast.makeText(getContext(), "Error saving customer. Please try again.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), R.string.toast_customer_save_error, Toast.LENGTH_SHORT).show();
             }
         });
         dialog.show();
     }
 
     public void showEditCustomerDialog(final customer_recycler_model customerToEdit) {
-        Log.d(TAG, "Showing Edit Customer dialog for: " + customerToEdit.name);
         final Dialog dialog = new Dialog(requireContext());
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.add_customer_dialog);
+        UiAnimationHelper.applyDialogAnimations(dialog);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int width = Math.round(getResources().getDisplayMetrics().widthPixels * 0.92f);
+            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
 
         TextView titleTextView = dialog.findViewById(R.id.dialog_title);
         EditText editName = dialog.findViewById(R.id.edit_customer_name);
@@ -445,8 +813,7 @@ public class CustomerDetailsFragment extends Fragment {
         EditText editDebt = dialog.findViewById(R.id.edit_customer_debt);
         Button saveButton = dialog.findViewById(R.id.save_button);
 
-        if (titleTextView != null) titleTextView.setText("Edit Customer");
-        else dialog.setTitle("Edit Customer");
+        if (titleTextView != null) titleTextView.setText(R.string.cust_edit_dialog_title);
 
         editName.setText(customerToEdit.name);
         editPhone.setText(customerToEdit.phone);
@@ -456,48 +823,125 @@ public class CustomerDetailsFragment extends Fragment {
         editVillage.setText(customerToEdit.village);
         editDebt.setText(String.format(Locale.US, "%.2f", customerToEdit.debt));
 
-        saveButton.setText("Update Customer");
+        saveButton.setText(R.string.cust_update_btn);
         saveButton.setOnClickListener(v -> {
             String name = editName.getText().toString().trim();
             String village = editVillage.getText().toString().trim();
             String debtStr = editDebt.getText().toString().trim();
 
             if (name.isEmpty() || village.isEmpty() || debtStr.isEmpty()) {
-                Toast.makeText(getContext(), "Name, Village, and Debt cannot be empty", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), R.string.toast_customer_edit_required, Toast.LENGTH_SHORT).show();
                 return;
             }
 
             double debt;
             try {
-                debt = Double.parseDouble(debtStr.replace(',', '.'));
+                debt = Double.parseDouble(debtStr.replace(",", ""));
             } catch (NumberFormatException e) {
-                Log.w(TAG, "Invalid debt format entered during edit: " + debtStr);
-                Toast.makeText(getContext(), "Invalid Debt amount format", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), R.string.toast_customer_debt_invalid, Toast.LENGTH_SHORT).show();
                 return;
             }
 
-            Log.d(TAG, "Attempting to update customer ID " + customerToEdit.id);
             int rowsAffected = dbHelper.updateCustomer(customerToEdit.id, name, village, debt);
 
             if (rowsAffected > 0) {
-                Log.i(TAG, "Customer ID " + customerToEdit.id + " updated successfully.");
-                Toast.makeText(getContext(), "Customer Updated", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), R.string.toast_customer_updated, Toast.LENGTH_SHORT).show();
                 dialog.dismiss();
                 loadCustomersFromDB();
             } else {
-                Log.e(TAG, "Error updating customer ID " + customerToEdit.id);
-                Toast.makeText(getContext(), "Error updating customer", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), R.string.toast_customer_update_error, Toast.LENGTH_SHORT).show();
             }
         });
         dialog.show();
     }
 
+    private void exportCustomersCsv() {
+        if (filteredList.isEmpty()) {
+            Toast.makeText(getContext(), R.string.toast_no_customers_export, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final ArrayList<customer_recycler_model> snapshot = new ArrayList<>(filteredList);
+        databaseSystem.databaseExecutor.execute(() -> {
+            try {
+                StringBuilder sb = new StringBuilder();
+                sb.append("Customer ID,Name,Phone,Village,Balance(Debt+/Credit-),Bill IDs\n");
+                for (customer_recycler_model c : snapshot) {
+                    String billIds = dbHelper.getBillIdsForCustomer(c.id);
+                    sb.append(c.id).append(",")
+                            .append(csvEscape(c.name)).append(",")
+                            .append(csvEscape(c.phone)).append(",")
+                            .append(csvEscape(c.village)).append(",")
+                            .append(String.format(Locale.US, "%.2f", c.debt)).append(",")
+                            .append(csvEscape(billIds)).append("\n");
+                }
 
+                String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+                String fileName = "Customers_Report_" + timestamp + ".csv";
+
+                File appDocDir = requireContext().getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
+                if (appDocDir == null) appDocDir = requireContext().getFilesDir();
+                if (!appDocDir.exists() && !appDocDir.mkdirs()) {
+                    Log.w(TAG, "Could not create dir: " + appDocDir.getAbsolutePath());
+                }
+                File localFile = new File(appDocDir, fileName);
+                try (FileOutputStream fos = new FileOutputStream(localFile)) {
+                    fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, "text/csv");
+                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/BillGenerator");
+                    Uri uri = requireContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri != null) {
+                        try (OutputStream os = requireContext().getContentResolver().openOutputStream(uri)) {
+                            if (os != null) os.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+                        }
+                    }
+                }
+
+                mainHandler.post(() -> {
+                    if (!isAdded() || getContext() == null) return;
+                    String locationMsg = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                            ? getString(R.string.cust_saved_csv_downloads_fmt, snapshot.size(), fileName)
+                            : getString(R.string.cust_saved_csv_path_fmt, snapshot.size(), localFile.getAbsolutePath());
+                    new AlertDialog.Builder(requireContext())
+                            .setTitle(R.string.cust_csv_exported)
+                            .setMessage(locationMsg)
+                            .setPositiveButton(R.string.share_csv, (d, w) -> {
+                                Uri shareUri = FileProvider.getUriForFile(requireContext(), "com.example.billgenerator.provider", localFile);
+                                Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                                shareIntent.setType("text/csv");
+                                shareIntent.putExtra(Intent.EXTRA_STREAM, shareUri);
+                                shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                startActivity(Intent.createChooser(shareIntent, getString(R.string.chooser_share_customers_csv)));
+                            })
+                            .setNegativeButton(R.string.action_done, null)
+                            .show();
+                });
+            } catch (Exception e) {
+                Log.e(TAG, "Error exporting customer CSV", e);
+                mainHandler.post(() -> {
+                    if (isAdded() && getContext() != null) Toast.makeText(getContext(), getString(R.string.toast_export_failed_fmt, e.getMessage()), Toast.LENGTH_SHORT).show();
+                });
+            }
+        });
+    }
+
+    private String csvEscape(String value) {
+        if (value == null) return "";
+        String escaped = value.replace("\"", "\"\"");
+        if (escaped.contains(",") || escaped.contains("\"") || escaped.contains("\n")) {
+            return "\"" + escaped + "\"";
+        }
+        return escaped;
+    }
 
     private void generateCustomersPdf() {
-        Log.d(TAG, "generateCustomersPdf called");
-        if (customerList.isEmpty()) {
-            Toast.makeText(getContext(), "No customers to generate PDF.", Toast.LENGTH_SHORT).show();
+        ArrayList<customer_recycler_model> exportList = filteredList.isEmpty() ? customerList : filteredList;
+        if (exportList.isEmpty()) {
+            Toast.makeText(getContext(), R.string.toast_no_customers_pdf, Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -509,9 +953,6 @@ public class CustomerDetailsFragment extends Fragment {
         Canvas canvas = page.getCanvas();
         Paint paint = new Paint();
         Paint titlePaint = new Paint();
-        Paint boldPaint = new Paint();
-        boldPaint.setFakeBoldText(true);
-        boldPaint.setTextSize(10f);
 
         int x = 30, y = 50;
         final int lineSpacing = 16;
@@ -520,44 +961,43 @@ public class CustomerDetailsFragment extends Fragment {
         titlePaint.setColor(Color.BLACK);
         titlePaint.setTextSize(18f);
         titlePaint.setFakeBoldText(true);
-        canvas.drawText("Customer Report", x, y, titlePaint);
+        canvas.drawText(getString(R.string.cust_pdf_report_title), x, y, titlePaint);
         y += 25;
 
         paint.setTextSize(9f);
         String date = new SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).format(new Date());
-        canvas.drawText("Generated on: " + date, x, y, paint);
+        canvas.drawText(getString(R.string.pdf_generated_on_fmt, date), x, y, paint);
         y += 30;
 
         paint.setTextSize(11f); paint.setFakeBoldText(true);
-        canvas.drawText("Name", x, y, paint);
-        canvas.drawText("Phone", x + 180, y, paint);
-        canvas.drawText("Village", x + 310, y, paint);
-        canvas.drawText("Debt (₹)", x + 480, y, paint);
-        canvas.drawText("Bill IDs", x + 600, y, paint);
+        canvas.drawText(getString(R.string.cust_pdf_col_name), x, y, paint);
+        canvas.drawText(getString(R.string.cust_pdf_col_phone), x + 180, y, paint);
+        canvas.drawText(getString(R.string.cust_pdf_col_village), x + 310, y, paint);
+        canvas.drawText(getString(R.string.cust_pdf_col_debt), x + 480, y, paint);
+        canvas.drawText(getString(R.string.cust_pdf_col_bill_ids), x + 600, y, paint);
         y += 20;
-        canvas.drawLine(x, y-8, pageWidth - x, y-8, paint);
+        canvas.drawLine(x, y - 8, pageWidth - x, y - 8, paint);
         paint.setFakeBoldText(false); paint.setTextSize(10f);
 
-
-        for (customer_recycler_model customer : customerList) {
+        for (customer_recycler_model customer : exportList) {
             if (y > pageHeight - marginBottom) {
                 document.finishPage(page);
                 page = document.startPage(pageInfo);
                 canvas = page.getCanvas();
                 y = 50;
                 paint.setTextSize(11f); paint.setFakeBoldText(true);
-                canvas.drawText("Name", x, y, paint); canvas.drawText("Phone", x + 180, y, paint); canvas.drawText("Village", x + 310, y, paint);
-                canvas.drawText("Debt (₹)", x + 480, y, paint); canvas.drawText("Bill IDs", x + 600, y, paint);
-                y += 20; canvas.drawLine(x, y-8, pageWidth - x, y-8, paint);
+                canvas.drawText(getString(R.string.cust_pdf_col_name), x, y, paint); canvas.drawText(getString(R.string.cust_pdf_col_phone), x + 180, y, paint); canvas.drawText(getString(R.string.cust_pdf_col_village), x + 310, y, paint);
+                canvas.drawText(getString(R.string.cust_pdf_col_debt), x + 480, y, paint); canvas.drawText(getString(R.string.cust_pdf_col_bill_ids), x + 600, y, paint);
+                y += 20; canvas.drawLine(x, y - 8, pageWidth - x, y - 8, paint);
                 paint.setFakeBoldText(false); paint.setTextSize(10f);
             }
 
             String billIds = dbHelper.getBillIdsForCustomer(customer.id);
 
-            String nameToDraw = customer.name.length() > 25 ? customer.name.substring(0, 22)+"..." : customer.name;
+            String nameToDraw = customer.name.length() > 25 ? customer.name.substring(0, 22) + "..." : customer.name;
             canvas.drawText(nameToDraw, x, y, paint);
             canvas.drawText(customer.phone, x + 180, y, paint);
-            String villageToDraw = customer.village.length() > 25 ? customer.village.substring(0, 22)+"..." : customer.village;
+            String villageToDraw = customer.village.length() > 25 ? customer.village.substring(0, 22) + "..." : customer.village;
             canvas.drawText(villageToDraw, x + 310, y, paint);
 
             if (customer.debt > 0.001) {
@@ -568,68 +1008,312 @@ public class CustomerDetailsFragment extends Fragment {
             canvas.drawText(currencyFormat.format(customer.debt), x + 480, y, paint);
             paint.setColor(Color.BLACK);
 
-            String billIdsToDraw = billIds.isEmpty() ? "N/A" : (billIds.length() > 25 ? billIds.substring(0, 22)+"..." : billIds);
+            String billIdsToDraw = billIds.isEmpty() ? getString(R.string.label_na) : (billIds.length() > 25 ? billIds.substring(0, 22) + "..." : billIds);
             canvas.drawText(billIdsToDraw, x + 600, y, paint);
             y += lineSpacing;
         }
         document.finishPage(page);
 
         savePdfDocument(document, "Customer_Report");
-        Log.i(TAG, "Customer PDF generation complete.");
     }
 
     private void savePdfDocument(PdfDocument document, String baseFileName) {
-        Log.d(TAG, "Saving PDF: " + baseFileName);
-        ContentValues values = new ContentValues();
-        String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
+        String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
         String fileName = baseFileName + "_" + timestamp + ".pdf";
 
-        values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
-        values.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
-        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-
         Uri uri = null;
-        OutputStream outputStream = null;
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+                values.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
                 uri = requireActivity().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) { throw new IOException("Failed to create new MediaStore record."); }
+
+                try (OutputStream outputStream = requireActivity().getContentResolver().openOutputStream(uri)) {
+                    if (outputStream == null) { throw new IOException("Failed to open output stream for URI: " + uri); }
+                    document.writeTo(outputStream);
+                }
+                Toast.makeText(getContext(), getString(R.string.toast_saved_downloads_fmt, fileName), Toast.LENGTH_LONG).show();
             } else {
-                Log.w(TAG, "MediaStore API level lower than Q, saving PDF might require explicit permission.");
-                Toast.makeText(getContext(), "Saving PDF might require storage permission on older Android versions.", Toast.LENGTH_LONG).show();
-                document.close();
-                return;
+                File dir = requireContext().getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
+                if (dir == null) dir = requireContext().getFilesDir();
+                if (!dir.exists() && !dir.mkdirs()) {
+                    Log.w(TAG, "Could not create dir: " + dir.getAbsolutePath());
+                }
+                File outFile = new File(dir, fileName);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    document.writeTo(fos);
+                }
+                Toast.makeText(getContext(), getString(R.string.toast_saved_path_fmt, outFile.getAbsolutePath()), Toast.LENGTH_LONG).show();
             }
-
-            if (uri == null) { throw new IOException("Failed to create new MediaStore record."); }
-
-            outputStream = requireActivity().getContentResolver().openOutputStream(uri);
-            if (outputStream == null) { throw new IOException("Failed to get output stream for URI: " + uri); }
-
-            document.writeTo(outputStream);
-            Log.i(TAG, "PDF saved successfully: " + fileName);
-            Toast.makeText(getContext(), fileName + " saved to Downloads!", Toast.LENGTH_LONG).show();
-
         } catch (IOException e) {
-            Log.e(TAG, "Error saving PDF: " + e.getMessage(), e);
-            Toast.makeText(getContext(), "Error saving PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            Log.e(TAG, "Error saving PDF", e);
+            Toast.makeText(getContext(), getString(R.string.toast_error_saving_pdf_fmt, e.getMessage()), Toast.LENGTH_LONG).show();
             if (uri != null) {
-                try { requireActivity().getContentResolver().delete(uri, null, null); } catch (Exception deleteEx) { Log.e(TAG, "Error deleting partial PDF: " + deleteEx.getMessage());}
+                try { requireActivity().getContentResolver().delete(uri, null, null); } catch (Exception ignored) {}
             }
         } finally {
-            if (outputStream != null) {
-                try { outputStream.close();} catch (IOException e) { Log.e(TAG, "Error closing output stream: " + e.getMessage());}
-            }
             document.close();
         }
     }
 
+    private void exportCustomerKhataPdf(customer_recycler_model model) {
+        if (!isAdded() || getContext() == null) return;
+        Toast.makeText(getContext(), R.string.toast_khata_pdf_generating, Toast.LENGTH_SHORT).show();
+        final Context appCtx = requireContext().getApplicationContext();
+        databaseSystem.databaseExecutor.execute(() -> {
+            try {
+                com.example.billgenerator.utils.PdfUtils.KhataPdfResult result =
+                        com.example.billgenerator.utils.PdfUtils.generateCustomerKhataPdf(appCtx, model.id);
+                mainHandler.post(() -> {
+                    if (!isAdded() || getContext() == null) return;
+                    String msg = result.savedToDownloads
+                            ? getString(R.string.khata_pdf_saved_downloads_fmt, result.fileName)
+                            : getString(R.string.khata_pdf_saved_path_fmt, result.shareFile.getAbsolutePath());
+                    new AlertDialog.Builder(requireContext())
+                            .setTitle(R.string.khata_pdf_saved_title)
+                            .setMessage(msg)
+                            .setPositiveButton(R.string.khata_pdf_share_action, (d, w) -> {
+                                Uri shareUri = FileProvider.getUriForFile(requireContext(),
+                                        "com.example.billgenerator.provider", result.shareFile);
+                                Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                                shareIntent.setType("application/pdf");
+                                shareIntent.putExtra(Intent.EXTRA_STREAM, shareUri);
+                                shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                startActivity(Intent.createChooser(shareIntent, getString(R.string.chooser_share_khata_pdf)));
+                            })
+                            .setNegativeButton(R.string.action_done, null)
+                            .show();
+                });
+            } catch (Exception e) {
+                Log.e(TAG, "Error generating Khata PDF", e);
+                mainHandler.post(() -> {
+                    if (isAdded() && getContext() != null) {
+                        Toast.makeText(getContext(), getString(R.string.toast_error_saving_pdf_fmt, e.getMessage()), Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        });
+    }
+
+    private void showMergeDuplicatesDialog() {
+        if (!isAdded() || getContext() == null || dbHelper == null) return;
+
+        final Dialog dialog = new Dialog(requireContext());
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_merge_customers);
+        UiAnimationHelper.applyDialogAnimations(dialog);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int width = Math.round(getResources().getDisplayMetrics().widthPixels * 0.94f);
+            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+
+        View cardPhoneCleanup = dialog.findViewById(R.id.card_phone_cleanup);
+        TextView txtPhoneCleanupTitle = dialog.findViewById(R.id.txt_phone_cleanup_title);
+        MaterialButton btnCleanPhones = dialog.findViewById(R.id.btn_clean_phones);
+        RecyclerView recycler = dialog.findViewById(R.id.merge_groups_recycler);
+        View emptyContainer = dialog.findViewById(R.id.merge_empty_container);
+        MaterialButton btnClose = dialog.findViewById(R.id.btn_merge_dialog_close);
+
+        List<CustomerDuplicateFinder.DuplicateGroup> currentGroups = new ArrayList<>();
+        recycler.setLayoutManager(new LinearLayoutManager(requireContext()));
+
+        final Runnable[] refreshHolder = new Runnable[1];
+
+        RecyclerView.Adapter<RecyclerView.ViewHolder> mergeAdapter = new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            @NonNull
+            @Override
+            public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+                View row = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_duplicate_group, parent, false);
+                return new RecyclerView.ViewHolder(row) {};
+            }
+
+            @Override
+            public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+                CustomerDuplicateFinder.DuplicateGroup group = currentGroups.get(position);
+                TextView reasonBadge = holder.itemView.findViewById(R.id.dup_group_reason_badge);
+                RadioGroup radioGroup = holder.itemView.findViewById(R.id.dup_group_radio_group);
+                TextView previewTv = holder.itemView.findViewById(R.id.dup_group_merged_preview);
+                MaterialButton mergeBtn = holder.itemView.findViewById(R.id.btn_dup_group_merge);
+
+                boolean isPhoneMatch = group.reason == CustomerDuplicateFinder.MatchReason.PHONE_MATCH;
+                reasonBadge.setText(isPhoneMatch
+                        ? R.string.cust_dup_reason_phone
+                        : R.string.cust_dup_reason_name_village);
+                reasonBadge.setBackgroundResource(isPhoneMatch ? R.drawable.bg_badge_gold : R.drawable.bg_badge_navy);
+                reasonBadge.setTextColor(ContextCompat.getColor(requireContext(),
+                        isPhoneMatch ? R.color.jewells_on_gold_container : R.color.jewells_on_navy_container));
+
+                final int[] selectedPrimaryId = new int[]{group.suggestedPrimaryId};
+                radioGroup.setOnCheckedChangeListener(null);
+                radioGroup.removeAllViews();
+
+                int totalBills = 0;
+                double combinedDebt = 0.0;
+                int padV = Math.round(6 * getResources().getDisplayMetrics().density);
+
+                for (CustomerDuplicateFinder.CustomerCandidate cand : group.candidates) {
+                    totalBills += cand.billCount;
+                    combinedDebt += cand.debt;
+
+                    RadioButton rb = new RadioButton(requireContext());
+                    rb.setId(View.generateViewId());
+                    rb.setTag(cand.id);
+                    rb.setPadding(padV / 2, padV, padV / 2, padV);
+                    rb.setTextColor(ContextCompat.getColor(requireContext(), R.color.jewells_on_surface));
+                    rb.setTextSize(12.5f);
+
+                    String safeName = cand.name == null ? "" : cand.name.trim();
+                    String phoneDisp = (cand.phone == null || cand.phone.trim().isEmpty())
+                            ? getString(R.string.label_na) : cand.phone.trim();
+                    String villageDisp = (cand.village == null || cand.village.trim().isEmpty())
+                            ? getString(R.string.label_na) : cand.village.trim();
+                    String balDisp = privacyMode ? "₹ ••••" : currencyFormat.format(cand.debt);
+
+                    StringBuilder label = new StringBuilder();
+                    label.append("#").append(cand.id).append(" • ").append(safeName).append("\n")
+                            .append(getString(R.string.cust_dup_candidate_meta_fmt,
+                                    phoneDisp, villageDisp, cand.billCount, balDisp));
+                    if (cand.orderCount > 0 || cand.schemeCount > 0) {
+                        label.append(" • ").append(getString(R.string.cust_dup_extra_counts_fmt,
+                                cand.orderCount, cand.schemeCount));
+                    }
+                    rb.setText(label.toString());
+                    radioGroup.addView(rb);
+                    if (cand.id == selectedPrimaryId[0]) {
+                        rb.setChecked(true);
+                    }
+                }
+
+                radioGroup.setOnCheckedChangeListener((rg, checkedId) -> {
+                    View checked = rg.findViewById(checkedId);
+                    if (checked != null && checked.getTag() instanceof Integer) {
+                        selectedPrimaryId[0] = (Integer) checked.getTag();
+                    }
+                });
+
+                final String combinedBalStr = privacyMode ? "₹ ••••" : currencyFormat.format(combinedDebt);
+                previewTv.setText(getString(R.string.cust_dup_merged_preview_fmt, totalBills, combinedBalStr));
+
+                mergeBtn.setOnClickListener(v -> {
+                    CustomerDuplicateFinder.CustomerCandidate primary = null;
+                    List<Integer> secondaryIds = new ArrayList<>();
+                    for (CustomerDuplicateFinder.CustomerCandidate cand : group.candidates) {
+                        if (cand.id == selectedPrimaryId[0]) {
+                            primary = cand;
+                        } else {
+                            secondaryIds.add(cand.id);
+                        }
+                    }
+                    if (primary == null || secondaryIds.isEmpty()) return;
+
+                    final CustomerDuplicateFinder.CustomerCandidate chosenPrimary = primary;
+                    new AlertDialog.Builder(requireContext())
+                            .setTitle(R.string.cust_dup_confirm_title)
+                            .setMessage(getString(R.string.cust_dup_confirm_msg_fmt,
+                                    chosenPrimary.name == null ? "" : chosenPrimary.name,
+                                    chosenPrimary.id,
+                                    secondaryIds.size(),
+                                    combinedBalStr))
+                            .setPositiveButton(R.string.cust_dup_confirm_positive, (d, w) -> {
+                                mergeBtn.setEnabled(false);
+                                databaseSystem.databaseExecutor.execute(() -> {
+                                    boolean ok = dbHelper.mergeCustomers(chosenPrimary.id, secondaryIds);
+                                    mainHandler.post(() -> {
+                                        if (!isAdded() || getContext() == null) return;
+                                        mergeBtn.setEnabled(true);
+                                        if (ok) {
+                                            Toast.makeText(getContext(),
+                                                    getString(R.string.toast_cust_merged_success_fmt,
+                                                            chosenPrimary.name == null ? "" : chosenPrimary.name),
+                                                    Toast.LENGTH_SHORT).show();
+                                            loadCustomersFromDB();
+                                            if (dialog.isShowing() && refreshHolder[0] != null) {
+                                                refreshHolder[0].run();
+                                            }
+                                        } else {
+                                            Toast.makeText(getContext(), R.string.toast_cust_merge_failed, Toast.LENGTH_SHORT).show();
+                                        }
+                                    });
+                                });
+                            })
+                            .setNegativeButton(R.string.action_cancel, null)
+                            .show();
+                });
+            }
+
+            @Override
+            public int getItemCount() {
+                return currentGroups.size();
+            }
+        };
+        recycler.setAdapter(mergeAdapter);
+
+        refreshHolder[0] = () -> databaseSystem.databaseExecutor.execute(() -> {
+            List<CustomerDuplicateFinder.CustomerCandidate> candidates = dbHelper.fetchCustomerCandidatesForCleanup();
+            List<CustomerDuplicateFinder.DuplicateGroup> groups = CustomerDuplicateFinder.findDuplicates(candidates);
+            List<CustomerDuplicateFinder.PhoneCleanupItem> messyPhones = CustomerDuplicateFinder.findMessyPhones(candidates);
+
+            mainHandler.post(() -> {
+                if (!isAdded() || getContext() == null || !dialog.isShowing()) return;
+
+                if (messyPhones.isEmpty()) {
+                    cardPhoneCleanup.setVisibility(View.GONE);
+                } else {
+                    cardPhoneCleanup.setVisibility(View.VISIBLE);
+                    txtPhoneCleanupTitle.setText(getString(R.string.cust_phone_cleanup_title_fmt, messyPhones.size()));
+                }
+
+                currentGroups.clear();
+                currentGroups.addAll(groups);
+                mergeAdapter.notifyDataSetChanged();
+                updateDuplicateBanner(currentGroups.size());
+
+                if (currentGroups.isEmpty()) {
+                    recycler.setVisibility(View.GONE);
+                    emptyContainer.setVisibility(View.VISIBLE);
+                } else {
+                    recycler.setVisibility(View.VISIBLE);
+                    emptyContainer.setVisibility(View.GONE);
+                }
+            });
+        });
+
+        btnCleanPhones.setOnClickListener(v -> {
+            btnCleanPhones.setEnabled(false);
+            databaseSystem.databaseExecutor.execute(() -> {
+                int cleaned = dbHelper.normalizeSafeCustomerPhones();
+                mainHandler.post(() -> {
+                    if (!isAdded() || getContext() == null) return;
+                    btnCleanPhones.setEnabled(true);
+                    if (cleaned > 0) {
+                        Toast.makeText(getContext(), getString(R.string.toast_phones_cleaned_fmt, cleaned), Toast.LENGTH_SHORT).show();
+                        loadCustomersFromDB();
+                    } else {
+                        Toast.makeText(getContext(), R.string.toast_no_phones_to_clean, Toast.LENGTH_SHORT).show();
+                    }
+                    if (dialog.isShowing() && refreshHolder[0] != null) {
+                        refreshHolder[0].run();
+                    }
+                });
+            });
+        });
+
+        btnClose.setOnClickListener(v -> dialog.dismiss());
+
+        dialog.show();
+        refreshHolder[0].run();
+    }
 
     @Override
     public void onResume() {
         super.onResume();
-        Log.d(TAG, "onResume called");
         if (dbHelper != null) {
             loadCustomersFromDB();
         }
+        checkClipboardPhoneBanner();
     }
 }

@@ -1,45 +1,88 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:paddingStart="6dp"
-    android:paddingTop="6dp"
-    android:paddingEnd="6dp"
-    android:paddingBottom="6dp">
+    android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/row_no_textview"
-        android:layout_width="28dp"
+    <LinearLayout
+        android:id="@+id/row_root_layout"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center"
-        android:textColor="#111111"
-        android:textSize="11sp"
-        android:textStyle="bold" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="7dp">
 
-    <TextView
-        android:id="@+id/row_name_textview"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:paddingStart="6dp"
-        android:textColor="#111111"
-        android:textSize="11sp" />
+        <TextView
+            android:id="@+id/row_no_textview"
+            android:layout_width="24dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textColor="#475569"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            tools:text="1" />
 
-    <TextView
-        android:id="@+id/row_qty_textview"
-        android:layout_width="48dp"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:textColor="#111111"
-        android:textSize="11sp" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingHorizontal="6dp">
 
-    <TextView
-        android:id="@+id/row_weight_textview"
-        android:layout_width="70dp"
-        android:layout_height="wrap_content"
-        android:gravity="end"
-        android:textColor="#111111"
-        android:textSize="11sp" />
+            <TextView
+                android:id="@+id/row_name_textview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="#0F172A"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                tools:text="1.har.b" />
+
+            <TextView
+                android:id="@+id/row_metal_textview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="#64748B"
+                android:textSize="9sp"
+                android:visibility="gone"
+                tools:text="Gold • Hallmark Jewellery"
+                tools:visibility="visible" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/row_hsn_textview"
+            android:layout_width="44dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="7113"
+            android:textColor="#475569"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/row_qty_textview"
+            android:layout_width="32dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textColor="#0F172A"
+            android:textSize="10.5sp"
+            tools:text="1" />
+
+        <TextView
+            android:id="@+id/row_weight_textview"
+            android:layout_width="70dp"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:textColor="#0B1F3A"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            tools:text="24.000 g" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#E2E8F0" />
 
 </LinearLayout>

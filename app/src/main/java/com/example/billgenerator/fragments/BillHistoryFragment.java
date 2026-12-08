@@ -1,6 +1,9 @@
 package com.example.billgenerator.fragments;
 
 import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -10,40 +13,52 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
-import android.util.Log; // Import Log
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.core.view.MenuProvider;
-import androidx.lifecycle.Lifecycle;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SearchView;
+import androidx.core.content.FileProvider;
+import androidx.core.view.MenuProvider;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.Lifecycle;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import com.google.android.material.chip.ChipGroup;
 
 import com.example.billgenerator.R;
 import com.example.billgenerator.adapters.BillHistoryAdapter;
 import com.example.billgenerator.database.databaseSystem;
 import com.example.billgenerator.models.BillHistoryModel;
 import com.example.billgenerator.ui.UiAnimationHelper;
+import com.example.billgenerator.utils.BillReportSplitter;
+import com.example.billgenerator.utils.LocaleHelper;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.NumberFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 public class BillHistoryFragment extends Fragment {
@@ -52,20 +67,51 @@ public class BillHistoryFragment extends Fragment {
         ALL,
         TODAY,
         THIS_MONTH,
-        PENDING_DEBT
+        PENDING_DEBT,
+        ARCHIVED
     }
 
     private RecyclerView recyclerView;
     private View billHistoryEmpty;
-    private TextView totalSalesText, totalCollectedText;
+    private TextView totalSalesText, totalCollectedText, totalPendingText, countBadgeText;
+    private Chip billTypeChip, billSortChip;
     private BillHistoryAdapter adapter;
-    private ArrayList<BillHistoryModel> allBillsList = new ArrayList<>(); // Master list
-    private ArrayList<BillHistoryModel> filteredList = new ArrayList<>(); // List shown in UI/PDF
+    private final ArrayList<BillHistoryModel> allBillsList = new ArrayList<>();
+    private final ArrayList<BillHistoryModel> filteredList = new ArrayList<>();
     private databaseSystem dbHelper;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
-    private static final String TAG = "BillHistoryFragment"; // For logging
+    private static final String TAG = "BillHistoryFragment";
     private BillFilterMode selectedFilterMode = BillFilterMode.ALL;
+    private int selectedBillTypeIndex = 0; // 0=All, 1=GST, 2=Estimate
+    private int selectedSortIndex = 0; // 0=Newest, 1=Oldest, 2=Highest Total, 3=Highest Pending
     private String searchQuery = "";
+    private boolean privacyMode = false;
+    private boolean showingArchived = false;
+
+    private String[] getBillTypeOptions() {
+        return new String[]{
+                getString(R.string.bill_type_opt_all),
+                getString(R.string.bill_type_opt_gst),
+                getString(R.string.bill_type_opt_estimate),
+                getString(R.string.bill_type_opt_return)
+        };
+    }
+
+    private String[] getBillSortOptions() {
+        return new String[]{
+                getString(R.string.bill_sort_opt_newest),
+                getString(R.string.bill_sort_opt_oldest),
+                getString(R.string.bill_sort_opt_amount_desc),
+                getString(R.string.bill_sort_opt_pending_first)
+        };
+    }
+
+    private String getLocalizedBillType(String billType) {
+        if ("GST".equalsIgnoreCase(billType)) return getString(R.string.bill_type_badge_gst);
+        if ("Return".equalsIgnoreCase(billType)) return getString(R.string.pdf_return_bill);
+        return getString(R.string.bill_header_estimate);
+    }
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -92,7 +138,7 @@ public class BillHistoryFragment extends Fragment {
                 MenuItem searchItem = menu.findItem(R.id.action_search);
                 SearchView searchView = (SearchView) searchItem.getActionView();
                 if (searchView != null) {
-                    searchView.setQueryHint("Search by name or bill ID...");
+                    searchView.setQueryHint(getString(R.string.bill_hist_search_hint));
                     searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
                         @Override public boolean onQueryTextSubmit(String query) {
                             searchQuery = query == null ? "" : query;
@@ -115,7 +161,10 @@ public class BillHistoryFragment extends Fragment {
                     generateSimpleBillsPdf();
                     return true;
                 } else if (itemId == R.id.action_generate_detailed_pdf) {
-                    generateDetailedBillsPdf();
+                    showDetailedPdfOptionsDialog();
+                    return true;
+                } else if (itemId == R.id.action_export_csv) {
+                    exportFilteredBillsCsv();
                     return true;
                 }
                 return false;
@@ -127,17 +176,23 @@ public class BillHistoryFragment extends Fragment {
         billHistoryEmpty = view.findViewById(R.id.bill_history_empty);
         totalSalesText = view.findViewById(R.id.bill_history_total_sales);
         totalCollectedText = view.findViewById(R.id.bill_history_total_collected);
+        totalPendingText = view.findViewById(R.id.bill_history_total_pending);
+        countBadgeText = view.findViewById(R.id.bill_history_count_badge);
+        billTypeChip = view.findViewById(R.id.chip_bill_type);
+        billSortChip = view.findViewById(R.id.chip_bill_sort);
+
         setupFilterChips(view);
+        setupTypeAndSortDropdowns();
         setupRecyclerView();
         UiAnimationHelper.configureEmptyState(
                 billHistoryEmpty,
                 R.drawable.ic_empty_bills,
-                "No bills found",
-                "Generate a bill or adjust your filters to see records here.",
+                getString(R.string.bill_hist_empty_title),
+                getString(R.string.bill_hist_empty_msg),
                 null,
                 null
         );
-        loadBillHistory(); // Load data initially
+        loadBillHistory();
     }
 
     private void setupFilterChips(View view) {
@@ -147,6 +202,7 @@ public class BillHistoryFragment extends Fragment {
         }
 
         filterGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            boolean wantArchived = false;
             if (checkedIds == null || checkedIds.isEmpty()) {
                 selectedFilterMode = BillFilterMode.ALL;
             } else {
@@ -157,19 +213,74 @@ public class BillHistoryFragment extends Fragment {
                     selectedFilterMode = BillFilterMode.THIS_MONTH;
                 } else if (checkedId == R.id.chip_bill_filter_debt) {
                     selectedFilterMode = BillFilterMode.PENDING_DEBT;
+                } else if (checkedId == R.id.chip_bill_filter_archive) {
+                    selectedFilterMode = BillFilterMode.ARCHIVED;
+                    wantArchived = true;
                 } else {
                     selectedFilterMode = BillFilterMode.ALL;
                 }
             }
-            applyFilters();
+            if (wantArchived != showingArchived) {
+                showingArchived = wantArchived;
+                loadBillHistory();
+            } else {
+                applyFilters();
+            }
         });
     }
 
+    private void setupTypeAndSortDropdowns() {
+        if (billTypeChip != null) {
+            String[] typeOpts = getBillTypeOptions();
+            billTypeChip.setText(typeOpts[selectedBillTypeIndex] + " ▾");
+            billTypeChip.setOnClickListener(v -> {
+                String[] currentTypeOpts = getBillTypeOptions();
+                android.widget.PopupMenu popup = new android.widget.PopupMenu(requireContext(), v);
+                for (int i = 0; i < currentTypeOpts.length; i++) {
+                    popup.getMenu().add(0, i, i, currentTypeOpts[i]);
+                }
+                popup.setOnMenuItemClickListener(item -> {
+                    selectedBillTypeIndex = item.getItemId();
+                    billTypeChip.setText(currentTypeOpts[selectedBillTypeIndex] + " ▾");
+                    applyFilters();
+                    return true;
+                });
+                popup.show();
+            });
+        }
+        if (billSortChip != null) {
+            String[] sortOpts = getBillSortOptions();
+            billSortChip.setText(sortOpts[selectedSortIndex] + " ▾");
+            billSortChip.setOnClickListener(v -> {
+                String[] currentSortOpts = getBillSortOptions();
+                android.widget.PopupMenu popup = new android.widget.PopupMenu(requireContext(), v);
+                for (int i = 0; i < currentSortOpts.length; i++) {
+                    popup.getMenu().add(0, i, i, currentSortOpts[i]);
+                }
+                popup.setOnMenuItemClickListener(item -> {
+                    selectedSortIndex = item.getItemId();
+                    billSortChip.setText(currentSortOpts[selectedSortIndex] + " ▾");
+                    applyFilters();
+                    return true;
+                });
+                popup.show();
+            });
+        }
+    }
+
     private void setupRecyclerView() {
-        Log.d(TAG, "Setting up RecyclerView");
-        adapter = new BillHistoryAdapter(requireContext(), filteredList); // Adapter uses filtered list
-        
-        // Dynamic column count for tablets
+        adapter = new BillHistoryAdapter(requireContext(), filteredList);
+        adapter.setOnBillListChangedListener(deletedBillId -> {
+            for (int i = 0; i < allBillsList.size(); i++) {
+                if (allBillsList.get(i).billId == deletedBillId) {
+                    allBillsList.remove(i);
+                    break;
+                }
+            }
+            updateHeaderSummaryFromFiltered();
+            UiAnimationHelper.setVisible(billHistoryEmpty, filteredList.isEmpty());
+        });
+
         boolean isTablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
         if (isTablet) {
             recyclerView.setLayoutManager(new androidx.recyclerview.widget.GridLayoutManager(getContext(), 2));
@@ -181,23 +292,27 @@ public class BillHistoryFragment extends Fragment {
         UiAnimationHelper.setupRecyclerViewAnimations(recyclerView);
     }
 
-    // Loads bill summary data into the master list (allBillsList)
     private void loadBillHistory() {
-        Log.d(TAG, "Loading bill history summary...");
-        allBillsList.clear();
-        double totalSales = 0;
-        double totalCollected = 0;
+        SharedPreferences sp = requireContext().getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
+        privacyMode = sp.getBoolean("enable_privacy_mode", false);
+        if (adapter != null) {
+            adapter.setPrivacyMode(privacyMode);
+            adapter.setArchivedMode(showingArchived);
+        }
 
-        Cursor cursor = dbHelper.fetchBillHistory(); // Fetches ID, Name, Date, TotalAmount
-        if (cursor != null) {
-            Log.d(TAG, "Bill history cursor has " + cursor.getCount() + " rows.");
-            try {
-                if (cursor.moveToFirst()) {
+        final boolean fetchArchived = showingArchived;
+        databaseSystem.databaseExecutor.execute(() -> {
+            ArrayList<BillHistoryModel> loaded = new ArrayList<>();
+            try (Cursor cursor = fetchArchived ? dbHelper.fetchArchivedBillHistory() : dbHelper.fetchBillHistory()) {
+                if (cursor != null && cursor.moveToFirst()) {
                     int billIdCol = cursor.getColumnIndexOrThrow("id");
                     int customerNameCol = cursor.getColumnIndexOrThrow("name");
                     int dateCol = cursor.getColumnIndexOrThrow("bill_date");
                     int totalCol = cursor.getColumnIndexOrThrow("total_amount");
                     int debtCol = cursor.getColumnIndexOrThrow("debt_amount");
+                    int paidCol = cursor.getColumnIndex("paid_amount");
+                    int typeCol = cursor.getColumnIndex("bill_type");
+                    int modeCol = cursor.getColumnIndex("payment_mode");
 
                     do {
                         int billId = cursor.getInt(billIdCol);
@@ -205,35 +320,34 @@ public class BillHistoryFragment extends Fragment {
                         String rawDate = cursor.getString(dateCol);
                         double totalAmount = cursor.getDouble(totalCol);
                         double debtAmount = cursor.getDouble(debtCol);
-                        
-                        totalSales += totalAmount;
-                        totalCollected += (totalAmount - debtAmount);
+                        double paidAmount = paidCol != -1 ? cursor.getDouble(paidCol) : Math.max(0.0, totalAmount - debtAmount);
+                        if (paidAmount <= 0.001 && debtAmount <= 0.001) {
+                            paidAmount = totalAmount;
+                        }
+                        String billType = typeCol != -1 ? cursor.getString(typeCol) : "Estimate";
+                        String paymentMode = modeCol != -1 ? cursor.getString(modeCol) : "Cash";
 
-                        String formattedListDate = formatListDate(rawDate); // Format date for list display
-                        allBillsList.add(new BillHistoryModel(billId, customerName, formattedListDate, rawDate, totalAmount, debtAmount));
-                        Log.v(TAG, "Loaded summary: BillID=" + billId + ", Name=" + customerName);
+                        String formattedListDate = formatListDate(rawDate);
+                        loaded.add(new BillHistoryModel(billId, customerName, formattedListDate, rawDate,
+                                totalAmount, debtAmount, paidAmount, billType, paymentMode));
                     } while (cursor.moveToNext());
                 }
             } catch (Exception e) {
-                Log.e(TAG, "Error reading bill history cursor: " + e.getMessage());
-            } finally {
-                cursor.close();
+                Log.e(TAG, "Error loading bill history", e);
             }
-        } else {
-            Log.w(TAG, "fetchBillHistory returned null cursor.");
-        }
 
-        if (totalSalesText != null) totalSalesText.setText(currencyFormat.format(totalSales));
-        if (totalCollectedText != null) totalCollectedText.setText(currencyFormat.format(totalCollected));
-
-        applyFilters();
-        Log.d(TAG, "Finished loading bill history. Master list size: " + allBillsList.size());
+            mainHandler.post(() -> {
+                if (!isAdded() || recyclerView == null) return;
+                allBillsList.clear();
+                allBillsList.addAll(loaded);
+                applyFilters();
+            });
+        });
     }
 
-    // Formatter for list display (Date only)
     private String formatListDate(String dateStr) {
-        if (dateStr == null) return "N/A";
-        SimpleDateFormat inputFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
+        if (dateStr == null) return getString(R.string.label_na);
+        SimpleDateFormat inputFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
         SimpleDateFormat outputFormat = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault());
         try {
             Date date = inputFormat.parse(dateStr);
@@ -241,17 +355,12 @@ public class BillHistoryFragment extends Fragment {
         } catch (ParseException e) {
             Log.w(TAG, "Could not parse list date: " + dateStr);
         }
-        return dateStr; // Fallback
+        return dateStr;
     }
 
-    private String formatIndiaCurrency(double amount) {
-        return currencyFormat.format(amount);
-    }
-
-    // Formatter for PDF/Dialog display (Date and Time)
     private String formatPdfDateTime(String dateStr) {
-        if (dateStr == null) return "N/A";
-        SimpleDateFormat inputFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
+        if (dateStr == null) return getString(R.string.label_na);
+        SimpleDateFormat inputFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
         SimpleDateFormat outputFormat = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault());
         try {
             Date date = inputFormat.parse(dateStr);
@@ -259,32 +368,32 @@ public class BillHistoryFragment extends Fragment {
         } catch (ParseException e) {
             Log.w(TAG, "Could not parse PDF date/time: " + dateStr);
         }
-        return dateStr; // Fallback
+        return dateStr;
     }
 
-    private String safeValue(String value) {
-        return (value == null || value.trim().isEmpty()) ? "N/A" : value.trim();
-    }
-
-
-
-    // Filters the displayed list based on search text
     private void applyFilters() {
-        Log.d(TAG, "Applying filters. mode=" + selectedFilterMode + ", search='" + searchQuery + "'");
-        filteredList.clear(); // Start with an empty list to display
-        String searchText = (searchQuery == null) ? "" : searchQuery.toLowerCase(Locale.getDefault());
+        filteredList.clear();
+        String searchText = (searchQuery == null) ? "" : searchQuery.trim().toLowerCase(Locale.getDefault());
 
-        String todayPrefix = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date());
-        String monthPrefix = new SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(new Date());
+        String todayPrefix = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        String monthPrefix = new SimpleDateFormat("yyyy-MM", Locale.US).format(new Date());
 
         for (BillHistoryModel bill : allBillsList) {
             boolean matchesSearch = searchText.isEmpty()
-                    || bill.customerName.toLowerCase(Locale.getDefault()).contains(searchText)
-                    || String.valueOf(bill.billId).contains(searchText);
+                    || (bill.customerName != null && bill.customerName.toLowerCase(Locale.getDefault()).contains(searchText))
+                    || String.valueOf(bill.billId).contains(searchText)
+                    || (bill.paymentMode != null && bill.paymentMode.toLowerCase(Locale.getDefault()).contains(searchText));
 
-            if (!matchesSearch) {
-                continue;
-            }
+            if (!matchesSearch) continue;
+
+            boolean isGst = BillReportSplitter.isGstBill(bill);
+            boolean isReturn = BillReportSplitter.isReturnBill(bill);
+            boolean matchesType = selectedBillTypeIndex == 0
+                    || (selectedBillTypeIndex == 1 && isGst)
+                    || (selectedBillTypeIndex == 2 && !isGst && !isReturn)
+                    || (selectedBillTypeIndex == 3 && isReturn);
+
+            if (!matchesType) continue;
 
             boolean matchesMode;
             switch (selectedFilterMode) {
@@ -308,8 +417,24 @@ public class BillHistoryFragment extends Fragment {
             }
         }
 
-        Log.d(TAG, "Filters applied, showing " + filteredList.size() + " bills.");
-        // Notify the adapter that the data *it uses* (filteredList) has changed
+        switch (selectedSortIndex) {
+            case 1: // Oldest
+                filteredList.sort((a, b) -> Integer.compare(a.billId, b.billId));
+                break;
+            case 2: // Highest Total
+                filteredList.sort((a, b) -> Double.compare(b.totalAmount, a.totalAmount));
+                break;
+            case 3: // Pending Due First
+                filteredList.sort((a, b) -> Double.compare(b.debtAmount, a.debtAmount));
+                break;
+            case 0:
+            default: // Newest
+                filteredList.sort((a, b) -> Integer.compare(b.billId, a.billId));
+                break;
+        }
+
+        updateHeaderSummaryFromFiltered();
+
         if (adapter != null) {
             adapter.notifyDataSetChanged();
             if (recyclerView != null) {
@@ -319,16 +444,127 @@ public class BillHistoryFragment extends Fragment {
         UiAnimationHelper.setVisible(billHistoryEmpty, filteredList.isEmpty());
     }
 
-    // --- Generates a PDF summary of bills currently displayed ---
-    private void generateSimpleBillsPdf() {
-        Log.d(TAG, "Generating Simple Bills PDF...");
+    private void updateHeaderSummaryFromFiltered() {
+        double filteredSales = 0.0;
+        double filteredCollected = 0.0;
+        double filteredPending = 0.0;
+
+        for (BillHistoryModel bill : filteredList) {
+            filteredSales += bill.totalAmount;
+            filteredCollected += Math.max(0.0, bill.totalAmount - bill.debtAmount);
+            if (bill.debtAmount > 0.001) {
+                filteredPending += bill.debtAmount;
+            }
+        }
+
+        if (countBadgeText != null) {
+            countBadgeText.setText(filteredList.size() == 1
+                    ? getString(R.string.bill_hist_bill_count_one, 1)
+                    : getString(R.string.bill_hist_bills_count_fmt, filteredList.size()));
+        }
+        if (totalSalesText != null) {
+            totalSalesText.setText(privacyMode ? "₹ ••••" : currencyFormat.format(filteredSales));
+        }
+        if (totalCollectedText != null) {
+            totalCollectedText.setText(privacyMode ? "₹ ••••" : currencyFormat.format(filteredCollected));
+        }
+        if (totalPendingText != null) {
+            totalPendingText.setText(privacyMode ? "₹ ••••" : currencyFormat.format(filteredPending));
+        }
+    }
+
+    private void exportFilteredBillsCsv() {
         if (filteredList.isEmpty()) {
-            Toast.makeText(getContext(), "No bills to generate PDF (check filter).", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), R.string.bill_hist_no_export, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final ArrayList<BillHistoryModel> snapshot = new ArrayList<>(filteredList);
+        databaseSystem.databaseExecutor.execute(() -> {
+            try {
+                StringBuilder sb = new StringBuilder();
+                sb.append("Bill ID,Date,Customer,Bill Type,Payment Mode,Total Amount,Paid Amount,Pending Debt\n");
+                for (BillHistoryModel b : snapshot) {
+                    sb.append(b.billId).append(",")
+                            .append(csvEscape(b.rawBillDate != null ? b.rawBillDate : b.billDate)).append(",")
+                            .append(csvEscape(b.customerName)).append(",")
+                            .append(csvEscape(b.billType)).append(",")
+                            .append(csvEscape(b.paymentMode)).append(",")
+                            .append(String.format(Locale.US, "%.2f", b.totalAmount)).append(",")
+                            .append(String.format(Locale.US, "%.2f", b.paidAmount)).append(",")
+                            .append(String.format(Locale.US, "%.2f", b.debtAmount)).append("\n");
+                }
+
+                String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+                String fileName = "Bill_History_" + timestamp + ".csv";
+
+                File appDocDir = requireContext().getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
+                if (appDocDir == null) appDocDir = requireContext().getFilesDir();
+                if (!appDocDir.exists() && !appDocDir.mkdirs()) {
+                    Log.w(TAG, "Could not create dir: " + appDocDir.getAbsolutePath());
+                }
+                File localFile = new File(appDocDir, fileName);
+                try (FileOutputStream fos = new FileOutputStream(localFile)) {
+                    fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, "text/csv");
+                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/BillGenerator");
+                    Uri uri = requireContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri != null) {
+                        try (OutputStream os = requireContext().getContentResolver().openOutputStream(uri)) {
+                            if (os != null) os.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+                        }
+                    }
+                }
+
+                mainHandler.post(() -> {
+                    if (!isAdded() || getContext() == null) return;
+                    String locationMsg = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                            ? getString(R.string.bill_hist_saved_csv_downloads_fmt, snapshot.size(), fileName)
+                            : getString(R.string.bill_hist_saved_csv_path_fmt, snapshot.size(), localFile.getAbsolutePath());
+                    new AlertDialog.Builder(requireContext())
+                            .setTitle(R.string.bill_hist_csv_exported)
+                            .setMessage(locationMsg)
+                            .setPositiveButton(R.string.share_csv, (d, w) -> {
+                                Uri shareUri = FileProvider.getUriForFile(requireContext(), "com.example.billgenerator.provider", localFile);
+                                Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                                shareIntent.setType("text/csv");
+                                shareIntent.putExtra(Intent.EXTRA_STREAM, shareUri);
+                                shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                startActivity(Intent.createChooser(shareIntent, getString(R.string.chooser_share_bill_csv)));
+                            })
+                            .setNegativeButton(R.string.action_done, null)
+                            .show();
+                });
+            } catch (Exception e) {
+                Log.e(TAG, "Error exporting bill history CSV", e);
+                mainHandler.post(() -> {
+                    if (isAdded() && getContext() != null) Toast.makeText(getContext(), getString(R.string.toast_export_failed_fmt, e.getMessage()), Toast.LENGTH_SHORT).show();
+                });
+            }
+        });
+    }
+
+    private String csvEscape(String value) {
+        if (value == null) return "";
+        String escaped = value.replace("\"", "\"\"");
+        if (escaped.contains(",") || escaped.contains("\"") || escaped.contains("\n")) {
+            return "\"" + escaped + "\"";
+        }
+        return escaped;
+    }
+
+    private void generateSimpleBillsPdf() {
+        if (filteredList.isEmpty()) {
+            Toast.makeText(getContext(), R.string.bill_hist_no_pdf, Toast.LENGTH_SHORT).show();
             return;
         }
 
         PdfDocument document = new PdfDocument();
-        int pageWidth = 595, pageHeight = 842; // A4 Portrait
+        int pageWidth = 595, pageHeight = 842;
         PdfDocument.PageInfo pageInfo = new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create();
         PdfDocument.Page page = document.startPage(pageInfo);
         Canvas canvas = page.getCanvas();
@@ -336,124 +572,261 @@ public class BillHistoryFragment extends Fragment {
         Paint titlePaint = new Paint();
 
         int x = 30, y = 50;
-        final int marginBottom = 50; // Margin at the bottom
+        final int marginBottom = 50;
         final int lineSpacing = 18;
 
         titlePaint.setColor(Color.BLACK);
         titlePaint.setTextSize(18f);
         titlePaint.setFakeBoldText(true);
-        canvas.drawText("Bill History Summary", x, y, titlePaint);
+        canvas.drawText(getString(R.string.bill_hist_summary_pdf_title), x, y, titlePaint);
         y += 25;
 
         paint.setTextSize(9f);
         String date = new SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).format(new Date());
-        canvas.drawText("Generated on: " + date, x, y, paint);
+        canvas.drawText(getString(R.string.pdf_generated_on_fmt, date), x, y, paint);
         y += 30;
 
-        // Draw Headers
         paint.setTextSize(11f);
         paint.setFakeBoldText(true);
-        canvas.drawText("Bill ID", x, y, paint);
-        canvas.drawText("Customer Name", x + 60, y, paint);
-        canvas.drawText("Date", x + 300, y, paint);
-        canvas.drawText("Total Amount", x + 400, y, paint); // Adjusted position for alignment
+        canvas.drawText(getString(R.string.bill_hist_col_bill_id), x, y, paint);
+        canvas.drawText(getString(R.string.bill_hist_col_customer), x + 60, y, paint);
+        canvas.drawText(getString(R.string.bill_hist_col_date), x + 280, y, paint);
+        canvas.drawText(getString(R.string.bill_hist_col_type), x + 365, y, paint);
+        canvas.drawText(getString(R.string.bill_hist_col_total), x + 430, y, paint);
         y += 20;
-        canvas.drawLine(x, y - 8, pageWidth - x, y - 8, paint); // Draw line below headers
+        canvas.drawLine(x, y - 8, pageWidth - x, y - 8, paint);
         paint.setFakeBoldText(false);
         paint.setTextSize(10f);
 
-        for (BillHistoryModel bill : filteredList) { // Use the filtered list
-            // Check for page break BEFORE drawing the current bill's data
+        for (BillHistoryModel bill : filteredList) {
             if (y > pageHeight - marginBottom) {
                 document.finishPage(page);
                 page = document.startPage(pageInfo);
                 canvas = page.getCanvas();
-                y = 50; // Reset Y for new page
-                // Redraw headers on new page
+                y = 50;
                 paint.setTextSize(11f); paint.setFakeBoldText(true);
-                canvas.drawText("Bill ID", x, y, paint); canvas.drawText("Customer Name", x + 60, y, paint); canvas.drawText("Date", x + 300, y, paint); canvas.drawText("Total Amount", x + 400, y, paint);
+                canvas.drawText(getString(R.string.bill_hist_col_bill_id), x, y, paint); canvas.drawText(getString(R.string.bill_hist_col_customer), x + 60, y, paint);
+                canvas.drawText(getString(R.string.bill_hist_col_date), x + 280, y, paint); canvas.drawText(getString(R.string.bill_hist_col_type), x + 365, y, paint);
+                canvas.drawText(getString(R.string.bill_hist_col_total), x + 430, y, paint);
                 y += 20; canvas.drawLine(x, y - 8, pageWidth - x, y - 8, paint);
                 paint.setFakeBoldText(false); paint.setTextSize(10f);
             }
 
             canvas.drawText(String.valueOf(bill.billId), x, y, paint);
-            // Truncate long names if necessary
-            String nameToDraw = bill.customerName.length() > 30 ? bill.customerName.substring(0, 27) + "..." : bill.customerName;
+            String nameToDraw = bill.customerName.length() > 26 ? bill.customerName.substring(0, 23) + "..." : bill.customerName;
             canvas.drawText(nameToDraw, x + 60, y, paint);
-            canvas.drawText(bill.billDate, x + 300, y, paint); // Use pre-formatted date from model
-            canvas.drawText(currencyFormat.format(bill.totalAmount), x + 400, y, paint);
-            y += lineSpacing; // Increment Y position for the next line
+            canvas.drawText(bill.billDate, x + 280, y, paint);
+            canvas.drawText(getLocalizedBillType(bill.billType), x + 365, y, paint);
+            canvas.drawText(currencyFormat.format(bill.totalAmount), x + 430, y, paint);
+            y += lineSpacing;
         }
-        document.finishPage(page); // Finish the last page
+        document.finishPage(page);
 
-        savePdfDocument(document, "Bill_History_Summary"); // Use helper method to save
-        Log.i(TAG, "Simple Bill PDF generation complete.");
+        savePdfDocument(document, "Bill_History_Summary");
     }
 
-
-    // --- Generates a detailed PDF including items for each bill currently displayed ---
-    private void generateDetailedBillsPdf() {
-        Log.d(TAG, "Generating Detailed Bills PDF...");
+    private void showDetailedPdfOptionsDialog() {
         if (filteredList.isEmpty()) {
-            Toast.makeText(getContext(), "No bills to generate detailed PDF (check filter).", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), R.string.bill_hist_no_detailed_pdf, Toast.LENGTH_SHORT).show();
             return;
         }
+        final List<BillHistoryModel> snapshot = new ArrayList<>(filteredList);
+        final BillReportSplitter.SplitResult split = BillReportSplitter.split(snapshot);
 
+        String[] options = new String[]{
+                getString(R.string.bill_hist_pdf_opt_all_fmt, snapshot.size()),
+                getString(R.string.bill_hist_pdf_opt_estimate_fmt, split.estimateBills.size()),
+                getString(R.string.bill_hist_pdf_opt_gst_fmt, split.gstBills.size()),
+                getString(R.string.bill_hist_pdf_opt_return_fmt, split.returnBills.size()),
+                getString(R.string.bill_hist_pdf_opt_separate_all)
+        };
+
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.bill_hist_detailed_pdf_dialog_title)
+                .setItems(options, (dialog, which) -> {
+                    switch (which) {
+                        case 0:
+                            exportDetailedPdfAsync(
+                                    snapshot,
+                                    getString(R.string.bill_hist_detailed_pdf_title),
+                                    BillReportSplitter.getBaseFileName(BillReportSplitter.ReportCategory.ALL)
+                            );
+                            break;
+                        case 1:
+                            if (split.estimateBills.isEmpty()) {
+                                Toast.makeText(getContext(), R.string.bill_hist_no_estimate_bills, Toast.LENGTH_SHORT).show();
+                            } else {
+                                exportDetailedPdfAsync(
+                                        split.estimateBills,
+                                        getString(R.string.bill_hist_detailed_estimate_title),
+                                        BillReportSplitter.getBaseFileName(BillReportSplitter.ReportCategory.ESTIMATE)
+                                );
+                            }
+                            break;
+                        case 2:
+                            if (split.gstBills.isEmpty()) {
+                                Toast.makeText(getContext(), R.string.bill_hist_no_gst_bills, Toast.LENGTH_SHORT).show();
+                            } else {
+                                exportDetailedPdfAsync(
+                                        split.gstBills,
+                                        getString(R.string.bill_hist_detailed_gst_title),
+                                        BillReportSplitter.getBaseFileName(BillReportSplitter.ReportCategory.GST)
+                                );
+                            }
+                            break;
+                        case 3:
+                            if (split.returnBills.isEmpty()) {
+                                Toast.makeText(getContext(), R.string.bill_hist_no_return_bills, Toast.LENGTH_SHORT).show();
+                            } else {
+                                exportDetailedPdfAsync(
+                                        split.returnBills,
+                                        getString(R.string.bill_hist_detailed_return_title),
+                                        BillReportSplitter.getBaseFileName(BillReportSplitter.ReportCategory.RETURN)
+                                );
+                            }
+                            break;
+                        case 4:
+                            exportAllSeparateDetailedPdfsAsync(split);
+                            break;
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void exportDetailedPdfAsync(List<BillHistoryModel> bills, String reportTitle, String baseFileName) {
+        if (bills == null || bills.isEmpty() || getContext() == null) return;
+        final Context resCtx = LocaleHelper.onAttach(requireContext().getApplicationContext());
+        final List<BillHistoryModel> billsCopy = new ArrayList<>(bills);
+
+        databaseSystem.databaseExecutor.execute(() -> {
+            PdfDocument document = buildDetailedBillsPdfDocument(resCtx, billsCopy, reportTitle);
+            String savedTarget = savePdfDocumentToStorage(resCtx, document, baseFileName);
+            mainHandler.post(() -> {
+                if (!isAdded() || getContext() == null) return;
+                if (savedTarget != null) {
+                    String msg = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                            ? getString(R.string.toast_saved_downloads_fmt, savedTarget)
+                            : getString(R.string.toast_saved_path_fmt, savedTarget);
+                    Toast.makeText(getContext(), msg, Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(getContext(), getString(R.string.toast_error_saving_pdf_fmt, "IO Error"), Toast.LENGTH_LONG).show();
+                }
+            });
+        });
+    }
+
+    private void exportAllSeparateDetailedPdfsAsync(BillReportSplitter.SplitResult split) {
+        if (getContext() == null) return;
+        final Context resCtx = LocaleHelper.onAttach(requireContext().getApplicationContext());
+        final String estTitle = getString(R.string.bill_hist_detailed_estimate_title);
+        final String gstTitle = getString(R.string.bill_hist_detailed_gst_title);
+        final String retTitle = getString(R.string.bill_hist_detailed_return_title);
+
+        databaseSystem.databaseExecutor.execute(() -> {
+            List<String> savedNames = new ArrayList<>();
+            if (!split.estimateBills.isEmpty()) {
+                PdfDocument doc = buildDetailedBillsPdfDocument(resCtx, split.estimateBills, estTitle);
+                String saved = savePdfDocumentToStorage(resCtx, doc, BillReportSplitter.getBaseFileName(BillReportSplitter.ReportCategory.ESTIMATE));
+                if (saved != null) savedNames.add(saved);
+            }
+            if (!split.gstBills.isEmpty()) {
+                PdfDocument doc = buildDetailedBillsPdfDocument(resCtx, split.gstBills, gstTitle);
+                String saved = savePdfDocumentToStorage(resCtx, doc, BillReportSplitter.getBaseFileName(BillReportSplitter.ReportCategory.GST));
+                if (saved != null) savedNames.add(saved);
+            }
+            if (!split.returnBills.isEmpty()) {
+                PdfDocument doc = buildDetailedBillsPdfDocument(resCtx, split.returnBills, retTitle);
+                String saved = savePdfDocumentToStorage(resCtx, doc, BillReportSplitter.getBaseFileName(BillReportSplitter.ReportCategory.RETURN));
+                if (saved != null) savedNames.add(saved);
+            }
+
+            mainHandler.post(() -> {
+                if (!isAdded() || getContext() == null) return;
+                if (savedNames.isEmpty()) {
+                    Toast.makeText(getContext(), R.string.bill_hist_no_detailed_pdf, Toast.LENGTH_SHORT).show();
+                } else {
+                    String joined = String.join("\n• ", savedNames);
+                    Toast.makeText(
+                            getContext(),
+                            getString(R.string.bill_hist_saved_separate_pdfs_fmt, savedNames.size(), "• " + joined),
+                            Toast.LENGTH_LONG
+                    ).show();
+                }
+            });
+        });
+    }
+
+    private String getLocalizedBillType(Context ctx, String billType) {
+        if ("GST".equalsIgnoreCase(billType) || "GST Bill".equalsIgnoreCase(billType)) {
+            return ctx.getString(R.string.bill_type_badge_gst);
+        }
+        if ("Return".equalsIgnoreCase(billType)) {
+            return ctx.getString(R.string.pdf_return_bill);
+        }
+        return ctx.getString(R.string.bill_header_estimate);
+    }
+
+    private String getLocalizedPaymentMode(Context ctx, String paymentMode) {
+        if (paymentMode == null || paymentMode.trim().isEmpty()) return ctx.getString(R.string.label_na);
+        if ("Cash".equalsIgnoreCase(paymentMode)) return ctx.getString(R.string.label_cash);
+        if ("Online / UPI".equalsIgnoreCase(paymentMode) || "Online".equalsIgnoreCase(paymentMode)) return ctx.getString(R.string.label_online_upi);
+        if ("Split".equalsIgnoreCase(paymentMode)) return ctx.getString(R.string.label_split);
+        if ("Credit/Due".equalsIgnoreCase(paymentMode)) return ctx.getString(R.string.label_credit_due);
+        return paymentMode.trim();
+    }
+
+    private String safeValue(Context ctx, String value) {
+        return (value == null || value.trim().isEmpty()) ? ctx.getString(R.string.label_na) : value.trim();
+    }
+
+    private PdfDocument buildDetailedBillsPdfDocument(Context ctx, List<BillHistoryModel> bills, String reportTitle) {
         PdfDocument document = new PdfDocument();
-        int pageWidth = 595, pageHeight = 842; // A4 Portrait
+        int pageWidth = 595, pageHeight = 842;
         PdfDocument.PageInfo pageInfo = new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create();
         PdfDocument.Page page = document.startPage(pageInfo);
         Canvas canvas = page.getCanvas();
 
-        // Setup Paint objects
-        Paint paint = new Paint(); // Normal text
+        Paint paint = new Paint();
         paint.setTextSize(10f);
         paint.setColor(Color.BLACK);
 
-        Paint boldPaint = new Paint(paint); // Bold text
+        Paint boldPaint = new Paint(paint);
         boldPaint.setFakeBoldText(true);
 
-        Paint headerPaint = new Paint(boldPaint); // Slightly larger bold for bill headers
+        Paint headerPaint = new Paint(boldPaint);
         headerPaint.setTextSize(12f);
 
-        Paint titlePaint = new Paint(headerPaint); // Largest bold for main title
+        Paint titlePaint = new Paint(headerPaint);
         titlePaint.setTextSize(18f);
 
-        Paint smallPaint = new Paint(paint); // Smaller text for generation date
+        Paint smallPaint = new Paint(paint);
         smallPaint.setTextSize(9f);
 
-
-        int x = 30; // Left margin
-        int y = 50; // Starting Y position
+        int x = 30;
+        int y = 50;
         final int lineSpacing = 16;
-        final int itemIndent = x + 15; // Indentation for items
-        final int sectionSpacing = 25; // Space after each bill section
-        final int marginBottom = 50; // Bottom page margin
+        final int itemIndent = x + 15;
+        final int sectionSpacing = 25;
+        final int marginBottom = 50;
 
-        // --- PDF Header ---
-        canvas.drawText("Detailed Bill Report", x, y, titlePaint);
+        canvas.drawText(reportTitle, x, y, titlePaint);
         y += 25;
         String date = new SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).format(new Date());
-        canvas.drawText("Generated on: " + date, x, y, smallPaint);
+        canvas.drawText(ctx.getString(R.string.pdf_generated_on_fmt, date), x, y, smallPaint);
         y += sectionSpacing;
 
-        // --- Loop through each bill in the filtered list ---
-        for (BillHistoryModel billSummary : filteredList) {
-            Log.d(TAG, "Processing Bill ID " + billSummary.billId + " for detailed PDF.");
-            // --- Estimate space needed for the next bill entry (header + a few items) ---
-            int estimatedHeight = 8 * lineSpacing; // Header lines + separator + total + items header + couple of items
+        for (BillHistoryModel billSummary : bills) {
+            int estimatedHeight = 8 * lineSpacing;
             if (y > pageHeight - marginBottom - estimatedHeight) {
-                Log.d(TAG, "Page break needed before Bill ID " + billSummary.billId);
                 document.finishPage(page);
                 page = document.startPage(pageInfo);
                 canvas = page.getCanvas();
-                y = 50; // Reset Y
+                y = 50;
             }
 
-            // Fetch full details for this specific bill
             Cursor billCursor = dbHelper.getBillDetails(billSummary.billId);
             if (billCursor != null && billCursor.moveToFirst()) {
-                Log.d(TAG, "Fetched details for Bill ID " + billSummary.billId);
                 try {
                     String custName = billCursor.getString(billCursor.getColumnIndexOrThrow("name"));
                     String custPhone = billCursor.getString(billCursor.getColumnIndexOrThrow("phone"));
@@ -474,108 +847,94 @@ public class BillHistoryFragment extends Fragment {
                     String debtDueDate = billCursor.getString(billCursor.getColumnIndexOrThrow("debt_due_date"));
                     double debtAmount = billCursor.getDouble(billCursor.getColumnIndexOrThrow("debt_amount"));
 
-                    // --- Draw Bill Header ---
-                    canvas.drawText("Bill #" + billSummary.billId, x, y, headerPaint);
+                    canvas.drawText(ctx.getString(R.string.bill_hist_pdf_bill_header_fmt, billSummary.billId, getLocalizedBillType(ctx, billSummary.billType)), x, y, headerPaint);
                     y += lineSpacing;
-                    canvas.drawText("Customer: " + safeValue(custName) + " (" + safeValue(custPhone) + ")", x, y, paint);
+                    canvas.drawText(ctx.getString(R.string.bill_hist_pdf_customer_fmt, safeValue(ctx, custName), safeValue(ctx, custPhone)), x, y, paint);
                     y += lineSpacing;
-                    canvas.drawText("Date: " + billDateTime, x, y, paint);
+                    canvas.drawText(ctx.getString(R.string.bill_hist_pdf_date_fmt, billDateTime), x, y, paint);
                     y += lineSpacing;
-                    canvas.drawText("Payment: " + safeValue(paymentMode) + " | " + safeValue(paymentDetails), x, y, paint);
+                    canvas.drawText(ctx.getString(R.string.bill_hist_pdf_payment_fmt, getLocalizedPaymentMode(ctx, paymentMode), safeValue(ctx, paymentDetails)), x, y, paint);
                     y += lineSpacing;
-                    canvas.drawText(String.format(Locale.getDefault(), "Billed: %s | Paid: %s | Debt: %s",
+                    canvas.drawText(ctx.getString(R.string.bill_hist_pdf_amounts_fmt,
                             currencyFormat.format(billedAmount),
                             currencyFormat.format(paidAmount),
                             currencyFormat.format(debtAmount)), x, y, paint);
                     y += lineSpacing;
                     if (debtAmount > 0.001) {
-                        canvas.drawText("Debt Due Date: " + safeValue(debtDueDate), x, y, paint);
+                        canvas.drawText(ctx.getString(R.string.bill_hist_pdf_due_date_fmt, safeValue(ctx, debtDueDate)), x, y, paint);
                         y += lineSpacing;
                     }
-                    // Display rates if available
                     if (goldRate > 0 || silverRate > 0) {
-                        canvas.drawText(String.format(Locale.getDefault(), "Approx. Rates: Gold %s/10g, Silver %s/kg",
+                        canvas.drawText(ctx.getString(R.string.bill_hist_pdf_rates_fmt,
                                 currencyFormat.format(goldRate), currencyFormat.format(silverRate)), x, y, paint);
                         y += lineSpacing;
                     }
-                    // Display GST if applied
                     if (gstPercent > 0) {
-                        canvas.drawText(String.format(Locale.getDefault(), "GST Applied: %.2f%%", gstPercent), x, y, paint);
+                        canvas.drawText(ctx.getString(R.string.bill_hist_pdf_gst_fmt, gstPercent), x, y, paint);
                         y += lineSpacing;
                     }
 
-                    // Fetch Return Items for this bill
-                    Cursor returnCursor = dbHelper.getReturnItemsForBill(billSummary.billId);
                     boolean hasReturnItems = false;
-                    if (returnCursor != null && returnCursor.moveToFirst()) {
-                        hasReturnItems = true;
-                        int rTypeCol = returnCursor.getColumnIndexOrThrow("return_type");
-                        int rWeightCol = returnCursor.getColumnIndexOrThrow("return_weight");
-                        int rDeductCol = returnCursor.getColumnIndexOrThrow("return_deduct_amount");
+                    try (Cursor returnCursor = dbHelper.getReturnItemsForBill(billSummary.billId)) {
+                        if (returnCursor != null && returnCursor.moveToFirst()) {
+                            hasReturnItems = true;
+                            int rTypeCol = returnCursor.getColumnIndexOrThrow("return_type");
+                            int rWeightCol = returnCursor.getColumnIndexOrThrow("return_weight");
+                            int rDeductCol = returnCursor.getColumnIndexOrThrow("return_deduct_amount");
 
-                        canvas.drawText("Return Items:", x, y, boldPaint);
-                        y += lineSpacing;
-
-                        do {
-                            if (y > pageHeight - marginBottom) {
-                                document.finishPage(page);
-                                page = document.startPage(pageInfo);
-                                canvas = page.getCanvas();
-                                y = 50;
-                                canvas.drawText("Bill #" + billSummary.billId + " (continued)", x, y, headerPaint); y += lineSpacing;
-                                canvas.drawText("Return Items (continued):", x, y, boldPaint); y += lineSpacing;
-                            }
-
-                            String rType = returnCursor.getString(rTypeCol);
-                            double rWeight = returnCursor.getDouble(rWeightCol);
-                            double rDeduct = returnCursor.getDouble(rDeductCol);
-
-                            canvas.drawText(String.format(Locale.getDefault(), "• %s: %.3f g | Deduction: %s",
-                                    rType, rWeight, currencyFormat.format(rDeduct)), itemIndent, y, paint);
+                            canvas.drawText(ctx.getString(R.string.bill_hist_pdf_return_items), x, y, boldPaint);
                             y += lineSpacing;
-                        } while (returnCursor.moveToNext());
-                        returnCursor.close();
+
+                            do {
+                                if (y > pageHeight - marginBottom) {
+                                    document.finishPage(page);
+                                    page = document.startPage(pageInfo);
+                                    canvas = page.getCanvas();
+                                    y = 50;
+                                    canvas.drawText(ctx.getString(R.string.bill_hist_pdf_bill_continued_fmt, billSummary.billId), x, y, headerPaint); y += lineSpacing;
+                                    canvas.drawText(ctx.getString(R.string.bill_hist_pdf_return_items_cont), x, y, boldPaint); y += lineSpacing;
+                                }
+
+                                String rType = returnCursor.getString(rTypeCol);
+                                double rWeight = returnCursor.getDouble(rWeightCol);
+                                double rDeduct = returnCursor.getDouble(rDeductCol);
+
+                                canvas.drawText(ctx.getString(R.string.bill_hist_pdf_return_line_fmt,
+                                        rType, rWeight, currencyFormat.format(rDeduct)), itemIndent, y, paint);
+                                y += lineSpacing;
+                            } while (returnCursor.moveToNext());
+                        }
                     }
 
                     if (!hasReturnItems) {
-                        // Fallback to old single return column if no new return items found (for old bills)
-                         returnItemType = billCursor.getString(billCursor.getColumnIndexOrThrow("return_item_type"));
-                         returnItemWeight = billCursor.getDouble(billCursor.getColumnIndexOrThrow("return_item_weight"));
-                         returnItemDeduction = billCursor.getDouble(billCursor.getColumnIndexOrThrow("return_item_deduct_amount"));
-
                         boolean hasOldReturn = (returnItemType != null && !returnItemType.trim().isEmpty())
                                 || returnItemWeight > 0.001
                                 || returnItemDeduction > 0.001;
 
                         if (hasOldReturn) {
-                            canvas.drawText("Return Item:", x, y, boldPaint);
+                            canvas.drawText(ctx.getString(R.string.bill_hist_pdf_return_item), x, y, boldPaint);
                             y += lineSpacing;
-                            canvas.drawText(String.format(Locale.getDefault(), "• %s: %.3f g | Deduction: %s",
-                                    safeValue(returnItemType), returnItemWeight, currencyFormat.format(returnItemDeduction)), itemIndent, y, paint);
+                            canvas.drawText(ctx.getString(R.string.bill_hist_pdf_return_line_fmt,
+                                    safeValue(ctx, returnItemType), returnItemWeight, currencyFormat.format(returnItemDeduction)), itemIndent, y, paint);
                             y += lineSpacing;
                         }
                     }
 
-                    y += 5; // Extra space before items header
-
-                    // --- Draw Items Header ---
-                    canvas.drawText("Items Purchased:", x, y, boldPaint);
+                    y += 5;
+                    canvas.drawText(ctx.getString(R.string.bill_hist_pdf_items_purchased), x, y, boldPaint);
                     y += lineSpacing;
 
                 } catch (Exception e) {
-                    Log.e(TAG, "Error reading bill details cursor for PDF: " + e.getMessage());
-                    // Draw an error message for this bill in the PDF?
-                    canvas.drawText("Error loading details for Bill #" + billSummary.billId, x, y, paint);
+                    Log.e(TAG, "Error reading bill details cursor for PDF", e);
+                    canvas.drawText(ctx.getString(R.string.bill_hist_pdf_error_loading_fmt, billSummary.billId), x, y, paint);
                     y += lineSpacing;
                 } finally {
                     billCursor.close();
                 }
 
-                // --- Fetch and Draw Items for this bill ---
                 Cursor itemCursor = dbHelper.getItemsForBill(billSummary.billId);
                 boolean itemsFound = false;
                 if (itemCursor != null) {
-                    Log.d(TAG, "Fetched " + itemCursor.getCount() + " items for Bill ID " + billSummary.billId);
                     try {
                         if (itemCursor.moveToFirst()) {
                             itemsFound = true;
@@ -584,152 +943,137 @@ public class BillHistoryFragment extends Fragment {
                             int typeCol = itemCursor.getColumnIndexOrThrow("type");
                             int itemIndex = 1;
                             do {
-                                // --- Check for page break before drawing EACH item ---
                                 if (y > pageHeight - marginBottom) {
-                                    Log.v(TAG, "Page break needed within items list for Bill ID " + billSummary.billId);
                                     document.finishPage(page);
                                     page = document.startPage(pageInfo);
                                     canvas = page.getCanvas();
-                                    y = 50; // Reset Y
-                                    // Optionally redraw bill header on new page if items span pages
-                                    canvas.drawText("Bill #" + billSummary.billId + " (continued)", x, y, headerPaint); y += lineSpacing;
-                                    canvas.drawText("Items Purchased (continued):", x, y, boldPaint); y += lineSpacing;
+                                    y = 50;
+                                    canvas.drawText(ctx.getString(R.string.bill_hist_pdf_bill_continued_fmt, billSummary.billId), x, y, headerPaint); y += lineSpacing;
+                                    canvas.drawText(ctx.getString(R.string.bill_hist_pdf_items_purchased_cont), x, y, boldPaint); y += lineSpacing;
                                 }
 
                                 String iName = itemCursor.getString(nameCol);
                                 double iWeight = itemCursor.getDouble(weightCol);
                                 String iType = itemCursor.getString(typeCol);
-                                canvas.drawText(String.format(Locale.getDefault(), "%d. %s (%s) - %.3f g",
-                                        itemIndex,
-                                        safeValue(iName),
-                                        safeValue(iType),
-                                        iWeight), itemIndent, y, paint);
+                                canvas.drawText(ctx.getString(R.string.bill_hist_pdf_item_line_fmt,
+                                        itemIndex, safeValue(ctx, iName), safeValue(ctx, iType), iWeight), itemIndent, y, paint);
                                 y += lineSpacing;
                                 itemIndex++;
                             } while (itemCursor.moveToNext());
                         }
                     } catch (Exception e) {
-                        Log.e(TAG, "Error reading item cursor for PDF: " + e.getMessage());
-                        canvas.drawText(" (Error loading items)", itemIndent, y, paint); y += lineSpacing;
+                        Log.e(TAG, "Error reading item cursor for PDF", e);
+                        canvas.drawText(ctx.getString(R.string.bill_hist_pdf_error_items), itemIndent, y, paint);
+                        y += lineSpacing;
                     } finally {
                         itemCursor.close();
                     }
-                } else {
-                    Log.w(TAG, "Item cursor was null for Bill ID " + billSummary.billId);
                 }
 
-                // If cursor was valid but empty, or loop didn't run
                 if (!itemsFound) {
-                    canvas.drawText(" (No items recorded)", itemIndent, y, paint);
-                    y+= lineSpacing;
+                    canvas.drawText(ctx.getString(R.string.bill_hist_pdf_no_items), itemIndent, y, paint);
+                    y += lineSpacing;
                 }
 
-
-                // --- Draw Bill Total ---
-                if (y > pageHeight - marginBottom - lineSpacing) { // Check again before drawing total
-                    Log.v(TAG, "Page break needed before total for Bill ID " + billSummary.billId);
+                if (y > pageHeight - marginBottom - lineSpacing) {
                     document.finishPage(page);
                     page = document.startPage(pageInfo);
                     canvas = page.getCanvas();
-                    y = 50; // Reset Y
+                    y = 50;
                 }
-                // Use total amount from summary model as it's already available
-                canvas.drawText("Total Amount: " + currencyFormat.format(billSummary.totalAmount), x, y, boldPaint);
-                y += sectionSpacing; // Space before next bill's section
+                canvas.drawText(ctx.getString(R.string.bill_hist_pdf_total_fmt, currencyFormat.format(billSummary.totalAmount)), x, y, boldPaint);
+                y += sectionSpacing;
 
-                // --- Draw a separator line (optional) ---
-                if (y < pageHeight - marginBottom) { // Avoid drawing line at very bottom
-                    canvas.drawLine(x, y - (sectionSpacing / 2), pageWidth - x, y - (sectionSpacing / 2), paint);
+                if (y < pageHeight - marginBottom) {
+                    canvas.drawLine(x, y - (sectionSpacing / 2f), pageWidth - x, y - (sectionSpacing / 2f), paint);
                 }
-
-
-            } else { // billCursor was null or empty initially
-                Log.e(TAG, "Could not fetch details for Bill ID " + billSummary.billId + " for PDF.");
-                // Draw placeholder/error in PDF
-                canvas.drawText("Bill #" + billSummary.billId, x, y, headerPaint); y += lineSpacing;
-                canvas.drawText("Customer: " + billSummary.customerName, x, y, paint); y += lineSpacing;
-                canvas.drawText(" (Error fetching full details) ", x, y, paint); y += lineSpacing;
-                canvas.drawText("Total Amount: " + currencyFormat.format(billSummary.totalAmount), x, y, boldPaint); y+= sectionSpacing;
-                if (y < pageHeight - marginBottom) canvas.drawLine(x, y - (sectionSpacing / 2), pageWidth - x, y - (sectionSpacing / 2), paint);
-                if(billCursor != null) billCursor.close(); // Ensure closed even if moveToFirst failed
+            } else {
+                canvas.drawText(ctx.getString(R.string.bill_hist_pdf_bill_id_only_fmt, billSummary.billId), x, y, headerPaint); y += lineSpacing;
+                canvas.drawText(ctx.getString(R.string.bill_hist_pdf_customer_only_fmt, billSummary.customerName), x, y, paint); y += lineSpacing;
+                canvas.drawText(ctx.getString(R.string.bill_hist_pdf_error_details), x, y, paint); y += lineSpacing;
+                canvas.drawText(ctx.getString(R.string.bill_hist_pdf_total_fmt, currencyFormat.format(billSummary.totalAmount)), x, y, boldPaint); y += sectionSpacing;
+                if (y < pageHeight - marginBottom) canvas.drawLine(x, y - (sectionSpacing / 2f), pageWidth - x, y - (sectionSpacing / 2f), paint);
+                if (billCursor != null) billCursor.close();
             }
-        } // End of loop through bills
+        }
 
-        document.finishPage(page); // Finish the very last page
-        savePdfDocument(document, "Detailed_Bill_Report"); // Use helper to save
-        Log.i(TAG, "Detailed Bill PDF generation complete.");
+        document.finishPage(page);
+        return document;
     }
 
-    // --- HELPER METHOD TO SAVE PDF using MediaStore ---
     private void savePdfDocument(PdfDocument document, String baseFileName) {
-        Log.d(TAG, "Saving PDF: " + baseFileName);
-        ContentValues values = new ContentValues();
-        String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
-        String fileName = baseFileName + "_" + timestamp + ".pdf";
-
-        values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
-        values.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
-        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-
-        Uri uri = null;
-        OutputStream outputStream = null;
-        try {
-            // Use ContentResolver which doesn't require direct storage permission on API 29+
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                uri = requireActivity().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-            } else {
-                // Handling for older APIs would require WRITE_EXTERNAL_STORAGE permission
-                Log.w(TAG, "MediaStore API level lower than Q, saving PDF might require explicit permission.");
-                Toast.makeText(getContext(), "Saving PDF requires storage permission on older Android versions.", Toast.LENGTH_LONG).show();
-                document.close();
-                return; // Stop if on older version and permission not handled
-            }
-
-            if (uri == null) { throw new IOException("Failed to create MediaStore entry for PDF."); }
-
-            outputStream = requireActivity().getContentResolver().openOutputStream(uri);
-            if (outputStream == null) { throw new IOException("Failed to open output stream for URI: " + uri); }
-
-            document.writeTo(outputStream);
-            Log.i(TAG, "PDF saved successfully to Downloads: " + fileName);
-            Toast.makeText(getContext(), fileName + " saved to Downloads!", Toast.LENGTH_LONG).show();
-
-        } catch (IOException e) {
-            Log.e(TAG, "Error saving PDF '" + fileName + "': " + e.getMessage(), e);
-            Toast.makeText(getContext(), "Error saving PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
-            // Attempt to delete the partially created file if URI was obtained
-            if (uri != null) {
-                try { requireActivity().getContentResolver().delete(uri, null, null); } catch (Exception deleteEx) { Log.e(TAG, "Error deleting partial PDF URI: " + deleteEx.getMessage());}
-            }
-        } catch (IllegalStateException e) {
-            // Catch IllegalStateException if requireActivity() or requireContext() is called when fragment not attached
-            Log.e(TAG, "Error saving PDF - Fragment not attached: " + e.getMessage());
-            Toast.makeText(getActivity(), "Error: Could not save PDF (Fragment not ready).", Toast.LENGTH_SHORT).show(); // Use getActivity() for context here
-        } finally {
-            // Ensure resources are closed
-            if (outputStream != null) {
-                try { outputStream.close(); } catch (IOException e) { Log.e(TAG, "Error closing PDF output stream: " + e.getMessage()); }
-            }
-            document.close(); // Always close the document
+        String savedTarget = savePdfDocumentToStorage(requireContext().getApplicationContext(), document, baseFileName);
+        if (savedTarget != null) {
+            String msg = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                    ? getString(R.string.toast_saved_downloads_fmt, savedTarget)
+                    : getString(R.string.toast_saved_path_fmt, savedTarget);
+            Toast.makeText(getContext(), msg, Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(getContext(), getString(R.string.toast_error_saving_pdf_fmt, "IO Error"), Toast.LENGTH_LONG).show();
         }
     }
 
+    @Nullable
+    private String savePdfDocumentToStorage(Context ctx, PdfDocument document, String baseFileName) {
+        String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+        String fileName = baseFileName + "_" + timestamp + ".pdf";
+
+        Uri uri = null;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+                values.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                uri = ctx.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) { throw new IOException("Failed to create MediaStore entry for PDF."); }
+
+                try (OutputStream outputStream = ctx.getContentResolver().openOutputStream(uri)) {
+                    if (outputStream == null) { throw new IOException("Failed to open output stream for URI: " + uri); }
+                    document.writeTo(outputStream);
+                }
+                return fileName;
+            } else {
+                File dir = ctx.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
+                if (dir == null) dir = ctx.getFilesDir();
+                if (!dir.exists() && !dir.mkdirs()) {
+                    Log.w(TAG, "Could not create dir: " + dir.getAbsolutePath());
+                }
+                File outFile = new File(dir, fileName);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    document.writeTo(fos);
+                }
+                return outFile.getAbsolutePath();
+            }
+        } catch (IOException | IllegalStateException e) {
+            Log.e(TAG, "Error saving PDF", e);
+            if (uri != null) {
+                try { ctx.getContentResolver().delete(uri, null, null); } catch (Exception ignored) {}
+            }
+            return null;
+        } finally {
+            document.close();
+        }
+    }
 
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        mainHandler.removeCallbacksAndMessages(null);
         recyclerView = null;
         billHistoryEmpty = null;
         totalSalesText = null;
         totalCollectedText = null;
+        totalPendingText = null;
+        countBadgeText = null;
+        billTypeChip = null;
+        billSortChip = null;
         adapter = null;
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        Log.d(TAG, "onResume called");
-        // Reload data from DB in case bills were added/deleted elsewhere
         if (dbHelper != null) {
             loadBillHistory();
         }

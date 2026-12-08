@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.cardview.widget.CardView
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical">
@@ -13,7 +14,7 @@
             android:id="@+id/itemName"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="The Text is shown here"
+            tools:text="The Text is shown here"
             android:textSize="25sp" />
 
         <TextView
@@ -21,12 +22,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textSize="25sp"
-            android:hint=" Text is shown here"/>
+            tools:text="Text is shown here"/>
         <TextView
             android:id="@+id/itemType"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textSize="25sp"
-            android:hint="The Text is shown here"/>
+            tools:text="The Text is shown here"/>
     </LinearLayout>
 </androidx.cardview.widget.CardView>

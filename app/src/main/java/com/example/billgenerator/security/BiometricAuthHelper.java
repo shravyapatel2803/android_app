@@ -1,7 +1,7 @@
 package com.example.billgenerator.security;
 
+import android.app.KeyguardManager;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -10,6 +10,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
+
+import com.example.billgenerator.R;
 
 import java.util.concurrent.Executor;
 
@@ -32,6 +34,8 @@ public class BiometricAuthHelper {
 
         Executor executor = ContextCompat.getMainExecutor(activity);
         BiometricManager biometricManager = BiometricManager.from(activity);
+        KeyguardManager keyguardManager = (KeyguardManager) activity.getSystemService(Context.KEYGUARD_SERVICE);
+        boolean isDeviceSecure = keyguardManager != null && keyguardManager.isDeviceSecure();
 
         // Define the types of authenticators allowed
         final int authenticators = BiometricManager.Authenticators.DEVICE_CREDENTIAL | BiometricManager.Authenticators.BIOMETRIC_STRONG;
@@ -43,33 +47,44 @@ public class BiometricAuthHelper {
                 break; // Proceed
             // Handle various error cases...
             case BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE:
-                Log.e(TAG, "No biometric features available.");
-                Toast.makeText(activity, "Biometric features unavailable.", Toast.LENGTH_SHORT).show();
-                callback.onBiometricsUnavailable(); return;
+                if (isDeviceSecure) {
+                    Log.w(TAG, "No biometric hardware, falling back to device credential.");
+                    break;
+                }
+                Log.e(TAG, "No biometric features available and device is not secured.");
+                callback.onDeviceNotSecured(); return;
             case BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE:
+                if (isDeviceSecure) {
+                    Log.w(TAG, "Biometric hardware unavailable, using device credential.");
+                    break;
+                }
                 Log.e(TAG, "Biometric features currently unavailable.");
-                Toast.makeText(activity, "Biometrics currently unavailable.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(activity, R.string.toast_biometrics_unavailable, Toast.LENGTH_SHORT).show();
                 callback.onBiometricsUnavailable(); return;
             case BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED:
-                // IMPORTANT: If DEVICE_CREDENTIAL is allowed (as it is here),
-                // this case means *biometrics* aren't enrolled, but PIN/Pattern/Pass *might* be.
-                // The prompt will still work if a device credential is set.
-                // If *only* BIOMETRIC_STRONG was allowed, this would be a hard failure.
-                Log.w(TAG, "No biometrics enrolled, device credential will be used if available.");
-                // We proceed because DEVICE_CREDENTIAL is allowed.
+                if (!isDeviceSecure) {
+                    Log.w(TAG, "No biometrics and no device lock screen configured.");
+                    callback.onDeviceNotSecured();
+                    return;
+                }
+                Log.w(TAG, "No biometrics enrolled, device credential will be used.");
                 break;
             case BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED:
                 Log.e(TAG, "Biometric security update required.");
-                Toast.makeText(activity, "Security update required.", Toast.LENGTH_LONG).show();
+                Toast.makeText(activity, R.string.toast_security_update_required, Toast.LENGTH_LONG).show();
                 callback.onBiometricsUnavailable(); return;
             case BiometricManager.BIOMETRIC_ERROR_UNSUPPORTED:
                 Log.e(TAG, "Biometric authentication unsupported.");
-                Toast.makeText(activity, "Biometrics unsupported.", Toast.LENGTH_LONG).show();
+                Toast.makeText(activity, R.string.toast_biometrics_unsupported, Toast.LENGTH_LONG).show();
                 callback.onBiometricsUnavailable(); return;
             case BiometricManager.BIOMETRIC_STATUS_UNKNOWN:
             default: // Catch unknown status too
+                if (!isDeviceSecure) {
+                    callback.onDeviceNotSecured();
+                    return;
+                }
                 Log.e(TAG, "Biometric status unknown or unexpected error.");
-                Toast.makeText(activity, "Cannot determine biometric status.", Toast.LENGTH_LONG).show();
+                Toast.makeText(activity, R.string.toast_biometric_status_unknown, Toast.LENGTH_LONG).show();
                 callback.onBiometricsUnavailable(); return;
         }
 
@@ -80,12 +95,16 @@ public class BiometricAuthHelper {
             public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
                 super.onAuthenticationError(errorCode, errString);
                 Log.e(TAG, "Authentication error: Code " + errorCode + " - " + errString);
+                if (errorCode == BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL) {
+                    callback.onDeviceNotSecured();
+                    return;
+                }
                 callback.onAuthenticationError(errorCode, errString);
                 // Avoid showing generic toast for user cancellations
                 if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
                         errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
                         errorCode != BiometricPrompt.ERROR_CANCELED) { // Check ERROR_CANCELED too
-                    Toast.makeText(activity.getApplicationContext(), "Auth error: " + errString, Toast.LENGTH_SHORT).show();
+                    Toast.makeText(activity.getApplicationContext(), activity.getString(R.string.toast_auth_error_fmt, errString), Toast.LENGTH_SHORT).show();
                 }
             }
 
@@ -114,8 +133,8 @@ public class BiometricAuthHelper {
 
         // --- Configure the Prompt Dialog ---
         BiometricPrompt.PromptInfo.Builder promptInfoBuilder = new BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Authentication Required") // Simpler title
-                .setSubtitle("Unlock Bill Generator")
+                .setTitle(activity.getString(R.string.auth_required_title)) // Simpler title
+                .setSubtitle(activity.getString(R.string.auth_unlock_subtitle))
                 // .setDescription("Use screen lock or biometrics") // Optional
                 .setAllowedAuthenticators(authenticators); // Use the defined authenticators
 
@@ -129,7 +148,7 @@ public class BiometricAuthHelper {
             promptInfo = promptInfoBuilder.build(); // This is where the crash occurred
         } catch (IllegalArgumentException e) {
             Log.e(TAG, "Error building PromptInfo: " + e.getMessage(), e);
-            Toast.makeText(activity, "Biometric setup error.", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, R.string.toast_biometric_setup_error, Toast.LENGTH_LONG).show();
             callback.onBiometricsUnavailable(); // Treat as unavailable
             return;
         }

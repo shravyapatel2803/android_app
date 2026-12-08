@@ -3,6 +3,7 @@ package com.example.billgenerator;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.view.WindowManager;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -19,9 +20,26 @@ public class BaseActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        LocaleHelper.syncApplicationResources(this);
         // Apply Font Size Theme
         applyFontSizeTheme();
         super.onCreate(savedInstanceState);
+        applyPrivacyScreenFlag();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        applyPrivacyScreenFlag();
+    }
+
+    protected void applyPrivacyScreenFlag() {
+        SharedPreferences prefs = getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
+        if (prefs.getBoolean("enable_privacy_mode", false)) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
     }
 
     private void applyFontSizeTheme() {

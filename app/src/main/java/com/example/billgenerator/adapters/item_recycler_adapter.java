@@ -46,9 +46,9 @@ public class item_recycler_adapter extends RecyclerView.Adapter<item_recycler_ad
 
         holder.llm.setOnLongClickListener(v -> {
             new AlertDialog.Builder(context)
-                    .setTitle("Remove Item")
-                    .setMessage("Are you sure you want to remove this item from the bill?")
-                    .setPositiveButton("Yes", (dialog, which) -> {
+                    .setTitle(R.string.dialog_remove_item_title)
+                    .setMessage(R.string.dialog_remove_item_msg)
+                    .setPositiveButton(R.string.action_yes, (dialog, which) -> {
                         int pos = holder.getBindingAdapterPosition();
                         if (pos != RecyclerView.NO_POSITION) {
                             // Get the item before removing it
@@ -62,7 +62,7 @@ public class item_recycler_adapter extends RecyclerView.Adapter<item_recycler_ad
                             notifyItemRemoved(pos);
                         }
                     })
-                    .setNegativeButton("No", (dialog, which) -> dialog.dismiss())
+                    .setNegativeButton(R.string.action_no, (dialog, which) -> dialog.dismiss())
                     .show();
             return true;
         });

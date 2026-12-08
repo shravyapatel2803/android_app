@@ -8,21 +8,19 @@ import androidx.viewpager2.adapter.FragmentStateAdapter;
 import com.example.billgenerator.fragments.BillHistoryFragment;
 import com.example.billgenerator.fragments.CustomerDetailsFragment;
 import com.example.billgenerator.fragments.DashboardFragment;
-import com.example.billgenerator.fragments.CollectionModeFragment;
+import com.example.billgenerator.fragments.DebtCustomersFragment;
 import com.example.billgenerator.fragments.GenerateBillFragment;
+import com.example.billgenerator.fragments.KycGalleryFragment;
 import com.example.billgenerator.fragments.NotificationHistoryFragment;
+import com.example.billgenerator.fragments.OrdersFragment;
+import com.example.billgenerator.fragments.PriceCalculatorFragment;
+import com.example.billgenerator.fragments.SchemesFragment;
+import com.example.billgenerator.fragments.SettingsFragment;
 import com.example.billgenerator.fragments.ShopProfileFragment;
 import com.example.billgenerator.fragments.StatsFragment;
-import com.example.billgenerator.fragments.DebtCustomersFragment;
-import com.example.billgenerator.fragments.SupplierManagementFragment;
 import com.example.billgenerator.fragments.StockManagementFragment;
+import com.example.billgenerator.fragments.SupplierManagementFragment;
 import com.example.billgenerator.fragments.WorkerLedgerFragment;
-import com.example.billgenerator.fragments.ReturnOnlyBillFragment;
-
-
-import com.example.billgenerator.fragments.SettingsFragment;
-import com.example.billgenerator.fragments.KycGalleryFragment;
-
 
 public class ViewPagerAdapter extends FragmentStateAdapter {
 
@@ -42,17 +40,18 @@ public class ViewPagerAdapter extends FragmentStateAdapter {
             case 5: return new NotificationHistoryFragment();
             case 6: return new StatsFragment();
             case 7: return new DebtCustomersFragment();
-            case 8: return new CollectionModeFragment();
+            case 8: return new OrdersFragment();
             case 9: return new ShopProfileFragment();
             case 10: return new SupplierManagementFragment();
             case 11: return new WorkerLedgerFragment();
-            case 12: return new ReturnOnlyBillFragment();
+            case 12: return new PriceCalculatorFragment();
             case 13: return new SettingsFragment();
             case 14: return new KycGalleryFragment();
+            case 15: return new SchemesFragment();
             default: return new DashboardFragment();
         }
     }
 
     @Override
-    public int getItemCount() { return 15; }
+    public int getItemCount() { return 16; }
 }

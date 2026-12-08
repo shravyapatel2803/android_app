@@ -1,83 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Widget.Jewells.Card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp"
-    app:cardCornerRadius="14dp"
-    app:strokeColor="?attr/colorOutline"
-    app:strokeWidth="1dp">
+    android:layout_marginHorizontal="4dp"
+    android:layout_marginVertical="4dp"
+    app:cardCornerRadius="14dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="12dp">
+        android:paddingHorizontal="15dp"
+        android:paddingVertical="13dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/debt_item_name"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                android:textStyle="bold" />
+                android:layout_marginEnd="10dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/jewells_on_surface"
+                android:textSize="15.5sp"
+                android:textStyle="bold"
+                tools:text="Customer Name" />
+
+            <TextView
+                android:id="@+id/debt_item_total_debt"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
+                android:textColor="?attr/colorError"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                tools:text="₹ 25,000.00" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/debt_item_contact"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
-
-        <TextView
-            android:id="@+id/debt_item_total_debt"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
-            android:textStyle="bold"
-            android:textColor="?attr/colorError" />
+            android:layout_marginTop="4dp"
+            android:textColor="@color/jewells_on_surface_variant"
+            android:textSize="12.5sp"
+            tools:text="9876543210 • Village" />
 
         <TextView
             android:id="@+id/debt_item_active_debt"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+            android:layout_marginTop="4dp"
+            android:fontFeatureSettings="tnum"
+            android:textColor="@color/jewells_on_surface"
+            android:textSize="12.5sp"
+            tools:text="Active Bills Debt: ₹ 12,000.00" />
 
         <TextView
             android:id="@+id/debt_item_due_date"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+            android:layout_marginTop="3dp"
+            android:textColor="@color/jewells_on_surface_variant"
+            android:textSize="12sp"
+            tools:text="Due: 10 Dec 2026" />
 
         <TextView
             android:id="@+id/debt_item_last_bill"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+            android:textColor="@color/jewells_on_surface_variant"
+            android:textSize="12sp"
+            tools:text="Last bill: 01 Dec 2026" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="10dp"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/debt_item_call_button"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="44dp"
                 android:layout_weight="1"
-                android:text="Call" />
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="44dp"
+                android:text="@string/action_call"
+                android:textSize="13sp"
+                app:cornerRadius="10dp" />
 
             <Space
                 android:layout_width="10dp"
@@ -85,11 +108,16 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/debt_item_whatsapp_button"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="44dp"
                 android:layout_weight="1"
-                android:text="WhatsApp" />
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="44dp"
+                android:text="@string/action_whatsapp"
+                android:textSize="13sp"
+                app:cornerRadius="10dp" />
         </LinearLayout>
 
     </LinearLayout>

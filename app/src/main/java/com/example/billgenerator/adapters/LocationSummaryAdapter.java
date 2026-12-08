@@ -1,5 +1,6 @@
 package com.example.billgenerator.adapters;
 
+import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,7 +13,6 @@ import com.example.billgenerator.R;
 import com.example.billgenerator.models.LocationSummaryItem;
 
 import java.util.ArrayList;
-import java.util.Locale;
 
 public class LocationSummaryAdapter extends RecyclerView.Adapter<LocationSummaryAdapter.ViewHolder> {
 
@@ -38,9 +38,12 @@ public class LocationSummaryAdapter extends RecyclerView.Adapter<LocationSummary
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         LocationSummaryItem item = items.get(position);
+        Context ctx = holder.itemView.getContext();
         holder.villageName.setText(item.village);
-        holder.customerCount.setText(String.format(Locale.getDefault(), "%d customer(s)", item.customerCount));
-        holder.totalDebt.setText(String.format(Locale.getDefault(), "Total Debt: Rs %.2f", item.totalDebt));
+        holder.customerCount.setText(item.customerCount == 1
+                ? ctx.getString(R.string.loc_customer_one, item.customerCount)
+                : ctx.getString(R.string.loc_customer_many, item.customerCount));
+        holder.totalDebt.setText(ctx.getString(R.string.loc_total_debt_fmt, item.totalDebt));
         
         holder.itemView.setOnClickListener(v -> {
             if (listener != null) {
