@@ -68,7 +68,7 @@ public class StockAuditSession {
 
     private static boolean matchesScope(item_recycler_model_stocks item, AuditScope scope) {
         if (scope == AuditScope.ALL) return true;
-        String type = item.getType() == null ? "" : item.getType().trim().toLowerCase(Locale.US);
+        String type = item.getType() == null ? "" : item.getType().trim().toLowerCase(Locale.ROOT);
         if (scope == AuditScope.GOLD) return type.contains("gold");
         if (scope == AuditScope.SILVER) return type.contains("silver");
         return true;
@@ -79,7 +79,7 @@ public class StockAuditSession {
     }
 
     public ScanResult scanBarcode(String rawCode) {
-        String code = rawCode == null ? "" : rawCode.trim();
+        String code = BarcodeUtils.normalizeOrEmpty(rawCode);
         if (code.isEmpty()) {
             return new ScanResult(ScanOutcome.UNKNOWN_BARCODE, "", null);
         }
@@ -87,8 +87,7 @@ public class StockAuditSession {
         // 1. Prefer an unverified available item in scope matching this barcode
         item_recycler_model_stocks alreadyVerifiedMatch = null;
         for (item_recycler_model_stocks item : inScopeAvailable) {
-            String bc = item.getBarcode() == null ? "" : item.getBarcode().trim();
-            if (!bc.isEmpty() && bc.equalsIgnoreCase(code)) {
+            if (BarcodeUtils.matches(item.getBarcode(), code)) {
                 if (!verifiedIds.contains(item.getId())) {
                     verifiedIds.add(item.getId());
                     verifiedItems.add(0, item);
@@ -105,8 +104,7 @@ public class StockAuditSession {
 
         // 2. Check if barcode belongs to an item already marked SOLD in DB
         for (item_recycler_model_stocks soldItem : allSoldItems) {
-            String bc = soldItem.getBarcode() == null ? "" : soldItem.getBarcode().trim();
-            if (!bc.isEmpty() && bc.equalsIgnoreCase(code)) {
+            if (BarcodeUtils.matches(soldItem.getBarcode(), code)) {
                 if (soldMismatchIds.add(soldItem.getId())) {
                     soldMismatchItems.add(0, soldItem);
                 }
@@ -114,8 +112,32 @@ public class StockAuditSession {
             }
         }
 
-        // 3. Unknown barcode
-        String dedupKey = code.toLowerCase(Locale.US);
+        // 3. Fallback: printed tag ID (e.g. JWL-00004) matching an untagged item ID
+        int tagItemId = BarcodeUtils.parseTagItemId(code);
+        if (tagItemId > 0) {
+            for (item_recycler_model_stocks item : inScopeAvailable) {
+                if (item.getId() == tagItemId) {
+                    if (!verifiedIds.contains(item.getId())) {
+                        verifiedIds.add(item.getId());
+                        verifiedItems.add(0, item);
+                        return new ScanResult(ScanOutcome.VERIFIED_NEW, code, item);
+                    } else {
+                        return new ScanResult(ScanOutcome.ALREADY_VERIFIED, code, item);
+                    }
+                }
+            }
+            for (item_recycler_model_stocks soldItem : allSoldItems) {
+                if (soldItem.getId() == tagItemId) {
+                    if (soldMismatchIds.add(soldItem.getId())) {
+                        soldMismatchItems.add(0, soldItem);
+                    }
+                    return new ScanResult(ScanOutcome.SOLD_MISMATCH, code, soldItem);
+                }
+            }
+        }
+
+        // 4. Unknown barcode
+        String dedupKey = BarcodeUtils.canonicalKey(code);
         if (unknownBarcodeSet.add(dedupKey)) {
             unknownBarcodes.add(0, code);
         }

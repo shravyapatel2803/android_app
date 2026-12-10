@@ -39,7 +39,7 @@
             android:textColor="@color/jewells_on_surface"
             android:textSize="15.5sp"
             android:textStyle="bold"
-            app:layout_constraintEnd_toStartOf="@+id/delete_button"
+            app:layout_constraintEnd_toStartOf="@+id/sold_icon_overlay"
             app:layout_constraintStart_toEndOf="@id/item_icon"
             app:layout_constraintTop_toTopOf="parent"
             tools:text="Gold Necklace Set" />
@@ -61,19 +61,36 @@
 
         <TextView
             android:id="@+id/item_weight_textview"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:layout_marginEnd="6dp"
             android:fontFeatureSettings="tnum"
             android:textColor="@color/jewells_on_surface_variant"
             android:textSize="13sp"
             android:textStyle="bold"
             app:layout_constraintBottom_toBottomOf="@id/item_type_textview"
-            app:layout_constraintEnd_toStartOf="@+id/sold_icon_overlay"
             app:layout_constraintStart_toEndOf="@id/item_type_textview"
             app:layout_constraintTop_toTopOf="@id/item_type_textview"
             tools:text="10.500 g" />
+
+        <TextView
+            android:id="@+id/item_barcode_textview"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
+            android:ellipsize="end"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:textColor="@color/jewells_on_surface_variant"
+            android:textSize="11.5sp"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="@id/item_weight_textview"
+            app:layout_constraintEnd_toStartOf="@+id/sold_icon_overlay"
+            app:layout_constraintStart_toEndOf="@id/item_weight_textview"
+            app:layout_constraintTop_toTopOf="@id/item_weight_textview"
+            tools:text="• JWL-00123"
+            tools:visibility="visible" />
 
         <ImageView
             android:id="@+id/sold_icon_overlay"
@@ -84,22 +101,22 @@
             android:src="@drawable/ic_sold_check"
             android:visibility="gone"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/delete_button"
+            app:layout_constraintEnd_toStartOf="@id/item_more_button"
             app:layout_constraintTop_toTopOf="parent"
             tools:visibility="visible" />
 
         <ImageButton
-            android:id="@+id/delete_button"
+            android:id="@+id/item_more_button"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/action_delete"
+            android:contentDescription="@string/action_more_options"
             android:padding="12dp"
-            android:src="@drawable/ic_delete"
+            android:src="@drawable/ic_more_vert"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:tint="@color/status_error" />
+            app:tint="?attr/colorOnSurfaceVariant" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 

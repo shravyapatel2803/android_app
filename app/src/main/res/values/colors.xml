@@ -28,11 +28,11 @@
     <color name="jewells_gold_container">#F4E3B8</color>
     <color name="jewells_on_gold_container">#3D2800</color>
 
-    <!-- Warm Yellowish-White Base & Frosted Glass Surfaces -->
+    <!-- Warm Yellowish-White Base & Crisp Sunlit Frosted Glass Surfaces -->
     <color name="jewells_surface">#FBF6E6</color>
-    <color name="jewells_card_bg">#78FFFDF8</color>
-    <color name="jewells_card_stroke">#B8FFFFFF</color>
-    <color name="jewells_pill_bg">#66FFFFFF</color>
+    <color name="jewells_card_bg">#B0FFFDF8</color>
+    <color name="jewells_card_stroke">#338C6D2E</color>
+    <color name="jewells_pill_bg">#85FFFDF5</color>
     <color name="jewells_surface_variant">#F2EAD3</color>
     <color name="jewells_on_surface">#1C1812</color>
     <color name="jewells_on_surface_variant">#665C4C</color>

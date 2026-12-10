@@ -69,7 +69,7 @@ public class WorkerLedgerFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        dbHelper = new databaseSystem(requireContext());
+        dbHelper = databaseSystem.getInstance(requireContext());
 
         boolean isTablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
         binding.workerRecyclerView.setLayoutManager(
@@ -77,6 +77,7 @@ public class WorkerLedgerFragment extends Fragment {
         adapter = new WorkerAdapter();
         binding.workerRecyclerView.setAdapter(adapter);
         UiAnimationHelper.setupRecyclerViewAnimations(binding.workerRecyclerView);
+        UiAnimationHelper.attachFabScrollBehavior(binding.workerRecyclerView, binding.fabAddWorker);
 
         UiAnimationHelper.configureEmptyState(
                 binding.workerEmptyState.getRoot(),
@@ -184,7 +185,7 @@ public class WorkerLedgerFragment extends Fragment {
                 });
             });
         });
-        dialog.show();
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureDialog(dialog);
     }
 
     private void showTransactionDialog(WorkerModel worker) {
@@ -243,7 +244,7 @@ public class WorkerLedgerFragment extends Fragment {
         etNote.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         root.addView(etNote);
 
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecurePlatformAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(getString(R.string.worker_metal_entry_title_fmt, worker.name))
                 .setView(root)
                 .setPositiveButton(R.string.worker_save_entry, (d, w) -> {
@@ -261,8 +262,7 @@ public class WorkerLedgerFragment extends Fragment {
 
                     handleWorkerLog(worker, type, metal, wStr, nStr);
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private String getLocalizedLogType(String type) {
@@ -347,12 +347,11 @@ public class WorkerLedgerFragment extends Fragment {
                 }
 
                 scroll.addView(list);
-                new AlertDialog.Builder(requireContext())
+                com.example.billgenerator.security.ScreenSecurityHelper.showSecurePlatformAlertDialog(new AlertDialog.Builder(requireContext())
                         .setTitle(getString(R.string.worker_passbook_title_fmt, worker.name))
                         .setView(scroll)
                         .setPositiveButton(R.string.action_close, null)
-                        .setNeutralButton(R.string.worker_plus_entry, (d, w) -> showTransactionDialog(worker))
-                        .show();
+                        .setNeutralButton(R.string.worker_plus_entry, (d, w) -> showTransactionDialog(worker)));
             });
         });
     }
@@ -378,7 +377,7 @@ public class WorkerLedgerFragment extends Fragment {
     }
 
     private void confirmDeleteWorker(WorkerModel worker) {
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecurePlatformAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.worker_delete_title)
                 .setMessage(getString(R.string.worker_delete_msg_fmt, worker.name))
                 .setPositiveButton(R.string.action_delete, (d, w) -> databaseSystem.databaseExecutor.execute(() -> {
@@ -388,8 +387,7 @@ public class WorkerLedgerFragment extends Fragment {
                         loadWorkers();
                     });
                 }))
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void dialPhone(String phone) {

@@ -8,6 +8,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.DrawableRes;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.RecyclerView;
@@ -27,11 +28,18 @@ public final class UiAnimationHelper {
         if (recyclerView == null) {
             return;
         }
+        android.app.ActivityManager am = (android.app.ActivityManager)
+                recyclerView.getContext().getSystemService(android.content.Context.ACTIVITY_SERVICE);
+        if (am != null && am.isLowRamDevice()) {
+            recyclerView.setItemAnimator(null);
+            recyclerView.setLayoutAnimation(null);
+            return;
+        }
         DefaultItemAnimator animator = new DefaultItemAnimator();
-        animator.setAddDuration(260L);
-        animator.setRemoveDuration(200L);
-        animator.setMoveDuration(220L);
-        animator.setChangeDuration(180L);
+        animator.setAddDuration(220L);
+        animator.setRemoveDuration(180L);
+        animator.setMoveDuration(180L);
+        animator.setChangeDuration(160L);
         recyclerView.setItemAnimator(animator);
         LayoutAnimationController layoutAnimation = AnimationUtils.loadLayoutAnimation(
                 recyclerView.getContext(),
@@ -46,6 +54,7 @@ public final class UiAnimationHelper {
         if (dialog == null || dialog.getWindow() == null) {
             return;
         }
+        com.example.billgenerator.security.ScreenSecurityHelper.secureDialog(dialog.getContext(), dialog);
         dialog.getWindow().setWindowAnimations(R.style.Animation_Dialog);
     }
 
@@ -140,6 +149,40 @@ public final class UiAnimationHelper {
                 }
             });
             view.startAnimation(animation);
+        }
+    }
+
+    public static void attachFabScrollBehavior(
+            @Nullable RecyclerView recyclerView,
+            @Nullable View fab
+    ) {
+        if (recyclerView == null || fab == null) return;
+        if (fab instanceof com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton) {
+            final com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton extFab =
+                    (com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton) fab;
+            recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+                @Override
+                public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+                    if (dy > 8 && extFab.isExtended()) {
+                        extFab.shrink();
+                    } else if (dy < -8 && !extFab.isExtended()) {
+                        extFab.extend();
+                    }
+                }
+            });
+        } else if (fab instanceof com.google.android.material.floatingactionbutton.FloatingActionButton) {
+            final com.google.android.material.floatingactionbutton.FloatingActionButton stdFab =
+                    (com.google.android.material.floatingactionbutton.FloatingActionButton) fab;
+            recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+                @Override
+                public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+                    if (dy > 10 && stdFab.isShown()) {
+                        stdFab.hide();
+                    } else if (dy < -10 && !stdFab.isShown()) {
+                        stdFab.show();
+                    }
+                }
+            });
         }
     }
 }

@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothSocket;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -54,7 +55,8 @@ public class PrinterUtils {
             return;
         }
 
-        BluetoothAdapter bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
+        BluetoothManager bluetoothManager = (BluetoothManager) context.getSystemService(Context.BLUETOOTH_SERVICE);
+        BluetoothAdapter bluetoothAdapter = bluetoothManager != null ? bluetoothManager.getAdapter() : null;
         if (bluetoothAdapter == null || !bluetoothAdapter.isEnabled()) {
             Toast.makeText(context, R.string.print_enable_bt, Toast.LENGTH_SHORT).show();
             return;
@@ -67,7 +69,7 @@ public class PrinterUtils {
         }
 
         Set<BluetoothDevice> pairedDevices = bluetoothAdapter.getBondedDevices();
-        if (pairedDevices.isEmpty()) {
+        if (pairedDevices == null || pairedDevices.isEmpty()) {
             Toast.makeText(context, R.string.print_no_paired_printers, Toast.LENGTH_SHORT).show();
             return;
         }
@@ -110,7 +112,7 @@ public class PrinterUtils {
         cbDup.setLayoutParams(cbLp);
         container.addView(cbDup);
 
-        new AlertDialog.Builder(context)
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecurePlatformAlertDialog(new AlertDialog.Builder(context)
                 .setTitle(R.string.print_options_title)
                 .setView(container)
                 .setPositiveButton(R.string.print_continue_btn, (d, w) -> {
@@ -122,8 +124,7 @@ public class PrinterUtils {
                             .apply();
                     showPrinterPicker(context, billId, pairedDevices, widthPx, duplicateCopy);
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private static void showPrinterPicker(Context context, int billId, Set<BluetoothDevice> pairedDevices,
@@ -142,23 +143,29 @@ public class PrinterUtils {
             deviceNames[i] = (name != null ? name : "Unknown") + "\n" + device.getAddress();
         }
 
-        new AlertDialog.Builder(context)
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecurePlatformAlertDialog(new AlertDialog.Builder(context)
                 .setTitle(R.string.print_select_printer)
                 .setItems(deviceNames, (dialog, which) -> {
                     BluetoothDevice device = printerList.get(which);
-                    new Thread(() -> performPrint(context, device, billId, widthPx, duplicateCopy)).start();
-                })
-                .show();
+                    Bitmap billBitmap = createBillBitmap(context, billId, widthPx, duplicateCopy);
+                    if (billBitmap == null) {
+                        Toast.makeText(context, context.getString(R.string.print_failed_fmt, "Bill not found"), Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    new Thread(() -> performPrint(context, device, billBitmap)).start();
+                }));
     }
 
-    private static void performPrint(Context context, BluetoothDevice device, int billId, int widthPx, boolean duplicateCopy) {
+    private static void performPrint(Context context, BluetoothDevice device, Bitmap billBitmap) {
         if (ActivityCompat.checkSelfPermission(context,
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? Manifest.permission.BLUETOOTH_CONNECT : Manifest.permission.BLUETOOTH) != PackageManager.PERMISSION_GRANTED) {
+            if (billBitmap != null && !billBitmap.isRecycled()) {
+                billBitmap.recycle();
+            }
             return;
         }
 
         BluetoothSocket socket = null;
-        Bitmap billBitmap = null;
         try {
             try {
                 socket = device.createInsecureRfcommSocketToServiceRecord(SPP_UUID);
@@ -177,13 +184,7 @@ public class PrinterUtils {
             Thread.sleep(200);
 
             // 2. Render crisp monochrome-ready bitmap (supports Hindi/Gujarati natively)
-            billBitmap = createBillBitmap(context, billId, widthPx, duplicateCopy);
-            if (billBitmap == null) {
-                throw new IllegalStateException("Bill details not found for ID #" + billId);
-            }
             byte[] imageBytes = decodeBitmapToEscPos(billBitmap);
-            billBitmap.recycle();
-            billBitmap = null;
 
             // 3. Send Image Data in chunks
             int chunkSize = 256;
@@ -218,7 +219,7 @@ public class PrinterUtils {
     }
 
     private static Bitmap createBillBitmap(Context context, int billId, int widthPx, boolean duplicateCopy) {
-        databaseSystem dbHelper = new databaseSystem(context);
+        databaseSystem dbHelper = databaseSystem.getInstance(context);
         SharedPreferences prefs = context.getSharedPreferences("shop_profile_prefs", Context.MODE_PRIVATE);
 
         String shopName = prefs.getString("shop_name", context.getString(R.string.app_name));

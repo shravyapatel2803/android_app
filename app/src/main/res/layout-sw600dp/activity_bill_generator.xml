@@ -19,10 +19,12 @@
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:padding="24dp"
-            android:clipToPadding="false">
+            android:clipToPadding="false"
+            android:paddingHorizontal="24dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="24dp">
 
-            <!-- Open Canvas Header (Top Full Width) -->
+            <!-- Compact Mode Status Header (Top Full Width) -->
             <LinearLayout
                 android:id="@+id/header_card"
                 android:layout_width="match_parent"
@@ -35,16 +37,16 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/bill_gen_new_invoice"
-                    android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                     android:textColor="@color/jewells_on_surface"
                     android:textStyle="bold" />
                 <TextView
                     android:id="@+id/bill_header_subtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="1dp"
                     android:text="@string/bill_gen_header_subtitle"
-                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                    android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                     android:textColor="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
 
@@ -60,144 +62,198 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toStartOf="@+id/right_column">
 
-                <!-- Bill Type Selection Card -->
-                <com.google.android.material.card.MaterialCardView
-                    style="@style/Widget.Jewells.Card"
+                <!-- Minimalist Segmented Bill Type Toggle -->
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/bill_type_toggle_group"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="24dp">
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:padding="8dp"
-                        android:gravity="center">
-                        <com.google.android.material.button.MaterialButtonToggleGroup
-                            android:id="@+id/bill_type_toggle_group"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            app:singleSelection="true"
-                            app:selectionRequired="true">
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btn_type_estimate"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:maxLines="1"
-                                android:text="@string/bill_type_chip_estimate" />
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btn_type_gst"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:maxLines="1"
-                                android:text="@string/bill_type_chip_tax_invoice" />
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btn_type_return_only"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:maxLines="1"
-                                android:text="@string/bill_type_chip_return_only" />
-                        </com.google.android.material.button.MaterialButtonToggleGroup>
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
+                    android:layout_marginBottom="20dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_type_estimate"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:maxLines="1"
+                        android:text="@string/bill_type_chip_estimate" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_type_gst"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:maxLines="1"
+                        android:text="@string/bill_type_chip_tax_invoice" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_type_return_only"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:maxLines="1"
+                        android:text="@string/bill_type_chip_return_only" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
 
-                <!-- Customer Section -->
+                <!-- Customer Section (Collapsible Summary) -->
                 <com.google.android.material.card.MaterialCardView
                     style="@style/Widget.Jewells.Card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="24dp">
+                    android:layout_marginBottom="20dp">
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:animateLayoutChanges="true"
                         android:orientation="vertical"
                         android:padding="20dp">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/bill_gen_customer_details"
-                            android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
-                            android:textColor="?attr/colorPrimary"
-                            android:textStyle="bold" />
-                        <com.google.android.material.textfield.TextInputLayout
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="20dp"
-                            android:hint="@string/customerName"
-                            app:startIconDrawable="@drawable/ic_empty_items">
-                            <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                                android:id="@+id/name_editText"
-                                android:layout_width="match_parent"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+                            <TextView
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:completionThreshold="1"
-                                android:inputType="textPersonName|textCapWords" />
-                        </com.google.android.material.textfield.TextInputLayout>
-                        <com.google.android.material.textfield.TextInputLayout
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                android:layout_weight="1"
+                                android:text="@string/bill_gen_customer_details"
+                                android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
+                                android:textColor="?attr/colorPrimary"
+                                android:textStyle="bold" />
+                            <ImageButton
+                                android:id="@+id/customer_collapse_btn"
+                                android:layout_width="36dp"
+                                android:layout_height="36dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/bill_gen_customer_details"
+                                android:padding="6dp"
+                                android:src="@drawable/ic_expand_more"
+                                app:tint="?attr/colorPrimary" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/customer_summary_bar"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="16dp"
-                            android:hint="@string/bill_gen_phone_hint"
-                            app:startIconDrawable="@drawable/ic_phone">
-                            <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                                android:id="@+id/phone_editText"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:completionThreshold="1"
-                                android:inputType="phone" />
-                        </com.google.android.material.textfield.TextInputLayout>
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/bill_clipboard_chip"
-                            style="@style/Widget.Jewells.Chip.Assist"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:visibility="gone"
-                            app:chipIcon="@drawable/ic_phone" />
-
-                        <TextView
-                            android:id="@+id/customer_lookup_hint"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:padding="12dp"
+                            android:layout_marginTop="10dp"
                             android:background="@drawable/bg_soft_pill"
-                            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                            android:visibility="gone" />
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="14dp"
+                            android:paddingVertical="10dp"
+                            android:visibility="gone">
+                            <TextView
+                                android:id="@+id/customer_summary_text"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:ellipsize="end"
+                                android:maxLines="2"
+                                android:textColor="@color/jewells_on_surface"
+                                android:textSize="14sp"
+                                android:textStyle="bold"
+                                tools:text="Rameshbhai Patel • 9876543210" />
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_edit_customer"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="36dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:minHeight="36dp"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="12dp"
+                                android:text="@string/action_edit"
+                                android:textSize="13sp" />
+                        </LinearLayout>
 
-                        <HorizontalScrollView
-                            android:id="@+id/recent_customers_scroll"
+                        <LinearLayout
+                            android:id="@+id/customer_inputs_container"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:scrollbars="none">
-                            <LinearLayout
-                                android:id="@+id/recent_customers_container"
+                            android:orientation="vertical">
+                            <com.google.android.material.textfield.TextInputLayout
+                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="16dp"
+                                android:hint="@string/customerName"
+                                app:startIconDrawable="@drawable/ic_empty_items">
+                                <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                                    android:id="@+id/name_editText"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:completionThreshold="1"
+                                    android:inputType="textPersonName|textCapWords" />
+                            </com.google.android.material.textfield.TextInputLayout>
+                            <com.google.android.material.textfield.TextInputLayout
+                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="16dp"
+                                android:hint="@string/bill_gen_phone_hint"
+                                app:startIconDrawable="@drawable/ic_phone">
+                                <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                                    android:id="@+id/phone_editText"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:completionThreshold="1"
+                                    android:inputType="phone" />
+                            </com.google.android.material.textfield.TextInputLayout>
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/bill_clipboard_chip"
+                                style="@style/Widget.Jewells.Chip.Assist"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:orientation="horizontal" />
-                        </HorizontalScrollView>
+                                android:layout_marginTop="6dp"
+                                android:visibility="gone"
+                                app:chipIcon="@drawable/ic_phone" />
 
-                        <com.google.android.material.textfield.TextInputLayout
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="16dp"
-                            android:hint="@string/bill_gen_village_hint"
-                            app:startIconDrawable="@drawable/ic_location">
-                            <com.google.android.material.textfield.TextInputEditText
-                                android:id="@+id/village_editText"
+                            <TextView
+                                android:id="@+id/customer_lookup_hint"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:inputType="textPostalAddress|textCapWords" />
-                        </com.google.android.material.textfield.TextInputLayout>
+                                android:layout_marginTop="8dp"
+                                android:padding="12dp"
+                                android:background="@drawable/bg_soft_pill"
+                                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                                android:visibility="gone" />
+
+                            <HorizontalScrollView
+                                android:id="@+id/recent_customers_scroll"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:scrollbars="none">
+                                <LinearLayout
+                                    android:id="@+id/recent_customers_container"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:orientation="horizontal" />
+                            </HorizontalScrollView>
+
+                            <com.google.android.material.textfield.TextInputLayout
+                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="16dp"
+                                android:hint="@string/bill_gen_village_hint"
+                                app:startIconDrawable="@drawable/ic_location">
+                                <com.google.android.material.textfield.TextInputEditText
+                                    android:id="@+id/village_editText"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:inputType="textPostalAddress|textCapWords" />
+                            </com.google.android.material.textfield.TextInputLayout>
+                        </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -219,25 +275,56 @@
                             android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
                             android:textColor="?attr/colorPrimary"
                             android:textStyle="bold" />
-                        <RadioGroup
-                            android:id="@+id/payment_mode_radio_group"
+                        <com.google.android.material.button.MaterialButtonToggleGroup
+                            android:id="@+id/payment_mode_toggle_group"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
-                            android:orientation="horizontal">
-                            <RadioButton
-                                android:id="@+id/cash_radio_button"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
+                            app:checkedButton="@+id/btn_payment_cash"
+                            app:selectionRequired="true"
+                            app:singleSelection="true">
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_payment_cash"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:maxLines="1"
+                                android:minHeight="40dp"
                                 android:text="@string/bill_gen_cash_payment"
-                                android:checked="true" />
-                            <RadioButton
-                                android:id="@+id/online_radio_button"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="24dp"
-                                android:text="@string/bill_gen_online_payment" />
-                        </RadioGroup>
+                                android:textSize="12.5sp"
+                                app:cornerRadius="12dp" />
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_payment_online"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:maxLines="1"
+                                android:minHeight="40dp"
+                                android:text="@string/bill_gen_online_payment"
+                                android:textSize="12.5sp"
+                                app:cornerRadius="12dp" />
+                        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:id="@+id/payment_details_layout"
+                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:hint="@string/bill_gen_transaction_details"
+                            android:visibility="gone">
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/payment_details_editText"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/return_item_switch"
                             android:layout_width="match_parent"
@@ -259,31 +346,54 @@
                                 android:text="@string/bill_gen_return_type_title"
                                 android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
 
-                            <RadioGroup
-                                android:id="@+id/return_item_type_radio_group"
+                            <com.google.android.material.button.MaterialButtonToggleGroup
+                                android:id="@+id/return_item_type_toggle_group"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="8dp"
-                                android:orientation="horizontal">
-                                <RadioButton
-                                    android:id="@+id/return_gold_radio"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
+                                app:checkedButton="@+id/btn_return_gold"
+                                app:selectionRequired="true"
+                                app:singleSelection="true">
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btn_return_gold"
+                                    style="@style/Widget.Material3.Button.OutlinedButton"
+                                    android:layout_width="0dp"
+                                    android:layout_height="40dp"
+                                    android:layout_weight="1"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:maxLines="1"
+                                    android:minHeight="40dp"
                                     android:text="@string/bill_gen_metal_gold"
-                                    android:checked="true" />
-                                <RadioButton
-                                    android:id="@+id/return_silver_radio"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="16dp"
-                                    android:text="@string/bill_gen_metal_silver" />
-                                <RadioButton
-                                    android:id="@+id/return_other_radio"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="16dp"
-                                    android:text="@string/bill_gen_metal_other" />
-                            </RadioGroup>
+                                    android:textSize="12sp"
+                                    app:cornerRadius="12dp" />
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btn_return_silver"
+                                    style="@style/Widget.Material3.Button.OutlinedButton"
+                                    android:layout_width="0dp"
+                                    android:layout_height="40dp"
+                                    android:layout_weight="1"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:maxLines="1"
+                                    android:minHeight="40dp"
+                                    android:text="@string/bill_gen_metal_silver"
+                                    android:textSize="12sp"
+                                    app:cornerRadius="12dp" />
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btn_return_other"
+                                    style="@style/Widget.Material3.Button.OutlinedButton"
+                                    android:layout_width="0dp"
+                                    android:layout_height="40dp"
+                                    android:layout_weight="1"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:maxLines="1"
+                                    android:minHeight="40dp"
+                                    android:text="@string/bill_gen_metal_other"
+                                    android:textSize="12sp"
+                                    app:cornerRadius="12dp" />
+                            </com.google.android.material.button.MaterialButtonToggleGroup>
 
                             <LinearLayout
                                 android:layout_width="match_parent"
@@ -504,31 +614,66 @@
         android:orientation="vertical"
         android:paddingHorizontal="24dp"
         android:paddingTop="6dp"
-        android:paddingBottom="14dp">
+        android:paddingBottom="12dp">
 
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.Jewells.HeroCard"
-            android:layout_width="460dp"
+            android:layout_width="500dp"
             android:layout_height="wrap_content"
-            app:cardCornerRadius="24dp"
-            app:cardElevation="4dp">
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/generate_bill_button"
-                style="@style/Widget.Jewells.Button.Primary"
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
-                android:layout_margin="8dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:text="@string/bill_gen_btn_finalize"
-                android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                android:textColor="?attr/colorOnSecondary"
-                app:backgroundTint="?attr/colorSecondary"
-                app:cornerRadius="18dp"
-                app:icon="@drawable/ic_receipt"
-                app:iconPadding="10dp"
-                app:iconTint="?attr/colorOnSecondary" />
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="8dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/bill_gen_net_payable_label"
+                        android:textColor="@color/jewells_on_surface_variant"
+                        android:textSize="11.5sp" />
+
+                    <TextView
+                        android:id="@+id/dock_net_payable_text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFeatureSettings="tnum"
+                        android:textColor="@color/jewells_gold"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        tools:text="₹ 0.00" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/generate_bill_button"
+                    style="@style/Widget.Jewells.Button.Primary"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="22dp"
+                    android:text="@string/bill_gen_btn_finalize"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textColor="?attr/colorOnSecondary"
+                    app:backgroundTint="?attr/colorSecondary"
+                    app:cornerRadius="16dp"
+                    app:icon="@drawable/ic_receipt"
+                    app:iconPadding="10dp"
+                    app:iconTint="?attr/colorOnSecondary" />
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
 

@@ -43,7 +43,7 @@ public class PdfUtils {
     private static final String DEFAULT_ENGLISH_TERMS = "1. Goods once sold will not be taken back.\n2. Interest @18% will be charged if not paid within 30 days.";
 
     public static File generateBillPdf(Context context, int billId) throws IOException {
-        databaseSystem dbHelper = new databaseSystem(context);
+        databaseSystem dbHelper = databaseSystem.getInstance(context);
         Cursor billCursor = dbHelper.getBillDetails(billId);
 
         if (billCursor == null || !billCursor.moveToFirst()) {
@@ -405,12 +405,7 @@ public class PdfUtils {
         if (logoView != null && logoUriStr != null) {
             try {
                 Uri uri = Uri.parse(logoUriStr);
-                Bitmap bitmap;
-                if ("file".equals(uri.getScheme())) {
-                    bitmap = BitmapFactory.decodeFile(uri.getPath());
-                } else {
-                    bitmap = MediaStore.Images.Media.getBitmap(context.getContentResolver(), uri);
-                }
+                Bitmap bitmap = decodeSampledLogo(context, uri, 256);
 
                 if (bitmap != null) {
                     logoView.setImageBitmap(bitmap);
@@ -494,23 +489,61 @@ public class PdfUtils {
         return numberToWordsIndian(n / 10000000) + " Crore" + (n % 10000000 != 0 ? " " + numberToWordsIndian(n % 10000000) : "");
     }
 
+    private static Bitmap decodeSampledLogo(Context context, Uri uri, int maxDimPx) {
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            if ("file".equals(uri.getScheme()) && uri.getPath() != null) {
+                BitmapFactory.decodeFile(uri.getPath(), bounds);
+            } else {
+                try (java.io.InputStream is = context.getContentResolver().openInputStream(uri)) {
+                    if (is == null) return null;
+                    BitmapFactory.decodeStream(is, null, bounds);
+                }
+            }
+            int sample = 1;
+            while (bounds.outWidth / sample > maxDimPx * 2 || bounds.outHeight / sample > maxDimPx * 2) {
+                sample *= 2;
+            }
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sample;
+            opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            if ("file".equals(uri.getScheme()) && uri.getPath() != null) {
+                return BitmapFactory.decodeFile(uri.getPath(), opts);
+            }
+            try (java.io.InputStream is = context.getContentResolver().openInputStream(uri)) {
+                return is != null ? BitmapFactory.decodeStream(is, null, opts) : null;
+            }
+        } catch (SecurityException se) {
+            throw se;
+        } catch (Exception e) {
+            Log.w(TAG, "Logo downsample failed", e);
+            return null;
+        }
+    }
+
     private static File createPdfFromView(Context context, View view, String filename) throws IOException {
         view.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
         Bitmap bitmap = Bitmap.createBitmap(view.getMeasuredWidth(), view.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
-        view.draw(new Canvas(bitmap));
-
-        File pdfFile = new File(context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS), filename + ".pdf");
         PdfDocument document = new PdfDocument();
-        PdfDocument.PageInfo pageInfo = new PdfDocument.PageInfo.Builder(bitmap.getWidth(), bitmap.getHeight(), 1).create();
-        PdfDocument.Page page = document.startPage(pageInfo);
-        page.getCanvas().drawBitmap(bitmap, 0, 0, null);
-        document.finishPage(page);
-        try (FileOutputStream os = new FileOutputStream(pdfFile)) {
-            document.writeTo(os);
+        try {
+            view.draw(new Canvas(bitmap));
+            File pdfFile = new File(context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS), filename + ".pdf");
+            PdfDocument.PageInfo pageInfo = new PdfDocument.PageInfo.Builder(bitmap.getWidth(), bitmap.getHeight(), 1).create();
+            PdfDocument.Page page = document.startPage(pageInfo);
+            page.getCanvas().drawBitmap(bitmap, 0, 0, null);
+            document.finishPage(page);
+            try (FileOutputStream os = new FileOutputStream(pdfFile)) {
+                document.writeTo(os);
+            }
+            return pdfFile;
+        } finally {
+            document.close();
+            if (!bitmap.isRecycled()) {
+                bitmap.recycle();
+            }
         }
-        document.close();
-        return pdfFile;
     }
 
     private static String formatPdfInvoiceDate(String dateStr, Locale locale, Context ctx) {
@@ -541,7 +574,7 @@ public class PdfUtils {
     }
 
     public static KhataPdfResult generateCustomerKhataPdf(Context context, long customerId) throws IOException {
-        databaseSystem dbHelper = new databaseSystem(context);
+        databaseSystem dbHelper = databaseSystem.getInstance(context);
         databaseSystem.KhataStatementData data = dbHelper.fetchCustomerKhataStatement(customerId);
 
         SharedPreferences settingsPrefs = context.getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);

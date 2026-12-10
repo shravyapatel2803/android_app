@@ -69,7 +69,7 @@ public class NotificationHistoryAdapter extends RecyclerView.Adapter<Notificatio
         return value == null || value.trim().isEmpty() ? "-" : value;
     }
 
-    static class ViewHolder extends RecyclerView.ViewHolder {
+    public static class ViewHolder extends RecyclerView.ViewHolder {
         TextView customerText;
         TextView typeBadge;
         TextView messageText;

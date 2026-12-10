@@ -52,7 +52,6 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
-import java.util.List;
 import java.util.Locale;
 
 public class OrdersFragment extends Fragment {
@@ -70,7 +69,7 @@ public class OrdersFragment extends Fragment {
     private final ArrayList<CustomOrder> filteredOrders = new ArrayList<>();
     private OrdersAdapter adapter;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
+    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"));
     private String selectedStatusFilter = "All";
     private String searchQuery = "";
 
@@ -83,7 +82,7 @@ public class OrdersFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        dbHelper = new databaseSystem(requireContext());
+        dbHelper = databaseSystem.getInstance(requireContext());
 
         recyclerView = view.findViewById(R.id.orders_recycler_view);
         emptyStateView = view.findViewById(R.id.orders_empty_state);
@@ -102,6 +101,7 @@ public class OrdersFragment extends Fragment {
         adapter = new OrdersAdapter();
         recyclerView.setAdapter(adapter);
         UiAnimationHelper.setupRecyclerViewAnimations(recyclerView);
+        UiAnimationHelper.attachFabScrollBehavior(recyclerView, fabAdd);
 
         UiAnimationHelper.configureEmptyState(
                 emptyStateView,
@@ -394,12 +394,12 @@ public class OrdersFragment extends Fragment {
 
         pickDateBtn.setOnClickListener(v -> {
             Calendar cal = Calendar.getInstance();
-            new DatePickerDialog(requireContext(), (dp, y, m, d) -> {
+            com.example.billgenerator.security.ScreenSecurityHelper.showSecureDialog(new DatePickerDialog(requireContext(), (dp, y, m, d) -> {
                 Calendar picked = Calendar.getInstance();
                 picked.set(y, m, d);
                 selectedDueIso[0] = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(picked.getTime());
                 dueDateTv.setText(getString(R.string.orders_delivery_date_fmt, new SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(picked.getTime())));
-            }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show();
+            }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)));
         });
 
         cancelBtn.setOnClickListener(v -> dialog.dismiss());
@@ -502,7 +502,7 @@ public class OrdersFragment extends Fragment {
         int pad = Math.round(20 * getResources().getDisplayMetrics().density);
         input.setPadding(pad, pad / 2, pad, pad / 2);
 
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(getString(R.string.orders_add_advance_title_fmt, order.itemTitle))
                 .setMessage(getString(R.string.orders_advance_summary_fmt, currencyFormat.format(order.advancePaid), currencyFormat.format(order.getBalanceDue())))
                 .setView(input)
@@ -520,8 +520,7 @@ public class OrdersFragment extends Fragment {
                         });
                     });
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private String getLocalizedOrderStatus(String status) {
@@ -683,20 +682,23 @@ public class OrdersFragment extends Fragment {
             holder.balance.setText(currencyFormat.format(order.getBalanceDue()));
 
             holder.btnAdvance.setOnClickListener(v -> showAddAdvanceDialog(order));
-            holder.btnStatus.setOnClickListener(v -> showStatusMenu(v, order));
+            holder.statusBadge.setOnClickListener(v -> showStatusMenu(v, order));
             holder.btnBill.setOnClickListener(v -> convertOrderToBill(order));
             holder.btnMore.setOnClickListener(v -> showOverflowMenu(v, order));
         }
 
         private void showOverflowMenu(View anchor, CustomOrder order) {
             PopupMenu menu = new PopupMenu(requireContext(), anchor);
+            menu.getMenu().add(0, 5, 0, R.string.orders_card_status_btn);
             menu.getMenu().add(0, 1, 1, R.string.orders_menu_call);
             menu.getMenu().add(0, 2, 2, R.string.orders_menu_whatsapp);
             menu.getMenu().add(0, 3, 3, R.string.orders_menu_edit);
             menu.getMenu().add(0, 4, 4, R.string.orders_menu_delete);
             menu.setOnMenuItemClickListener(item -> {
                 int id = item.getItemId();
-                if (id == 1) {
+                if (id == 5) {
+                    showStatusMenu(anchor, order);
+                } else if (id == 1) {
                     if (order.customerPhone.isEmpty()) {
                         Toast.makeText(getContext(), R.string.toast_no_phone, Toast.LENGTH_SHORT).show();
                     } else {
@@ -707,7 +709,7 @@ public class OrdersFragment extends Fragment {
                 } else if (id == 3) {
                     showOrderDialog(order);
                 } else if (id == 4) {
-                    new AlertDialog.Builder(requireContext())
+                    com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                             .setTitle(getString(R.string.orders_delete_title_fmt, order.id))
                             .setMessage(getString(R.string.orders_delete_msg_fmt, order.itemTitle, order.customerName))
                             .setPositiveButton(R.string.action_delete, (d, w) -> databaseSystem.databaseExecutor.execute(() -> {
@@ -718,8 +720,7 @@ public class OrdersFragment extends Fragment {
                                     loadOrders();
                                 });
                             }))
-                            .setNegativeButton(R.string.action_cancel, null)
-                            .show();
+                            .setNegativeButton(R.string.action_cancel, null));
                 }
                 return true;
             });
@@ -750,7 +751,7 @@ public class OrdersFragment extends Fragment {
         class OrderViewHolder extends RecyclerView.ViewHolder {
             final TextView title, spec, statusBadge, customerLine, dueDate, karigar, notes;
             final TextView estTotal, advance, balance;
-            final Button btnAdvance, btnStatus, btnBill, btnMore;
+            final Button btnAdvance, btnBill, btnMore;
 
             OrderViewHolder(@NonNull View itemView) {
                 super(itemView);
@@ -765,7 +766,6 @@ public class OrdersFragment extends Fragment {
                 advance = itemView.findViewById(R.id.order_advance_text);
                 balance = itemView.findViewById(R.id.order_balance_text);
                 btnAdvance = itemView.findViewById(R.id.btn_order_advance);
-                btnStatus = itemView.findViewById(R.id.btn_order_status);
                 btnBill = itemView.findViewById(R.id.btn_order_bill);
                 btnMore = itemView.findViewById(R.id.btn_order_more);
             }

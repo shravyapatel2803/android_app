@@ -44,7 +44,7 @@ public class PriceCalculatorFragment extends Fragment {
     private RadioGroup oldMetalGroup;
     private TextView oldSummaryText, breakdownMetal, breakdownMaking, breakdownExtras, breakdownGst, breakdownExchange, netPayableText;
 
-    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
+    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"));
     private boolean suppressRateUpdates = false;
 
     private double lastGrossTotal = 0.0;

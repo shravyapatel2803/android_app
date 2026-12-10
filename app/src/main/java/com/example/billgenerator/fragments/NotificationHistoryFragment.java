@@ -49,7 +49,7 @@ public class NotificationHistoryFragment extends Fragment {
     private databaseSystem dbHelper;
     private View emptyView;
     private RecyclerView recyclerView;
-    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
+    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"));
     private static final String TAG = "NotificationHistoryFrag";
     private static final String PREFS_NAME = "notification_prefs";
     private static final String KEY_AUTO_CLEAR_DAYS = "auto_clear_days";
@@ -82,7 +82,7 @@ public class NotificationHistoryFragment extends Fragment {
                     showAutoClearDialog();
                     return true;
                 } else if (menuItem.getItemId() == 2) {
-                    new AlertDialog.Builder(requireContext())
+                    com.example.billgenerator.security.ScreenSecurityHelper.showSecurePlatformAlertDialog(new AlertDialog.Builder(requireContext())
                             .setTitle(R.string.notif_clear_title)
                             .setMessage(R.string.notif_clear_msg)
                             .setPositiveButton(R.string.notif_menu_clear_all, (dialog, which) -> {
@@ -90,15 +90,14 @@ public class NotificationHistoryFragment extends Fragment {
                                 loadData();
                                 Toast.makeText(requireContext(), R.string.action_done, Toast.LENGTH_SHORT).show();
                             })
-                            .setNegativeButton(R.string.action_cancel, null)
-                            .show();
+                            .setNegativeButton(R.string.action_cancel, null));
                     return true;
                 }
                 return false;
             }
         }, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
 
-        dbHelper = new databaseSystem(requireContext());
+        dbHelper = databaseSystem.getInstance(requireContext());
 
         recyclerView = view.findViewById(R.id.notification_history_recycler);
         emptyView = view.findViewById(R.id.notification_history_empty);
@@ -176,6 +175,7 @@ public class NotificationHistoryFragment extends Fragment {
 
         Window window = dialog.getWindow();
         if (window != null) {
+            com.example.billgenerator.security.ScreenSecurityHelper.secureWindow(requireContext(), window);
             window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
@@ -367,7 +367,7 @@ public class NotificationHistoryFragment extends Fragment {
             }
         }
 
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecurePlatformAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.notif_autoclear_title)
                 .setSingleChoiceItems(options, selectedIndex, (dialog, which) -> {
                     prefs.edit().putInt(KEY_AUTO_CLEAR_DAYS, values[which]).apply();
@@ -376,7 +376,6 @@ public class NotificationHistoryFragment extends Fragment {
                     loadData();
                     dialog.dismiss();
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 }

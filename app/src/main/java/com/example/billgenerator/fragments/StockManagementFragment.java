@@ -8,9 +8,11 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.pdf.PdfDocument;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
@@ -38,6 +40,7 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.LayoutRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -56,7 +59,11 @@ import com.example.billgenerator.database.databaseSystem;
 import com.example.billgenerator.databinding.FragmentStockManagementBinding;
 import com.example.billgenerator.models.item_recycler_model_stocks;
 import com.example.billgenerator.ui.UiAnimationHelper;
+import com.example.billgenerator.utils.BarcodeUtils;
+import com.example.billgenerator.utils.QrCodeGenerator;
 import com.example.billgenerator.utils.StockAuditSession;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.chip.ChipGroup;
@@ -221,7 +228,7 @@ public class StockManagementFragment extends Fragment {
             }
         }, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
 
-        dbHelper = new databaseSystem(getContext());
+        dbHelper = databaseSystem.getInstance(requireContext());
 
         setupRecyclerView();
         setupStockFilters();
@@ -252,6 +259,7 @@ public class StockManagementFragment extends Fragment {
 
         binding.stockItemRecyclerView.setAdapter(adapter);
         UiAnimationHelper.setupRecyclerViewAnimations(binding.stockItemRecyclerView);
+        UiAnimationHelper.attachFabScrollBehavior(binding.stockItemRecyclerView, binding.fabAddStockItem);
     }
 
     public void onStockDataMutated() {
@@ -278,7 +286,7 @@ public class StockManagementFragment extends Fragment {
                             cursor.getString(nameCol),
                             cursor.getDouble(weightCol),
                             cursor.getString(typeCol),
-                            cursor.getString(barcodeCol),
+                            BarcodeUtils.normalize(cursor.getString(barcodeCol)),
                             cursor.getInt(soldCol) == 1
                     ));
                 }
@@ -300,13 +308,13 @@ public class StockManagementFragment extends Fragment {
         if (binding == null) return;
         ArrayList<item_recycler_model_stocks> newFilteredList = new ArrayList<>();
         queryFilter = text == null ? "" : text;
-        String searchText = queryFilter.trim().toLowerCase(Locale.getDefault());
+        String searchText = BarcodeUtils.canonicalKey(queryFilter);
 
         double filteredWeightSum = 0.0;
         for (item_recycler_model_stocks item : itemList) {
-            String itemType = item.getType() == null ? "" : item.getType().toLowerCase(Locale.getDefault());
-            String itemBarcode = item.getBarcode() == null ? "" : item.getBarcode().toLowerCase(Locale.getDefault());
-            String itemName = item.getName() == null ? "" : item.getName().toLowerCase(Locale.getDefault());
+            String itemType = item.getType() == null ? "" : item.getType().toLowerCase(Locale.ROOT);
+            String itemBarcode = BarcodeUtils.canonicalKey(item.getBarcode());
+            String itemName = item.getName() == null ? "" : item.getName().toLowerCase(Locale.ROOT);
             double weight = item.getWeight();
 
             boolean matchesStatus = statusFilter == 0
@@ -478,15 +486,25 @@ public class StockManagementFragment extends Fragment {
         scanner.startScan()
                 .addOnSuccessListener(barcode -> {
                     if (!isAdded() || getContext() == null) return;
-                    String code = barcode.getRawValue();
-                    if (code == null || code.trim().isEmpty()) return;
-                    String trimmed = code.trim();
+                    String trimmed = BarcodeUtils.normalize(barcode.getRawValue());
+                    if (trimmed == null) return;
 
                     item_recycler_model_stocks exactMatch = null;
                     for (item_recycler_model_stocks item : itemList) {
-                        if (item.getBarcode() != null && item.getBarcode().trim().equalsIgnoreCase(trimmed)) {
+                        if (BarcodeUtils.matches(item.getBarcode(), trimmed)) {
                             exactMatch = item;
                             break;
+                        }
+                    }
+                    if (exactMatch == null) {
+                        int tagId = BarcodeUtils.parseTagItemId(trimmed);
+                        if (tagId > 0) {
+                            for (item_recycler_model_stocks item : itemList) {
+                                if (item.getId() == tagId) {
+                                    exactMatch = item;
+                                    break;
+                                }
+                            }
                         }
                     }
 
@@ -498,12 +516,11 @@ public class StockManagementFragment extends Fragment {
                         filter(trimmed);
                         showEditItemDialog(exactMatch);
                     } else {
-                        new AlertDialog.Builder(requireContext())
+                        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                                 .setTitle(R.string.stock_barcode_not_found_title)
                                 .setMessage(getString(R.string.stock_barcode_not_found_msg, trimmed))
                                 .setPositiveButton(R.string.stock_add_item, (d, w) -> showAddItemDialog(trimmed))
-                                .setNegativeButton(R.string.action_cancel, null)
-                                .show();
+                                .setNegativeButton(R.string.action_cancel, null));
                     }
                 })
                 .addOnFailureListener(e -> {
@@ -512,16 +529,24 @@ public class StockManagementFragment extends Fragment {
                 });
     }
 
+    private BottomSheetDialog createBottomSheetDialog(@LayoutRes int layoutResId) {
+        BottomSheetDialog dialog = new BottomSheetDialog(requireContext());
+        dialog.setContentView(layoutResId);
+        com.example.billgenerator.security.ScreenSecurityHelper.secureDialog(requireContext(), dialog);
+        dialog.setOnShowListener(d -> {
+            View sheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (sheet != null) {
+                sheet.setBackgroundColor(Color.TRANSPARENT);
+                BottomSheetBehavior<View> behavior = BottomSheetBehavior.from(sheet);
+                behavior.setSkipCollapsed(true);
+                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+            }
+        });
+        return dialog;
+    }
+
     public void showEditItemDialog(item_recycler_model_stocks item) {
-        final Dialog dialog = new Dialog(requireContext());
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setContentView(R.layout.add_item_dialog);
-        UiAnimationHelper.applyDialogAnimations(dialog);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-            int width = Math.round(getResources().getDisplayMetrics().widthPixels * 0.92f);
-            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+        final BottomSheetDialog dialog = createBottomSheetDialog(R.layout.add_item_dialog);
 
         final TextView title = dialog.findViewById(R.id.dialog_title);
         final EditText editName = dialog.findViewById(R.id.edit_item_name);
@@ -550,7 +575,8 @@ public class StockManagementFragment extends Fragment {
                 if (scanner != null) {
                     scanner.startScan()
                             .addOnSuccessListener(barcode -> {
-                                if (editBarcode != null) editBarcode.setText(barcode.getRawValue());
+                                String normalized = BarcodeUtils.normalize(barcode.getRawValue());
+                                if (editBarcode != null && normalized != null) editBarcode.setText(normalized);
                             })
                             .addOnFailureListener(e -> {
                                 Log.e(TAG, "Barcode scanning failed", e);
@@ -568,7 +594,7 @@ public class StockManagementFragment extends Fragment {
         saveButton.setOnClickListener(v -> {
             String name = editName.getText().toString().trim();
             String weightStr = editWeight.getText().toString().trim();
-            String barcode = editBarcode.getText().toString().trim();
+            String barcode = BarcodeUtils.normalize(editBarcode.getText().toString());
             if (name.isEmpty() || weightStr.isEmpty()) {
                 Toast.makeText(getContext(), R.string.toast_fill_all_fields, Toast.LENGTH_SHORT).show();
                 return;
@@ -587,15 +613,17 @@ public class StockManagementFragment extends Fragment {
                 }
                 String type = (selectedTypeId == R.id.radio_gold) ? "Gold" : "Silver";
 
-                databaseSystem.databaseExecutor.execute(() -> {
-                    dbHelper.updateItem(item.getId(), name, weight, type, barcode.isEmpty() ? null : barcode);
-                    GenerateBillFragment.invalidateStockCache();
+                checkDuplicateBarcodeAndSave(barcode, item.getId(), () -> {
+                    databaseSystem.databaseExecutor.execute(() -> {
+                        dbHelper.updateItem(item.getId(), name, weight, type, barcode);
+                        GenerateBillFragment.invalidateStockCache();
 
-                    mainHandler.post(() -> {
-                        if (!isAdded()) return;
-                        Toast.makeText(getContext(), R.string.toast_item_updated, Toast.LENGTH_SHORT).show();
-                        dialog.dismiss();
-                        loadItemsFromDB();
+                        mainHandler.post(() -> {
+                            if (!isAdded()) return;
+                            Toast.makeText(getContext(), R.string.toast_item_updated, Toast.LENGTH_SHORT).show();
+                            dialog.dismiss();
+                            loadItemsFromDB();
+                        });
                     });
                 });
             } catch (NumberFormatException e) {
@@ -607,15 +635,7 @@ public class StockManagementFragment extends Fragment {
     }
 
     private void showAddItemDialog(@Nullable String prefillBarcode) {
-        final Dialog dialog = new Dialog(requireContext());
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setContentView(R.layout.add_item_dialog);
-        UiAnimationHelper.applyDialogAnimations(dialog);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-            int width = Math.round(getResources().getDisplayMetrics().widthPixels * 0.92f);
-            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+        final BottomSheetDialog dialog = createBottomSheetDialog(R.layout.add_item_dialog);
 
         final TextView title = dialog.findViewById(R.id.dialog_title);
         final EditText editName = dialog.findViewById(R.id.edit_item_name);
@@ -639,7 +659,8 @@ public class StockManagementFragment extends Fragment {
                 if (scanner != null) {
                     scanner.startScan()
                             .addOnSuccessListener(barcode -> {
-                                if (editBarcode != null) editBarcode.setText(barcode.getRawValue());
+                                String normalized = BarcodeUtils.normalize(barcode.getRawValue());
+                                if (editBarcode != null && normalized != null) editBarcode.setText(normalized);
                             })
                             .addOnFailureListener(e -> {
                                 Log.e(TAG, "Barcode scanning failed", e);
@@ -654,9 +675,11 @@ public class StockManagementFragment extends Fragment {
         }
 
         saveButton.setOnClickListener(v -> {
-            String name = editName.getText().toString().trim();
-            String weightStr = editWeight.getText().toString().trim();
-            String barcode = editBarcode.getText().toString().trim();
+            String name = editName.getText() != null ? editName.getText().toString().trim() : "";
+            String weightStr = editWeight.getText() != null ? editWeight.getText().toString().trim() : "";
+            String barcode = editBarcode != null && editBarcode.getText() != null
+                    ? BarcodeUtils.normalize(editBarcode.getText().toString())
+                    : null;
             if (name.isEmpty() || weightStr.isEmpty()) {
                 Toast.makeText(getContext(), R.string.toast_fill_all_fields, Toast.LENGTH_SHORT).show();
                 return;
@@ -675,15 +698,17 @@ public class StockManagementFragment extends Fragment {
                 }
                 String type = (selectedTypeId == R.id.radio_gold) ? "Gold" : "Silver";
 
-                databaseSystem.databaseExecutor.execute(() -> {
-                    dbHelper.insertItem(name, weight, type, barcode.isEmpty() ? null : barcode, false);
-                    GenerateBillFragment.invalidateStockCache();
+                checkDuplicateBarcodeAndSave(barcode, -1, () -> {
+                    databaseSystem.databaseExecutor.execute(() -> {
+                        dbHelper.insertItem(name, weight, type, barcode, false);
+                        GenerateBillFragment.invalidateStockCache();
 
-                    mainHandler.post(() -> {
-                        if (!isAdded()) return;
-                        Toast.makeText(getContext(), R.string.toast_item_saved, Toast.LENGTH_SHORT).show();
-                        dialog.dismiss();
-                        loadItemsFromDB();
+                        mainHandler.post(() -> {
+                            if (!isAdded()) return;
+                            Toast.makeText(getContext(), R.string.toast_item_saved, Toast.LENGTH_SHORT).show();
+                            dialog.dismiss();
+                            loadItemsFromDB();
+                        });
                     });
                 });
             } catch (NumberFormatException e) {
@@ -692,6 +717,31 @@ public class StockManagementFragment extends Fragment {
         });
 
         dialog.show();
+    }
+
+    private void checkDuplicateBarcodeAndSave(@Nullable String barcode, int excludeItemId, Runnable onSave) {
+        if (barcode == null) {
+            onSave.run();
+            return;
+        }
+        databaseSystem.databaseExecutor.execute(() -> {
+            com.example.billgenerator.models.Item conflict = dbHelper.findConflictingAvailableItemByBarcode(barcode, excludeItemId);
+            mainHandler.post(() -> {
+                if (!isAdded() || getContext() == null) return;
+                if (conflict == null) {
+                    onSave.run();
+                } else {
+                    com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(
+                            new AlertDialog.Builder(requireContext())
+                                    .setTitle(R.string.stock_duplicate_barcode_title)
+                                    .setMessage(getString(R.string.stock_duplicate_barcode_msg_fmt,
+                                            barcode, conflict.getName(), conflict.getId()))
+                                    .setNegativeButton(R.string.stock_duplicate_barcode_change, null)
+                                    .setPositiveButton(R.string.stock_duplicate_barcode_save_anyway, (d, w) -> onSave.run())
+                    );
+                }
+            });
+        });
     }
 
     private void exportStockCsv() {
@@ -744,7 +794,7 @@ public class StockManagementFragment extends Fragment {
                     String locationMsg = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                             ? getString(R.string.stock_saved_csv_downloads_fmt, snapshot.size(), fileName)
                             : getString(R.string.stock_saved_csv_path_fmt, snapshot.size(), localFile.getAbsolutePath());
-                    new AlertDialog.Builder(requireContext())
+                    com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                             .setTitle(R.string.stock_csv_exported)
                             .setMessage(locationMsg)
                             .setPositiveButton(R.string.share_csv, (d, w) -> {
@@ -755,8 +805,7 @@ public class StockManagementFragment extends Fragment {
                                 shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                                 startActivity(Intent.createChooser(shareIntent, getString(R.string.chooser_share_stock_csv)));
                             })
-                            .setNegativeButton(R.string.action_done, null)
-                            .show();
+                            .setNegativeButton(R.string.action_done, null));
                 });
             } catch (Exception e) {
                 Log.e(TAG, "Error exporting stock CSV", e);
@@ -908,8 +957,9 @@ public class StockManagementFragment extends Fragment {
         subPaint.setColor(Color.DKGRAY);
         subPaint.setTextSize(8f);
 
-        Paint barPaint = new Paint();
-        barPaint.setColor(Color.BLACK);
+        Paint qrPaint = new Paint();
+        qrPaint.setFilterBitmap(false);
+        qrPaint.setAntiAlias(false);
 
         Paint pageTitlePaint = new Paint();
         pageTitlePaint.setColor(Color.BLACK);
@@ -949,36 +999,52 @@ public class StockManagementFragment extends Fragment {
             float idWidth = headerPaint.measureText(idLabel);
             canvas.drawText(idLabel, right - 8 - idWidth, top + 14, headerPaint);
 
-            // Item Name
+            // Real scannable QR code on the right side of the tag
+            String code = BarcodeUtils.normalize(item.getBarcode());
+            if (code == null) {
+                code = String.format(Locale.US, "JWL-%05d", item.getId());
+            }
+            float qrSize = 48f;
+            float qrRight = right - 8f;
+            float qrLeft = qrRight - qrSize;
+            float qrTop = top + 22f;
+            RectF qrRect = new RectF(qrLeft, qrTop, qrRight, qrTop + qrSize);
+            Bitmap qrBitmap = QrCodeGenerator.generateQrCode(code, 160);
+            if (qrBitmap != null) {
+                canvas.drawBitmap(qrBitmap, null, qrRect, qrPaint);
+                qrBitmap.recycle();
+            }
+
+            // Left column text constrained cleanly left of QR code
+            float maxLeftTextWidth = qrLeft - left - 14f;
             String name = item.getName() == null ? getString(R.string.stock_tag_item_fallback) : item.getName().trim();
-            if (name.length() > 21) name = name.substring(0, 18) + "...";
-            canvas.drawText(name, left + 8, top + 30, titlePaint);
+            name = truncateTextToWidth(name, titlePaint, maxLeftTextWidth);
+            canvas.drawText(name, left + 8, top + 33, titlePaint);
 
             // Weight
             String wt = String.format(Locale.getDefault(), "%.3f g", item.getWeight());
-            canvas.drawText(wt, left + 8, top + 48, weightPaint);
+            canvas.drawText(wt, left + 8, top + 51, weightPaint);
 
-            // Barcode visual strip + code
-            String code = (item.getBarcode() == null || item.getBarcode().trim().isEmpty())
-                    ? String.format(Locale.US, "JWL-%05d", item.getId())
-                    : item.getBarcode().trim();
-            float barX = left + 8;
-            float barTop = top + 54;
-            float barBottom = top + 68;
-            int hash = Math.abs(code.hashCode());
-            for (int b = 0; b < 26 && barX < right - 12; b++) {
-                int w = ((hash >> (b % 24)) & 1) == 1 ? 2 : 1;
-                canvas.drawRect(barX, barTop, barX + w, barBottom, barPaint);
-                barX += w + (((b + hash) % 3 == 0) ? 2.5f : 1.5f);
-            }
-            if (code.length() > 22) code = code.substring(0, 22);
-            canvas.drawText(code, left + 8, bottom - 5, subPaint);
+            // Human-readable barcode/tag code
+            String displayCode = truncateTextToWidth(code, subPaint, maxLeftTextWidth);
+            canvas.drawText(displayCode, left + 8, bottom - 8, subPaint);
         }
 
         if (page != null) {
             document.finishPage(page);
         }
         savePdfDocument(document, "Jewellery_Tags");
+    }
+
+    private static String truncateTextToWidth(String text, Paint paint, float maxWidth) {
+        if (text == null || maxWidth <= 0f) return "";
+        if (paint.measureText(text) <= maxWidth) return text;
+        String ellipsis = "...";
+        int end = text.length();
+        while (end > 0 && paint.measureText(text, 0, end) + paint.measureText(ellipsis) > maxWidth) {
+            end--;
+        }
+        return end <= 0 ? ellipsis : text.substring(0, end) + ellipsis;
     }
 
     private void drawStockPdfHeader(Canvas canvas, Paint paint, int x, int y, int pageWidth) {
@@ -1202,9 +1268,10 @@ public class StockManagementFragment extends Fragment {
         });
 
         final java.util.function.Consumer<String> handleAuditCode = code -> {
-            if (!isAdded() || code == null || code.trim().isEmpty()) return;
+            String normalizedCode = BarcodeUtils.normalize(code);
+            if (!isAdded() || normalizedCode == null) return;
             playAuditBeepIfEnabled();
-            StockAuditSession.ScanResult result = sessionHolder[0].scanBarcode(code);
+            StockAuditSession.ScanResult result = sessionHolder[0].scanBarcode(normalizedCode);
             if (result.outcome == StockAuditSession.ScanOutcome.VERIFIED_NEW && result.item != null) {
                 txtLastScan.setText(getString(R.string.stock_audit_status_verified_fmt,
                         result.item.getName(), getLocalizedMetalType(result.item.getType()), result.item.getWeight()));
@@ -1243,8 +1310,8 @@ public class StockManagementFragment extends Fragment {
             scanner.startScan()
                     .addOnSuccessListener(barcode -> {
                         if (!isAdded() || !dialog.isShowing()) return;
-                        String raw = barcode.getRawValue();
-                        if (raw != null && !raw.trim().isEmpty()) {
+                        String raw = BarcodeUtils.normalize(barcode.getRawValue());
+                        if (raw != null) {
                             handleAuditCode.accept(raw);
                             if (switchAutoNext.isChecked()) {
                                 mainHandler.postDelayed(delayedRescan, 650);
@@ -1355,7 +1422,7 @@ public class StockManagementFragment extends Fragment {
                     String msg = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                             ? getString(R.string.stock_audit_csv_downloads_fmt, fileName)
                             : getString(R.string.stock_audit_csv_path_fmt, localFile.getAbsolutePath());
-                    new AlertDialog.Builder(requireContext())
+                    com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                             .setTitle(R.string.stock_audit_csv_exported_title)
                             .setMessage(msg)
                             .setPositiveButton(R.string.share_csv, (d, w) -> {
@@ -1366,8 +1433,7 @@ public class StockManagementFragment extends Fragment {
                                 shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                                 startActivity(Intent.createChooser(shareIntent, getString(R.string.chooser_share_audit_csv)));
                             })
-                            .setNegativeButton(R.string.action_done, null)
-                            .show();
+                            .setNegativeButton(R.string.action_done, null));
                 });
             } catch (Exception e) {
                 Log.e(TAG, "Error exporting stock audit CSV", e);

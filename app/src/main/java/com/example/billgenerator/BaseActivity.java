@@ -1,16 +1,28 @@
 package com.example.billgenerator;
 
+import android.app.Dialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.view.WindowManager;
+import android.view.Window;
 
+import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.billgenerator.security.ScreenSecurityHelper;
 import com.example.billgenerator.utils.LocaleHelper;
 
+import java.util.function.Consumer;
+
 public class BaseActivity extends AppCompatActivity {
+
+    @Nullable
+    private Object screenCaptureCallbackToken;
+    @Nullable
+    private Consumer<Integer> screenRecordingCallback;
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -23,8 +35,17 @@ public class BaseActivity extends AppCompatActivity {
         LocaleHelper.syncApplicationResources(this);
         // Apply Font Size Theme
         applyFontSizeTheme();
+        EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
         applyPrivacyScreenFlag();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        applyPrivacyScreenFlag();
+        screenCaptureCallbackToken = ScreenSecurityHelper.registerScreenCaptureCallback(this);
+        screenRecordingCallback = ScreenSecurityHelper.registerScreenRecordingCallback(this);
     }
 
     @Override
@@ -33,13 +54,41 @@ public class BaseActivity extends AppCompatActivity {
         applyPrivacyScreenFlag();
     }
 
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        applyPrivacyScreenFlag();
+    }
+
+    @Override
+    protected void onStop() {
+        ScreenSecurityHelper.unregisterScreenCaptureCallback(this, screenCaptureCallbackToken);
+        screenCaptureCallbackToken = null;
+        ScreenSecurityHelper.unregisterScreenRecordingCallback(this, screenRecordingCallback);
+        screenRecordingCallback = null;
+        super.onStop();
+    }
+
     protected void applyPrivacyScreenFlag() {
-        SharedPreferences prefs = getSharedPreferences("app_settings_prefs", Context.MODE_PRIVATE);
-        if (prefs.getBoolean("enable_privacy_mode", false)) {
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        } else {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        }
+        ScreenSecurityHelper.secureActivity(this);
+    }
+
+    public void secureWindow(@Nullable Window window) {
+        ScreenSecurityHelper.secureWindow(this, window);
+    }
+
+    public void secureDialog(@Nullable Dialog dialog) {
+        ScreenSecurityHelper.secureDialog(this, dialog);
+    }
+
+    @NonNull
+    public static <T extends Dialog> T showSecureDialog(@NonNull T dialog) {
+        return ScreenSecurityHelper.showSecureDialog(dialog);
+    }
+
+    @NonNull
+    public static AlertDialog showSecureAlertDialog(@NonNull AlertDialog.Builder builder) {
+        return ScreenSecurityHelper.showSecureAlertDialog(builder);
     }
 
     private void applyFontSizeTheme() {

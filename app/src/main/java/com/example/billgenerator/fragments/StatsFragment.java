@@ -138,7 +138,7 @@ public class StatsFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        dbHelper = new databaseSystem(requireContext());
+        dbHelper = databaseSystem.getInstance(requireContext());
         barMarkerView = new StatsMarkerView(requireContext());
         lineMarkerView = new StatsMarkerView(requireContext());
         setupControls();
@@ -1237,7 +1237,7 @@ public class StatsFragment extends Fragment {
 
         recyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
         List<Expense> expenses = loadExpensesFromDb();
-        ExpenseAdapter adapter = new ExpenseAdapter(expenses, expense -> new AlertDialog.Builder(requireContext())
+        ExpenseAdapter adapter = new ExpenseAdapter(expenses, expense -> com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.stats_delete_expense_title)
                 .setMessage(R.string.stats_delete_expense_msg)
                 .setPositiveButton(R.string.action_delete, (d, w) -> {
@@ -1246,8 +1246,7 @@ public class StatsFragment extends Fragment {
                     refreshExpenseList(recyclerView);
                     loadStatsAsync();
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show());
+                .setNegativeButton(R.string.action_cancel, null)));
         recyclerView.setAdapter(adapter);
 
         AlertDialog dialog = new AlertDialog.Builder(requireContext())
@@ -1256,7 +1255,7 @@ public class StatsFragment extends Fragment {
                 .create();
 
         btnAdd.setOnClickListener(v -> showAddExpenseDialog(recyclerView));
-        dialog.show();
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureDialog(dialog);
     }
 
     private List<Expense> loadExpensesFromDb() {
@@ -1289,7 +1288,7 @@ public class StatsFragment extends Fragment {
         TextInputEditText etAmount = addView.findViewById(R.id.expense_amount_input);
         TextInputEditText etCategory = addView.findViewById(R.id.expense_category_input);
 
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                 .setView(addView)
                 .setPositiveButton(R.string.action_save, (d, w) -> {
                     String title = etTitle.getText() != null ? etTitle.getText().toString().trim() : "";
@@ -1315,8 +1314,7 @@ public class StatsFragment extends Fragment {
                         Toast.makeText(getContext(), R.string.stats_toast_expense_valid_amount, Toast.LENGTH_SHORT).show();
                     }
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void showPeriodPicker() {
@@ -1332,7 +1330,7 @@ public class StatsFragment extends Fragment {
                 selectedDate.get(Calendar.MONTH),
                 selectedDate.get(Calendar.DAY_OF_MONTH)
         );
-        datePickerDialog.show();
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureDialog(datePickerDialog);
     }
 
     private void exportCurrentReportToCsv(boolean shareAfterSave) {
@@ -1702,6 +1700,7 @@ public class StatsFragment extends Fragment {
         final AlertDialog dialog = new AlertDialog.Builder(requireContext())
                 .setView(dialogView)
                 .create();
+        com.example.billgenerator.security.ScreenSecurityHelper.secureDialog(requireContext(), dialog);
 
         LinearLayoutManager lm = new LinearLayoutManager(requireContext());
         lm.setStackFromEnd(true);

@@ -12,32 +12,7 @@
         android:clipToPadding="false"
         android:orientation="vertical"
         android:paddingHorizontal="16dp"
-        android:paddingTop="8dp">
-
-        <!-- Open Canvas Minimalist Header -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:orientation="vertical"
-            android:paddingHorizontal="2dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/supplier_title"
-                android:textColor="@color/jewells_on_surface"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="@string/supplier_subtitle"
-                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                android:textColor="@color/jewells_on_surface_variant" />
-        </LinearLayout>
+        android:paddingTop="4dp">
 
         <!-- Frosted KPI Card -->
         <com.google.android.material.card.MaterialCardView
@@ -281,7 +256,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingBottom="80dp" />
+                android:paddingBottom="88dp" />
 
             <include
                 android:id="@+id/supplier_empty_state"

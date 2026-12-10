@@ -70,7 +70,7 @@ public class SchemesFragment extends Fragment {
     private final ArrayList<GoldScheme> filteredSchemes = new ArrayList<>();
     private SchemesAdapter adapter;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
+    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"));
     private String selectedStatusFilter = "All";
     private String searchQuery = "";
 
@@ -83,7 +83,7 @@ public class SchemesFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        dbHelper = new databaseSystem(requireContext());
+        dbHelper = databaseSystem.getInstance(requireContext());
 
         recyclerView = view.findViewById(R.id.schemes_recycler_view);
         emptyStateView = view.findViewById(R.id.schemes_empty_state);
@@ -102,6 +102,7 @@ public class SchemesFragment extends Fragment {
         adapter = new SchemesAdapter();
         recyclerView.setAdapter(adapter);
         UiAnimationHelper.setupRecyclerViewAnimations(recyclerView);
+        UiAnimationHelper.attachFabScrollBehavior(recyclerView, fabAdd);
 
         UiAnimationHelper.configureEmptyState(
                 emptyStateView,
@@ -330,12 +331,12 @@ public class SchemesFragment extends Fragment {
 
         pickDateBtn.setOnClickListener(v -> {
             Calendar cal = Calendar.getInstance();
-            new DatePickerDialog(requireContext(), (dp, y, m, d) -> {
+            com.example.billgenerator.security.ScreenSecurityHelper.showSecureDialog(new DatePickerDialog(requireContext(), (dp, y, m, d) -> {
                 Calendar picked = Calendar.getInstance();
                 picked.set(y, m, d);
                 selectedDueIso[0] = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(picked.getTime());
                 dueDateTv.setText(getString(R.string.schemes_next_due_fmt, new SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(picked.getTime())));
-            }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show();
+            }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)));
         });
 
         cancelBtn.setOnClickListener(v -> dialog.dismiss());
@@ -416,7 +417,7 @@ public class SchemesFragment extends Fragment {
         container.addView(modeGroup);
         container.addView(noteEt);
 
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(getString(R.string.schemes_installment_title_fmt, nextInstNo, scheme.customerName))
                 .setMessage(getString(R.string.schemes_progress_paid_fmt, scheme.schemeName, scheme.paidMonths, scheme.totalMonths))
                 .setView(container)
@@ -444,14 +445,13 @@ public class SchemesFragment extends Fragment {
                         });
                     });
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void promptWhatsAppReceipt(GoldScheme scheme, int instNo, double amount, String mode) {
         if (scheme.customerPhone.isEmpty()) return;
         String displayMode = "Online / UPI".equalsIgnoreCase(mode) ? getString(R.string.label_online_upi) : getString(R.string.label_cash);
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.schemes_whatsapp_receipt_title)
                 .setMessage(getString(R.string.schemes_whatsapp_receipt_prompt_fmt, instNo, currencyFormat.format(amount), scheme.customerName))
                 .setPositiveButton(R.string.action_share, (d, w) -> sendSchemeWhatsApp(scheme,
@@ -459,8 +459,7 @@ public class SchemesFragment extends Fragment {
                                 scheme.customerName, scheme.schemeName, instNo, currencyFormat.format(amount), displayMode,
                                 Math.min(scheme.totalMonths, scheme.paidMonths + 1), scheme.totalMonths,
                                 currencyFormat.format(scheme.totalPaid + amount))))
-                .setNegativeButton(R.string.action_close, null)
-                .show();
+                .setNegativeButton(R.string.action_close, null));
     }
 
     private void showInstallmentHistoryDialog(GoldScheme scheme) {
@@ -500,11 +499,10 @@ public class SchemesFragment extends Fragment {
                     Toast.makeText(getContext(), R.string.toast_scheme_no_installments, Toast.LENGTH_SHORT).show();
                     return;
                 }
-                new AlertDialog.Builder(requireContext())
+                com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                         .setTitle(getString(R.string.schemes_passbook_title_fmt, scheme.schemeName))
                         .setItems(lines.toArray(new String[0]), null)
-                        .setPositiveButton(R.string.action_close, null)
-                        .show();
+                        .setPositiveButton(R.string.action_close, null));
             });
         });
     }
@@ -516,7 +514,7 @@ public class SchemesFragment extends Fragment {
                 ? getString(R.string.schemes_redeem_bonus_note, currencyFormat.format(scheme.bonusAmount))
                 : getString(R.string.schemes_redeem_paid_note);
 
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.schemes_redeem_title)
                 .setMessage(getString(R.string.schemes_redeem_msg_fmt, scheme.schemeName, scheme.customerName,
                         currencyFormat.format(redeemable), bonusNote))
@@ -534,8 +532,7 @@ public class SchemesFragment extends Fragment {
                         });
                     });
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void sendSchemeWhatsApp(GoldScheme scheme, String customMessage) {
@@ -685,21 +682,24 @@ public class SchemesFragment extends Fragment {
             holder.btnPay.setEnabled(canPay);
             holder.btnRedeem.setEnabled(!"Redeemed".equalsIgnoreCase(s.status) && s.totalPaid > 0);
 
+            holder.itemView.setOnClickListener(v -> showInstallmentHistoryDialog(s));
             holder.btnPay.setOnClickListener(v -> showPayInstallmentDialog(s));
-            holder.btnHistory.setOnClickListener(v -> showInstallmentHistoryDialog(s));
             holder.btnRedeem.setOnClickListener(v -> redeemSchemeInBill(s));
             holder.btnMore.setOnClickListener(v -> showOverflowMenu(v, s));
         }
 
         private void showOverflowMenu(View anchor, GoldScheme scheme) {
             PopupMenu menu = new PopupMenu(requireContext(), anchor);
+            menu.getMenu().add(0, 5, 0, R.string.schemes_card_history);
             menu.getMenu().add(0, 1, 1, R.string.schemes_menu_whatsapp);
             menu.getMenu().add(0, 2, 2, R.string.orders_menu_call);
             menu.getMenu().add(0, 3, 3, R.string.schemes_menu_edit);
             menu.getMenu().add(0, 4, 4, R.string.schemes_menu_delete);
             menu.setOnMenuItemClickListener(item -> {
                 int id = item.getItemId();
-                if (id == 1) {
+                if (id == 5) {
+                    showInstallmentHistoryDialog(scheme);
+                } else if (id == 1) {
                     sendSchemeWhatsApp(scheme, null);
                 } else if (id == 2) {
                     if (scheme.customerPhone.isEmpty()) {
@@ -710,7 +710,7 @@ public class SchemesFragment extends Fragment {
                 } else if (id == 3) {
                     showSchemeDialog(scheme);
                 } else if (id == 4) {
-                    new AlertDialog.Builder(requireContext())
+                    com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                             .setTitle(getString(R.string.schemes_delete_title_fmt, scheme.id))
                             .setMessage(getString(R.string.schemes_delete_msg_fmt, scheme.schemeName, scheme.customerName))
                             .setPositiveButton(R.string.action_delete, (d, w) -> databaseSystem.databaseExecutor.execute(() -> {
@@ -721,8 +721,7 @@ public class SchemesFragment extends Fragment {
                                     loadSchemes();
                                 });
                             }))
-                            .setNegativeButton(R.string.action_cancel, null)
-                            .show();
+                            .setNegativeButton(R.string.action_cancel, null));
                 }
                 return true;
             });
@@ -754,7 +753,7 @@ public class SchemesFragment extends Fragment {
             final TextView title, customerLine, statusBadge, progressLabel, dueDate;
             final TextView monthlyText, paidText, maturityText;
             final LinearProgressIndicator progressBar;
-            final Button btnPay, btnHistory, btnRedeem, btnMore;
+            final Button btnPay, btnRedeem, btnMore;
 
             SchemeViewHolder(@NonNull View itemView) {
                 super(itemView);
@@ -768,7 +767,6 @@ public class SchemesFragment extends Fragment {
                 paidText = itemView.findViewById(R.id.scheme_paid_text);
                 maturityText = itemView.findViewById(R.id.scheme_maturity_text);
                 btnPay = itemView.findViewById(R.id.btn_scheme_pay);
-                btnHistory = itemView.findViewById(R.id.btn_scheme_history);
                 btnRedeem = itemView.findViewById(R.id.btn_scheme_redeem);
                 btnMore = itemView.findViewById(R.id.btn_scheme_more);
             }

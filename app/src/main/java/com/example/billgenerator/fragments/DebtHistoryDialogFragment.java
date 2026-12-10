@@ -95,7 +95,7 @@ public class DebtHistoryDialogFragment extends DialogFragment {
     @Override
     public void onViewCreated(View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        dbHelper = new databaseSystem(requireContext());
+        dbHelper = databaseSystem.getInstance(requireContext());
 
         Toolbar toolbar = view.findViewById(R.id.debt_history_toolbar);
         if (toolbar != null) {
@@ -153,7 +153,7 @@ public class DebtHistoryDialogFragment extends DialogFragment {
         TextInputEditText amountInput = view.findViewById(R.id.payment_amount_input);
         TextInputEditText noteInput = view.findViewById(R.id.payment_note_input);
 
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                 .setView(view)
                 .setPositiveButton(R.string.debt_history_save_payment, (dialog, which) -> {
                     String amountStr = amountInput.getText() == null ? "" : amountInput.getText().toString().trim().replace(",", "");
@@ -175,8 +175,7 @@ public class DebtHistoryDialogFragment extends DialogFragment {
                     String note = noteInput.getText() == null ? "" : noteInput.getText().toString().trim();
                     processPartialPayment(amount, note);
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void processPartialPayment(double amount, String note) {
@@ -201,6 +200,7 @@ public class DebtHistoryDialogFragment extends DialogFragment {
         if (getDialog() != null) {
             Window window = getDialog().getWindow();
             if (window != null) {
+                com.example.billgenerator.security.ScreenSecurityHelper.secureWindow(requireContext(), window);
                 window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (int) (getResources().getDisplayMetrics().heightPixels * 0.9));
             }
         }

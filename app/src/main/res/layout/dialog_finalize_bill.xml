@@ -5,8 +5,8 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     app:cardBackgroundColor="@color/jewells_drawer_bg"
-    app:cardCornerRadius="28dp"
-    app:cardElevation="8dp"
+    app:cardCornerRadius="24dp"
+    app:cardElevation="0dp"
     app:strokeColor="@color/jewells_card_stroke"
     app:strokeWidth="1dp">
 
@@ -20,13 +20,22 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Frosted Header -->
+            <!-- Frosted Header with Bottom Sheet Drag Handle -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@color/jewells_hero_bg"
                 android:orientation="vertical"
-                android:padding="20dp">
+                android:paddingHorizontal="20dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="16dp">
+
+                <View
+                    android:layout_width="36dp"
+                    android:layout_height="4dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginBottom="12dp"
+                    android:background="@drawable/bg_soft_pill" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -40,7 +49,7 @@
                     android:id="@+id/dialog_bill_total_textview"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="4dp"
                     android:fontFeatureSettings="tnum"
                     android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium"
                     android:textColor="@color/jewells_hero_accent"
@@ -57,7 +66,54 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="24dp">
+                android:padding="20dp">
+
+                <!-- 1-Tap Quick Payment Preset Chips -->
+                <HorizontalScrollView
+                    android:id="@+id/dialog_payment_presets_scroll"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/dialog_payment_presets_row"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_preset_full_cash"
+                            style="@style/Widget.Jewells.Chip.Assist"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:text="@string/finalize_preset_full_cash" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_preset_full_upi"
+                            style="@style/Widget.Jewells.Chip.Assist"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:text="@string/finalize_preset_full_upi" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_preset_split_half"
+                            style="@style/Widget.Jewells.Chip.Assist"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:text="@string/finalize_preset_split_half" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_preset_full_udhar"
+                            style="@style/Widget.Jewells.Chip.Assist"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/finalize_preset_full_udhar" />
+                    </LinearLayout>
+                </HorizontalScrollView>
 
                 <LinearLayout
                     android:layout_width="match_parent"

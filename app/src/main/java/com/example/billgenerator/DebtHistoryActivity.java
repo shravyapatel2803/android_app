@@ -53,7 +53,7 @@ public class DebtHistoryActivity extends BaseActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_debt_history);
 
-        dbHelper = new databaseSystem(this);
+        dbHelper = databaseSystem.getInstance(this);
         Intent launchIntent = getIntent();
         customerId = launchIntent.getLongExtra(EXTRA_CUSTOMER_ID, -1L);
         if (customerId <= 0 && launchIntent.hasExtra(EXTRA_CUSTOMER_ID)) {
@@ -109,7 +109,7 @@ public class DebtHistoryActivity extends BaseActivity {
         TextInputEditText amountInput = view.findViewById(R.id.payment_amount_input);
         TextInputEditText noteInput = view.findViewById(R.id.payment_note_input);
 
-        new AlertDialog.Builder(this)
+        showSecureAlertDialog(new AlertDialog.Builder(this)
                 .setView(view)
                 .setPositiveButton(R.string.debt_history_save_payment, (dialog, which) -> {
                     String amountStr = amountInput.getText() == null ? "" : amountInput.getText().toString().trim().replace(",", "");
@@ -131,8 +131,7 @@ public class DebtHistoryActivity extends BaseActivity {
                     String note = noteInput.getText() == null ? "" : noteInput.getText().toString().trim();
                     processPartialPayment(amount, note);
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void processPartialPayment(double amount, String note) {

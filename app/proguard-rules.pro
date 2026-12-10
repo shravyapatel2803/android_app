@@ -12,10 +12,16 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# PdfBox Android uses optional Java AWT/desktop font & crypto references not present on Android
+-dontwarn java.awt.**
+-dontwarn javax.imageio.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.apache.commons.logging.**
+-dontwarn com.gemalto.jp2.JP2Decoder
+-dontwarn com.gemalto.jp2.JP2Encoder
+-keep class com.tom_roush.pdfbox.pdmodel.font.** { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep custom View classes referenced via XML layouts
+-keep class com.example.billgenerator.ui.StatsMarkerView {
+    public <init>(android.content.Context, int);
+}

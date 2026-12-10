@@ -12,24 +12,13 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- Open Canvas Minimalist Header -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingHorizontal="18dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:text="@string/nav_customers"
-            android:textColor="@color/jewells_on_surface"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
         <!-- Frosted Glass KPI Strip -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.Jewells.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="4dp"
             android:layout_marginBottom="10dp">
 
             <LinearLayout
@@ -271,7 +260,7 @@
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
                 android:paddingHorizontal="12dp"
-                android:paddingBottom="84dp"
+                android:paddingBottom="88dp"
                 tools:listitem="@layout/customer_layout_recyclerview" />
 
             <include

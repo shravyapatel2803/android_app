@@ -51,6 +51,7 @@ public final class SubscriptionDialogHelper {
         dialog.setCanceledOnTouchOutside(!blockingGate);
 
         if (dialog.getWindow() != null) {
+            ScreenSecurityHelper.secureWindow(activity, dialog.getWindow());
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
             dialog.getWindow().setLayout(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -62,7 +63,6 @@ public final class SubscriptionDialogHelper {
         TextView subtitleTv = view.findViewById(R.id.sub_dialog_subtitle);
         TextView deviceIdTv = view.findViewById(R.id.sub_device_id_value);
         MaterialButton copyBtn = view.findViewById(R.id.sub_copy_device_id_btn);
-        Chip monthlyChip = view.findViewById(R.id.sub_chip_monthly);
         Chip lifetimeChip = view.findViewById(R.id.sub_chip_lifetime);
         MaterialButton whatsappBtn = view.findViewById(R.id.sub_request_whatsapp_btn);
         TextInputEditText codeInput = view.findViewById(R.id.sub_code_input);

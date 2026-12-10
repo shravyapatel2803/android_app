@@ -88,7 +88,7 @@ public class CustomerDetailsFragment extends Fragment {
     private databaseSystem dbHelper;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static final String TAG = "CustomerDetailsFrag";
-    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
+    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"));
     private CustomerBalanceFilter selectedBalanceFilter = CustomerBalanceFilter.ALL;
     private int selectedSortIndex = 0; // 0=Name A-Z, 1=Highest Debt, 2=Highest Credit
     private String searchQuery = "";
@@ -195,7 +195,7 @@ public class CustomerDetailsFragment extends Fragment {
             }
         }, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
 
-        dbHelper = new databaseSystem(getContext());
+        dbHelper = databaseSystem.getInstance(requireContext());
 
         UiAnimationHelper.configureEmptyState(
                 binding.emptyViewInclude.getRoot(),
@@ -219,6 +219,8 @@ public class CustomerDetailsFragment extends Fragment {
 
         adapter = new customer_recycler_adapter(requireContext(), filteredList, this);
         binding.customerDetailRecyclerView.setAdapter(adapter);
+        UiAnimationHelper.setupRecyclerViewAnimations(binding.customerDetailRecyclerView);
+        UiAnimationHelper.attachFabScrollBehavior(binding.customerDetailRecyclerView, binding.fabAddCustomer);
 
         loadCustomersFromDB();
 
@@ -257,7 +259,7 @@ public class CustomerDetailsFragment extends Fragment {
                 getString(R.string.ocr_source_camera),
                 getString(R.string.ocr_source_gallery)
         };
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.ocr_source_title)
                 .setItems(opts, (d, which) -> {
                     if (which == 0) {
@@ -271,8 +273,7 @@ public class CustomerDetailsFragment extends Fragment {
                         ocrGalleryLauncher.launch("image/*");
                     }
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void launchCameraOcr() {
@@ -906,7 +907,7 @@ public class CustomerDetailsFragment extends Fragment {
                     String locationMsg = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                             ? getString(R.string.cust_saved_csv_downloads_fmt, snapshot.size(), fileName)
                             : getString(R.string.cust_saved_csv_path_fmt, snapshot.size(), localFile.getAbsolutePath());
-                    new AlertDialog.Builder(requireContext())
+                    com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                             .setTitle(R.string.cust_csv_exported)
                             .setMessage(locationMsg)
                             .setPositiveButton(R.string.share_csv, (d, w) -> {
@@ -917,8 +918,7 @@ public class CustomerDetailsFragment extends Fragment {
                                 shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                                 startActivity(Intent.createChooser(shareIntent, getString(R.string.chooser_share_customers_csv)));
                             })
-                            .setNegativeButton(R.string.action_done, null)
-                            .show();
+                            .setNegativeButton(R.string.action_done, null));
                 });
             } catch (Exception e) {
                 Log.e(TAG, "Error exporting customer CSV", e);
@@ -1072,7 +1072,7 @@ public class CustomerDetailsFragment extends Fragment {
                     String msg = result.savedToDownloads
                             ? getString(R.string.khata_pdf_saved_downloads_fmt, result.fileName)
                             : getString(R.string.khata_pdf_saved_path_fmt, result.shareFile.getAbsolutePath());
-                    new AlertDialog.Builder(requireContext())
+                    com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                             .setTitle(R.string.khata_pdf_saved_title)
                             .setMessage(msg)
                             .setPositiveButton(R.string.khata_pdf_share_action, (d, w) -> {
@@ -1084,8 +1084,7 @@ public class CustomerDetailsFragment extends Fragment {
                                 shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                                 startActivity(Intent.createChooser(shareIntent, getString(R.string.chooser_share_khata_pdf)));
                             })
-                            .setNegativeButton(R.string.action_done, null)
-                            .show();
+                            .setNegativeButton(R.string.action_done, null));
                 });
             } catch (Exception e) {
                 Log.e(TAG, "Error generating Khata PDF", e);
@@ -1211,7 +1210,7 @@ public class CustomerDetailsFragment extends Fragment {
                     if (primary == null || secondaryIds.isEmpty()) return;
 
                     final CustomerDuplicateFinder.CustomerCandidate chosenPrimary = primary;
-                    new AlertDialog.Builder(requireContext())
+                    com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                             .setTitle(R.string.cust_dup_confirm_title)
                             .setMessage(getString(R.string.cust_dup_confirm_msg_fmt,
                                     chosenPrimary.name == null ? "" : chosenPrimary.name,
@@ -1240,8 +1239,7 @@ public class CustomerDetailsFragment extends Fragment {
                                     });
                                 });
                             })
-                            .setNegativeButton(R.string.action_cancel, null)
-                            .show();
+                            .setNegativeButton(R.string.action_cancel, null));
                 });
             }
 

@@ -22,7 +22,20 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Frosted Header -->
+            <!-- Frosted Header with Bottom Sheet Drag Handle -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/jewells_hero_bg"
+                android:paddingTop="10dp">
+
+                <View
+                    android:layout_width="36dp"
+                    android:layout_height="4dp"
+                    android:layout_gravity="center_horizontal"
+                    android:background="@drawable/bg_soft_pill" />
+            </FrameLayout>
+
             <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/toolbar_bill_detail"
                 android:layout_width="match_parent"

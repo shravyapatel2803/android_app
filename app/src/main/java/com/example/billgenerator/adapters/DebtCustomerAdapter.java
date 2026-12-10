@@ -156,7 +156,7 @@ public class DebtCustomerAdapter extends RecyclerView.Adapter<DebtCustomerAdapte
         }
     }
 
-    static class ViewHolder extends RecyclerView.ViewHolder {
+    public static class ViewHolder extends RecyclerView.ViewHolder {
         TextView name;
         TextView contact;
         TextView totalDebt;

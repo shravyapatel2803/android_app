@@ -70,7 +70,8 @@ public class AutoBackupWorker extends Worker {
             return false;
         }
 
-        try (databaseSystem dbHelper = new databaseSystem(appContext)) {
+        try {
+            databaseSystem dbHelper = databaseSystem.getInstance(appContext);
             dbHelper.checkpointWal();
         } catch (Exception e) {
             Log.w(TAG, "WAL checkpoint before auto-backup failed", e);

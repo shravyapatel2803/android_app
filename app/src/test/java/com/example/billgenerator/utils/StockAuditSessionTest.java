@@ -93,4 +93,26 @@ public class StockAuditSessionTest {
         StockAuditSession.ScanResult rSilver = session.scanBarcode("SLV-001");
         assertEquals(StockAuditSession.ScanOutcome.UNKNOWN_BARCODE, rSilver.outcome);
     }
+
+    @Test
+    public void scanBarcode_stripsControlCharsAndMatchesTagIdFallback() {
+        StockAuditSession session = new StockAuditSession(sampleInventory(), StockAuditSession.AuditScope.ALL);
+
+        // Hardware/QR scanner CR/LF + BOM + non-breaking space + lowercase
+        StockAuditSession.ScanResult r1 = session.scanBarcode("\uFEFF\u00A0 jwl-002\r\n");
+        assertEquals(StockAuditSession.ScanOutcome.VERIFIED_NEW, r1.outcome);
+        assertEquals("jwl-002", r1.normalizedCode);
+        assertNotNull(r1.item);
+        assertEquals(2, r1.item.getId());
+
+        // Printed fallback tag JWL-00004 resolves untagged item #4
+        StockAuditSession.ScanResult rTag = session.scanBarcode(" jwl-00004\n");
+        assertEquals(StockAuditSession.ScanOutcome.VERIFIED_NEW, rTag.outcome);
+        assertNotNull(rTag.item);
+        assertEquals(4, rTag.item.getId());
+
+        // Re-scanning tag JWL-00004 reports ALREADY_VERIFIED
+        StockAuditSession.ScanResult rTagDup = session.scanBarcode("JWL-00004");
+        assertEquals(StockAuditSession.ScanOutcome.ALREADY_VERIFIED, rTagDup.outcome);
+    }
 }

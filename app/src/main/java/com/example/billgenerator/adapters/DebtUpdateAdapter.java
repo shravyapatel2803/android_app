@@ -50,7 +50,7 @@ public class DebtUpdateAdapter extends RecyclerView.Adapter<DebtUpdateAdapter.Vi
         return items.size();
     }
 
-    static class ViewHolder extends RecyclerView.ViewHolder {
+    public static class ViewHolder extends RecyclerView.ViewHolder {
         TextView changeText;
         TextView balanceText;
         TextView billText;

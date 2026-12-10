@@ -62,7 +62,7 @@ public class ExpenseAdapter extends RecyclerView.Adapter<ExpenseAdapter.ExpenseV
         notifyDataSetChanged();
     }
 
-    static class ExpenseViewHolder extends RecyclerView.ViewHolder {
+    public static class ExpenseViewHolder extends RecyclerView.ViewHolder {
         TextView title, amount, category, date;
 
         public ExpenseViewHolder(@NonNull View itemView) {

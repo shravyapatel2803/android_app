@@ -5,7 +5,6 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -22,11 +21,12 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.ActionBarDrawerToggle;
-import androidx.appcompat.widget.Toolbar;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
 import androidx.work.ExistingPeriodicWorkPolicy;
@@ -111,10 +111,16 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Log.d(TAG, "onCreate called");
+        applyPendingRestoreIfPresent();
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
         setSupportActionBar(binding.toolbar);
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setDisplayShowTitleEnabled(true);
+        }
+        updateToolbarTitle(0);
+        setupEdgeToEdgeInsets();
 
         if (binding.drawerLayout != null && binding.toolbar != null && binding.navigationView.getParent() == binding.drawerLayout) {
             drawerToggle = new ActionBarDrawerToggle(this, binding.drawerLayout, binding.toolbar, R.string.drawer_open, R.string.drawer_close);
@@ -150,6 +156,7 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
                 if (binding.viewPager != null && binding.viewPager.getCurrentItem() != 0) {
                     binding.viewPager.setCurrentItem(0, false);
                     selectDrawerItem(R.id.nav_dashboard);
+                    updateToolbarTitle(0);
                     return;
                 }
                 setEnabled(false);
@@ -257,7 +264,7 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
                             binding.viewPager.setVisibility(View.VISIBLE);
                             showExpiringSoonReminderIfNeeded();
                         });
-            }, 1200); // 1.2 seconds of "loading" to ensure background tasks start
+            }, 150); // Brief handoff after auth so low-end devices open fast
         } else {
             splashDismissed = true;
             if (splashView != null) splashView.setVisibility(View.GONE);
@@ -333,6 +340,7 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
         }
 
         selectDrawerItem(getDrawerItemForDestination(destination));
+        updateToolbarTitle(destination);
     }
 
     private void dispatchGenerateBillAction() {
@@ -495,18 +503,34 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.main_activity_menu, menu);
+        int iconTint = ContextCompat.getColor(this, R.color.jewells_on_surface_variant);
+        for (int i = 0; i < menu.size(); i++) {
+            MenuItem mi = menu.getItem(i);
+            if (mi.getIcon() != null) {
+                android.graphics.drawable.Drawable wrapped = androidx.core.graphics.drawable.DrawableCompat.wrap(mi.getIcon().mutate());
+                androidx.core.graphics.drawable.DrawableCompat.setTint(wrapped, iconTint);
+                mi.setIcon(wrapped);
+            }
+        }
         return true;
     }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == R.id.action_backup) {
+        int id = item.getItemId();
+        if (id == R.id.action_quick_history) {
+            navigateToDestination(2);
+            return true;
+        } else if (id == R.id.action_quick_stock) {
+            navigateToDestination(4);
+            return true;
+        } else if (id == R.id.action_backup) {
             backupDatabase();
             return true;
-        } else if (item.getItemId() == R.id.action_restore_backup) {
+        } else if (id == R.id.action_restore_backup) {
             restoreDatabaseFromBackup();
             return true;
-        } else if (item.getItemId() == R.id.action_run_debt_reminder_now) {
+        } else if (id == R.id.action_run_debt_reminder_now) {
             triggerDebtReminderNow();
             return true;
         }
@@ -543,7 +567,7 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
                 getString(R.string.restore_from_file_picker)
         };
 
-        new androidx.appcompat.app.AlertDialog.Builder(this)
+        showSecureAlertDialog(new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(R.string.restore_choose_source_title)
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) {
@@ -557,8 +581,7 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
                         launchStorageBackupPicker();
                     }
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void showLocalAutoBackupsDialog(java.util.List<File> localBackups) {
@@ -569,14 +592,13 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
             long kb = Math.max(1L, f.length() / 1024L);
             labels[i] = f.getName() + "\n" + fmt.format(new Date(f.lastModified())) + " • " + kb + " KB";
         }
-        new androidx.appcompat.app.AlertDialog.Builder(this)
+        showSecureAlertDialog(new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(R.string.restore_pick_auto_backup_title)
                 .setItems(labels, (d, idx) -> {
                     File chosen = localBackups.get(idx);
                     confirmAndRestoreFromFile(chosen);
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void launchStorageBackupPicker() {
@@ -601,21 +623,19 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
     }
 
     private void confirmAndRestoreFromUri(Uri uri, String displayName) {
-        new androidx.appcompat.app.AlertDialog.Builder(this)
+        showSecureAlertDialog(new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(R.string.restore_confirm_title)
                 .setMessage(getString(R.string.restore_confirm_msg_fmt, displayName))
                 .setPositiveButton(R.string.restore_confirm_positive, (d, w) -> importDatabase(uri))
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void confirmAndRestoreFromFile(File file) {
-        new androidx.appcompat.app.AlertDialog.Builder(this)
+        showSecureAlertDialog(new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(R.string.restore_confirm_title)
                 .setMessage(getString(R.string.restore_confirm_msg_fmt, file.getName()))
                 .setPositiveButton(R.string.restore_confirm_positive, (d, w) -> importDatabaseFromFile(file))
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void importDatabaseFromFile(File backupFile) {
@@ -692,7 +712,7 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
                 return;
             }
 
-            if (!isValidSqliteBackup(tempDb)) {
+            if (!com.example.billgenerator.database.databaseSystem.prepareStandaloneBackupForRestore(getApplicationContext(), tempDb)) {
                 mainHandler.post(() -> {
                     if (!isFinishing() && !isDestroyed()) {
                         Toast.makeText(this, R.string.toast_restore_invalid, Toast.LENGTH_LONG).show();
@@ -704,16 +724,10 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
             // Create a pre-restore safety backup before replacing current data
             createPreRestoreSafetyBackup(targetDb);
 
-            try (com.example.billgenerator.database.databaseSystem dbHelper = new com.example.billgenerator.database.databaseSystem(getApplicationContext())) {
-                dbHelper.close();
-            } catch (Exception ignored) {}
-
-            deleteDbSidecar(targetDb, "-wal");
-            deleteDbSidecar(targetDb, "-shm");
-            deleteDbSidecar(targetDb, "-journal");
-
+            File pendingRestoreTmp = new File(getFilesDir(), "pending_restore.db.tmp");
+            File pendingRestore = new File(getFilesDir(), "pending_restore.db");
             try (InputStream in = new FileInputStream(tempDb);
-                 OutputStream out = new FileOutputStream(targetDb, false)) {
+                 OutputStream out = new FileOutputStream(pendingRestoreTmp, false)) {
                 byte[] buffer = new byte[8192];
                 int length;
                 while ((length = in.read(buffer)) > 0) {
@@ -721,21 +735,40 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
                 }
                 out.flush();
             }
-
-            // Upgrade and repair any old backup schema immediately
-            try (com.example.billgenerator.database.databaseSystem upgradedHelper = new com.example.billgenerator.database.databaseSystem(getApplicationContext())) {
-                upgradedHelper.ensureSchemaIntegrityNow();
+            if (pendingRestore.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                pendingRestore.delete();
+            }
+            if (!pendingRestoreTmp.renameTo(pendingRestore)) {
+                try (InputStream in = new FileInputStream(pendingRestoreTmp);
+                     OutputStream out = new FileOutputStream(pendingRestore, false)) {
+                    byte[] buffer = new byte[8192];
+                    int length;
+                    while ((length = in.read(buffer)) > 0) {
+                        out.write(buffer, 0, length);
+                    }
+                    out.flush();
+                }
+                //noinspection ResultOfMethodCallIgnored
+                pendingRestoreTmp.delete();
             }
 
-            com.example.billgenerator.fragments.GenerateBillFragment.invalidateStockCache();
             mainHandler.post(() -> {
-                if (!isFinishing() && !isDestroyed()) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (binding != null) {
+                    binding.viewPager.setAdapter(null);
+                }
+                if (applyPendingRestoreIfPresent()) {
                     Toast.makeText(this, R.string.toast_restore_success_reloading, Toast.LENGTH_LONG).show();
                     recreate();
+                } else {
+                    Toast.makeText(this, R.string.toast_restore_failed, Toast.LENGTH_SHORT).show();
                 }
             });
         } catch (Exception e) {
-            Log.e(TAG, "Error replacing database during restore", e);
+            Log.e(TAG, "Error preparing database restore", e);
             mainHandler.post(() -> {
                 if (!isFinishing() && !isDestroyed()) {
                     Toast.makeText(this, R.string.toast_restore_failed, Toast.LENGTH_SHORT).show();
@@ -744,6 +777,65 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
         } finally {
             //noinspection ResultOfMethodCallIgnored
             tempDb.delete();
+        }
+    }
+
+    private boolean applyPendingRestoreIfPresent() {
+        File pendingRestore = new File(getFilesDir(), "pending_restore.db");
+        if (!pendingRestore.exists() || pendingRestore.length() < 100) {
+            return false;
+        }
+        try {
+            File targetDb = getDatabasePath(com.example.billgenerator.database.databaseSystem.getDatabaseNamePublic());
+            File parent = targetDb.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                return false;
+            }
+
+            com.example.billgenerator.database.databaseSystem.closeAllTrackedInstances();
+            deleteDbSidecar(targetDb, "-wal");
+            deleteDbSidecar(targetDb, "-shm");
+            deleteDbSidecar(targetDb, "-journal");
+
+            File stagedTarget = new File(parent, targetDb.getName() + ".restore_staging");
+            try (InputStream in = new FileInputStream(pendingRestore);
+                 OutputStream out = new FileOutputStream(stagedTarget, false)) {
+                byte[] buffer = new byte[8192];
+                int length;
+                while ((length = in.read(buffer)) > 0) {
+                    out.write(buffer, 0, length);
+                }
+                out.flush();
+            }
+
+            if (targetDb.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                targetDb.delete();
+            }
+            if (!stagedTarget.renameTo(targetDb)) {
+                try (InputStream in = new FileInputStream(stagedTarget);
+                     OutputStream out = new FileOutputStream(targetDb, false)) {
+                    byte[] buffer = new byte[8192];
+                    int length;
+                    while ((length = in.read(buffer)) > 0) {
+                        out.write(buffer, 0, length);
+                    }
+                    out.flush();
+                }
+                //noinspection ResultOfMethodCallIgnored
+                stagedTarget.delete();
+            }
+
+            deleteDbSidecar(targetDb, "-wal");
+            deleteDbSidecar(targetDb, "-shm");
+            deleteDbSidecar(targetDb, "-journal");
+            //noinspection ResultOfMethodCallIgnored
+            pendingRestore.delete();
+            com.example.billgenerator.fragments.GenerateBillFragment.invalidateStockCache();
+            return true;
+        } catch (Exception e) {
+            Log.e(TAG, "Error applying pending database restore", e);
+            return false;
         }
     }
 
@@ -768,40 +860,6 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
             }
         } catch (Exception e) {
             Log.w(TAG, "Pre-restore safety backup failed (non-fatal)", e);
-        }
-    }
-
-    private boolean isValidSqliteBackup(File file) {
-        if (!file.exists() || file.length() < 100) return false;
-        byte[] header = new byte[16];
-        try (FileInputStream fis = new FileInputStream(file)) {
-            if (fis.read(header) != 16) return false;
-            String magic = new String(header, java.nio.charset.StandardCharsets.US_ASCII);
-            if (!"SQLite format 3\u0000".equals(magic)) return false;
-        } catch (IOException e) {
-            return false;
-        }
-        android.database.sqlite.SQLiteDatabase checkDb = null;
-        try {
-            checkDb = android.database.sqlite.SQLiteDatabase.openDatabase(
-                    file.getAbsolutePath(), null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
-            try (android.database.Cursor c = checkDb.rawQuery("PRAGMA quick_check", null)) {
-                if (!c.moveToFirst() || !"ok".equalsIgnoreCase(c.getString(0))) {
-                    return false;
-                }
-            }
-            try (android.database.Cursor t = checkDb.rawQuery(
-                    "SELECT COUNT(1) FROM sqlite_master WHERE type='table' AND name IN ('customer', 'bills', 'items')",
-                    null)) {
-                return t.moveToFirst() && t.getInt(0) > 0;
-            }
-        } catch (Exception e) {
-            Log.w(TAG, "Backup SQLite integrity check failed", e);
-            return false;
-        } finally {
-            if (checkDb != null && checkDb.isOpen()) {
-                checkDb.close();
-            }
         }
     }
 
@@ -998,10 +1056,77 @@ public class MainActivity extends BaseActivity implements NavigationView.OnNavig
         }
         binding.viewPager.setCurrentItem(destination, false);
         selectDrawerItem(itemId);
+        updateToolbarTitle(destination);
         if (binding.drawerLayout != null) {
             binding.drawerLayout.closeDrawers();
         }
         return true;
+    }
+
+    private void updateToolbarTitle(int destination) {
+        if (getSupportActionBar() == null) return;
+        int titleRes = R.string.nav_dashboard;
+        switch (destination) {
+            case 1: titleRes = R.string.nav_generate_bill; break;
+            case 2: titleRes = R.string.nav_bill_history; break;
+            case 3: titleRes = R.string.nav_customers; break;
+            case 4: titleRes = R.string.nav_stock; break;
+            case 5: titleRes = R.string.nav_notifications; break;
+            case 6: titleRes = R.string.nav_stats; break;
+            case 7: titleRes = R.string.nav_debt_customers; break;
+            case 8: titleRes = R.string.nav_orders; break;
+            case 9: titleRes = R.string.nav_shop_profile; break;
+            case 10: titleRes = R.string.nav_suppliers; break;
+            case 11: titleRes = R.string.nav_worker_ledger; break;
+            case 12: titleRes = R.string.nav_price_calculator; break;
+            case 13: titleRes = R.string.nav_settings; break;
+            case 14: titleRes = R.string.nav_kyc_gallery; break;
+            case 15: titleRes = R.string.nav_schemes; break;
+        }
+        getSupportActionBar().setTitle(titleRes);
+    }
+
+    private void setupEdgeToEdgeInsets() {
+        if (binding == null) return;
+        if (binding.appBarLayout != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(binding.appBarLayout, (v, windowInsets) -> {
+                Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars());
+                v.setPadding(v.getPaddingLeft(), bars.top, v.getPaddingRight(), v.getPaddingBottom());
+                return windowInsets;
+            });
+        }
+        if (binding.navigationView != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(binding.navigationView, (v, windowInsets) -> {
+                Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+                v.setPadding(v.getPaddingLeft(), bars.top, v.getPaddingRight(), bars.bottom);
+                return windowInsets;
+            });
+        }
+        if (binding.viewPager != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(binding.viewPager, (v, windowInsets) -> {
+                Insets navBars = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars());
+                Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+                v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), Math.max(navBars.bottom, ime.bottom));
+                return windowInsets;
+            });
+        }
+    }
+
+    public void openPdfRestoreFromSettings() {
+        Fragment f = getSupportFragmentManager().findFragmentByTag("f0");
+        if (f instanceof com.example.billgenerator.fragments.DashboardFragment) {
+            ((com.example.billgenerator.fragments.DashboardFragment) f).showRestoreConfirmation();
+        } else {
+            navigateToDestination(0);
+            if (binding != null && binding.viewPager != null) {
+                binding.viewPager.post(() -> {
+                    Fragment posted = getSupportFragmentManager().findFragmentByTag("f0");
+                    if (posted instanceof com.example.billgenerator.fragments.DashboardFragment) {
+                        ((com.example.billgenerator.fragments.DashboardFragment) posted).showRestoreConfirmation();
+                    }
+                });
+            }
+        }
     }
 
     private void selectDrawerItem(int checkedItemId) {

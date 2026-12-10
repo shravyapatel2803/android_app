@@ -8,13 +8,15 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:targetApi="31" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />
+    <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application
         android:allowBackup="false"
@@ -29,19 +31,6 @@
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="barcode,ocr" />
 
-<!--        <activity-->
-<!--            android:name=".BillHistoryActivity"-->
-<!--            android:exported="false"-->
-<!--            android:theme="@style/Base.Theme.BillGenerator"-->
-<!--            tools:ignore="MissingClass" />-->
-<!--        <activity-->
-<!--            android:name=".customer_details_activity"-->
-<!--            android:exported="false"-->
-<!--            android:theme="@style/Base.Theme.BillGenerator" />-->
-<!--        <activity-->
-<!--            android:name=".Maintain"-->
-<!--            android:exported="false"-->
-<!--            android:theme="@style/Base.Theme.BillGenerator" />-->
         <activity
             android:name=".DebtHistoryActivity"
             android:exported="false"

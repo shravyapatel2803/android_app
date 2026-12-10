@@ -11,7 +11,6 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.billgenerator.R;
-import com.example.billgenerator.database.databaseSystem;
 import com.example.billgenerator.fragments.GenerateBillFragment;
 import com.example.billgenerator.models.SelectedItem;
 
@@ -20,14 +19,13 @@ import java.util.Locale;
 
 /**
  * Adapter for the list of items *added* to the bill in GenerateBillFragment.
- * Allows items to be removed.
+ * Allows items to be removed without prematurely mutating stock sold status.
  */
 public class SelectedItemAdapter extends RecyclerView.Adapter<SelectedItemAdapter.ViewHolder> {
 
-    private ArrayList<SelectedItem> selectedItems;
-    private GenerateBillFragment parentFragment;
+    private final ArrayList<SelectedItem> selectedItems;
+    private final GenerateBillFragment parentFragment;
     private Context context;
-    private databaseSystem dbHelper;
 
     public SelectedItemAdapter(ArrayList<SelectedItem> selectedItems, GenerateBillFragment fragment) {
         this.selectedItems = selectedItems;
@@ -38,7 +36,6 @@ public class SelectedItemAdapter extends RecyclerView.Adapter<SelectedItemAdapte
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         this.context = parent.getContext();
-        this.dbHelper = new databaseSystem(context);
         View view = LayoutInflater.from(context).inflate(R.layout.selected_item_layout, parent, false);
         return new ViewHolder(view);
     }
@@ -48,35 +45,28 @@ public class SelectedItemAdapter extends RecyclerView.Adapter<SelectedItemAdapte
         SelectedItem item = selectedItems.get(position);
 
         holder.itemName.setText(item.getName());
-        holder.itemWeight.setText(String.format(Locale.getDefault(), "%.3f g", item.getWeight()));
-
+        String metalLabel;
         if ("Gold".equalsIgnoreCase(item.getType())) {
+            metalLabel = context.getString(R.string.bill_gen_metal_gold).toUpperCase(Locale.getDefault());
             holder.itemIcon.setImageResource(R.drawable.ic_gold_ingot);
+        } else if ("Silver".equalsIgnoreCase(item.getType())) {
+            metalLabel = context.getString(R.string.bill_gen_metal_silver).toUpperCase(Locale.getDefault());
+            holder.itemIcon.setImageResource(R.drawable.ic_silver_bar);
         } else {
+            String rawType = item.getType() == null ? context.getString(R.string.bill_gen_metal_other) : item.getType();
+            metalLabel = rawType.toUpperCase(Locale.getDefault());
             holder.itemIcon.setImageResource(R.drawable.ic_silver_bar);
         }
+        holder.itemWeight.setText(String.format(Locale.getDefault(), "%s • %.3f g", metalLabel, item.getWeight()));
 
-        // Set listener for the remove button
         holder.removeButton.setOnClickListener(v -> {
             int currentPosition = holder.getBindingAdapterPosition();
             if (currentPosition != RecyclerView.NO_POSITION) {
-                // Get the item before removing it
-                SelectedItem removedItem = selectedItems.get(currentPosition);
-
-                // IMPORTANT: Mark the item as "not sold" in the database
-                // so it can be added to stock again.
-                dbHelper.updateItemSoldStatus(removedItem.getId(), false);
-                GenerateBillFragment.invalidateStockCache();
-
-                // Remove item from the list
-                selectedItems.remove(currentPosition);
-
-                // Notify adapter
+                SelectedItem removedItem = selectedItems.remove(currentPosition);
                 notifyItemRemoved(currentPosition);
 
-                // Trigger the callback to update the UI
-                if(parentFragment != null) {
-                    parentFragment.updateSelectedItemsEmptyState();
+                if (parentFragment != null) {
+                    parentFragment.onSelectedItemRemoved(removedItem);
                 }
             }
         });

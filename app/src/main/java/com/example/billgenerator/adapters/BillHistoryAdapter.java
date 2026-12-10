@@ -1,7 +1,6 @@
 package com.example.billgenerator.adapters;
 
 import android.app.AlertDialog;
-import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -14,17 +13,20 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import com.example.billgenerator.MainActivity;
 import com.example.billgenerator.R;
@@ -49,7 +51,7 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
     private final Context context;
     private final ArrayList<BillHistoryModel> billList;
     private final databaseSystem dbHelper;
-    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
+    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"));
     private static final String TAG = "BillHistoryAdapter";
     private boolean privacyMode = false;
     private boolean archivedMode = false;
@@ -62,7 +64,7 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
     public BillHistoryAdapter(Context context, ArrayList<BillHistoryModel> billList) {
         this.context = context;
         this.billList = billList;
-        this.dbHelper = new databaseSystem(context);
+        this.dbHelper = databaseSystem.getInstance(context);
         Log.d(TAG, "Adapter created with " + billList.size() + " bills.");
     }
 
@@ -76,6 +78,22 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
 
     public void setOnBillListChangedListener(OnBillListChangedListener listener) {
         this.billListChangedListener = listener;
+    }
+
+    @Nullable
+    public BillHistoryModel getItem(int position) {
+        if (position >= 0 && position < billList.size()) {
+            return billList.get(position);
+        }
+        return null;
+    }
+
+    public void shareBillPdfForModel(@NonNull BillHistoryModel model) {
+        sharePdfBillAsync(model.billId, null);
+    }
+
+    public void printBillForModel(@NonNull BillHistoryModel model) {
+        PrinterUtils.printBill(context, model.billId);
     }
 
     @NonNull
@@ -153,15 +171,18 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
 
     private void showBillDetailDialog(final BillHistoryModel model, final ViewHolder holder) {
         Log.d(TAG, "Showing detail dialog for Bill ID: " + model.billId);
-        final Dialog dialog = new Dialog(context);
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        final BottomSheetDialog dialog = new BottomSheetDialog(context);
         dialog.setContentView(R.layout.bill_detail_dialog);
-
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+        com.example.billgenerator.security.ScreenSecurityHelper.secureDialog(context, dialog);
+        dialog.setOnShowListener(d -> {
+            View sheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (sheet != null) {
+                sheet.setBackgroundColor(Color.TRANSPARENT);
+                BottomSheetBehavior<View> behavior = BottomSheetBehavior.from(sheet);
+                behavior.setSkipCollapsed(true);
+                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+            }
+        });
 
         Toolbar toolbar = dialog.findViewById(R.id.toolbar_bill_detail);
         TextView detailCustomerName = dialog.findViewById(R.id.detail_customer_name);
@@ -450,7 +471,7 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
 
         if (whatsappButton != null) {
             whatsappButton.setOnClickListener(v -> {
-                sharePdfBill(model.billId, customerPhone[0]);
+                sharePdfBillAsync(model.billId, customerPhone[0]);
                 dialog.dismiss();
             });
         }
@@ -458,8 +479,10 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
         if (shareButton != null) {
             shareButton.setOnClickListener(v -> {
                 View billView = dialog.findViewById(R.id.bill_details_layout);
-                Bitmap bitmap = viewToBitmap(billView);
-                shareBillImage(bitmap);
+                if (billView != null) {
+                    Bitmap bitmap = viewToBitmap(billView);
+                    shareBillImage(bitmap);
+                }
             });
         }
 
@@ -467,17 +490,20 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
             printButton.setOnClickListener(v -> PrinterUtils.printBill(context, model.billId));
         }
 
-        editButton.setOnClickListener(v -> {
-            if (context instanceof MainActivity) {
-                ((MainActivity) context).navigateToEditBill(model.billId);
-                dialog.dismiss();
-            } else {
-                Toast.makeText(context, R.string.bill_edit_only_dashboard, Toast.LENGTH_SHORT).show();
-            }
-        });
+        if (editButton != null) {
+            editButton.setOnClickListener(v -> {
+                if (context instanceof MainActivity) {
+                    ((MainActivity) context).navigateToEditBill(model.billId);
+                    dialog.dismiss();
+                } else {
+                    Toast.makeText(context, R.string.bill_edit_only_dashboard, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
 
-        deleteButton.setOnClickListener(v -> {
-            new AlertDialog.Builder(context)
+        if (deleteButton != null) {
+            deleteButton.setOnClickListener(v -> {
+            com.example.billgenerator.security.ScreenSecurityHelper.showSecurePlatformAlertDialog(new AlertDialog.Builder(context)
                     .setTitle(R.string.bill_delete_title)
                     .setMessage(R.string.bill_delete_message)
                     .setPositiveButton(R.string.bill_delete_confirm, (dialogInterface, i) -> {
@@ -508,9 +534,9 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
                             });
                         });
                     })
-                    .setNegativeButton(R.string.action_cancel, null)
-                    .show();
-        });
+                    .setNegativeButton(R.string.action_cancel, null));
+            });
+        }
 
         if (unarchiveButton != null) {
             if (archivedMode) {
@@ -544,27 +570,33 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
         dialog.show();
     }
 
-    private void sharePdfBill(int billId, String phoneNumber) {
-        try {
-            String targetPhone = phoneNumber;
-            if (targetPhone == null || targetPhone.trim().isEmpty()) {
-                try (Cursor cursor = dbHelper.getBillDetails(billId)) {
-                    if (cursor != null && cursor.moveToFirst()) {
-                        targetPhone = cursor.getString(cursor.getColumnIndexOrThrow("phone"));
+    private void sharePdfBillAsync(int billId, @Nullable String phoneNumber) {
+        final Context appContext = context.getApplicationContext();
+        databaseSystem.databaseExecutor.execute(() -> {
+            try {
+                String targetPhone = phoneNumber;
+                if (targetPhone == null || targetPhone.trim().isEmpty()) {
+                    try (Cursor cursor = dbHelper.getBillDetails(billId)) {
+                        if (cursor != null && cursor.moveToFirst()) {
+                            targetPhone = cursor.getString(cursor.getColumnIndexOrThrow("phone"));
+                        }
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error fetching phone for bill " + billId, e);
                     }
-                } catch (Exception e) {
-                    Log.e(TAG, "Error fetching phone for bill " + billId, e);
                 }
-            }
 
-            File pdfFile = PdfUtils.generateBillPdf(context, billId);
-            SharedPreferences shopPrefs = context.getSharedPreferences("shop_profile_prefs", Context.MODE_PRIVATE);
-            String message = shopPrefs.getString("whatsapp_note", "Thank you for shopping with us! Your bill is attached.");
-            sharePdf(pdfFile, targetPhone, message);
-        } catch (IOException e) {
-            Log.e(TAG, "Error generating or sharing PDF", e);
-            Toast.makeText(context, context.getString(R.string.bill_share_pdf_failed, e.getMessage()), Toast.LENGTH_SHORT).show();
-        }
+                File pdfFile = PdfUtils.generateBillPdf(appContext, billId);
+                SharedPreferences shopPrefs = appContext.getSharedPreferences("shop_profile_prefs", Context.MODE_PRIVATE);
+                String message = shopPrefs.getString("whatsapp_note", "Thank you for shopping with us! Your bill is attached.");
+                final String finalPhone = targetPhone;
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
+                        sharePdf(pdfFile, finalPhone, message));
+            } catch (IOException e) {
+                Log.e(TAG, "Error generating or sharing PDF", e);
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
+                        Toast.makeText(context, context.getString(R.string.bill_share_pdf_failed, e.getMessage()), Toast.LENGTH_SHORT).show());
+            }
+        });
     }
 
     private void sharePdf(File pdfFile, String phoneNumber, String message) {
@@ -643,6 +675,10 @@ public class BillHistoryAdapter extends RecyclerView.Adapter<BillHistoryAdapter.
                 File newFile = new File(cachePath, "bill_image.png");
                 try (FileOutputStream stream = new FileOutputStream(newFile)) {
                     bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream);
+                } finally {
+                    if (!bitmap.isRecycled()) {
+                        bitmap.recycle();
+                    }
                 }
                 Uri contentUri = FileProvider.getUriForFile(context, "com.example.billgenerator.provider", newFile);
 

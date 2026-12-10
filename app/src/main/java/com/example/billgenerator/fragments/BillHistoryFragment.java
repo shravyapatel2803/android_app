@@ -8,6 +8,8 @@ import android.database.Cursor;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
 import android.os.Build;
@@ -23,7 +25,6 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ArrayAdapter;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -31,10 +32,13 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SearchView;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.core.view.MenuProvider;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Lifecycle;
+import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -80,7 +84,7 @@ public class BillHistoryFragment extends Fragment {
     private final ArrayList<BillHistoryModel> filteredList = new ArrayList<>();
     private databaseSystem dbHelper;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
+    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"));
     private static final String TAG = "BillHistoryFragment";
     private BillFilterMode selectedFilterMode = BillFilterMode.ALL;
     private int selectedBillTypeIndex = 0; // 0=All, 1=GST, 2=Estimate
@@ -171,7 +175,7 @@ public class BillHistoryFragment extends Fragment {
             }
         }, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
 
-        dbHelper = new databaseSystem(getContext());
+        dbHelper = databaseSystem.getInstance(requireContext());
         recyclerView = view.findViewById(R.id.bill_history_recyclerView);
         billHistoryEmpty = view.findViewById(R.id.bill_history_empty);
         totalSalesText = view.findViewById(R.id.bill_history_total_sales);
@@ -290,6 +294,102 @@ public class BillHistoryFragment extends Fragment {
 
         recyclerView.setAdapter(adapter);
         UiAnimationHelper.setupRecyclerViewAnimations(recyclerView);
+        attachSwipeActions();
+    }
+
+    private void attachSwipeActions() {
+        final float density = getResources().getDisplayMetrics().density;
+        final float cornerRadius = 16f * density;
+        final float verticalMargin = 4f * density;
+        final float iconSize = 22f * density;
+        final float padding = 18f * density;
+
+        final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        textPaint.setColor(Color.WHITE);
+        textPaint.setTextSize(13f * density);
+        textPaint.setFakeBoldText(true);
+
+        final int shareColor = ContextCompat.getColor(requireContext(), R.color.status_success);
+        final int printColor = ContextCompat.getColor(requireContext(), R.color.jewells_gold);
+        final String shareLabel = getString(R.string.bill_hist_swipe_share);
+        final String printLabel = getString(R.string.bill_hist_swipe_print);
+
+        ItemTouchHelper.SimpleCallback callback = new ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT) {
+            @Override
+            public boolean onMove(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh, @NonNull RecyclerView.ViewHolder target) {
+                return false;
+            }
+
+            @Override
+            public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
+                int pos = viewHolder.getBindingAdapterPosition();
+                if (pos == RecyclerView.NO_POSITION) return;
+                BillHistoryModel model = adapter.getItem(pos);
+                adapter.notifyItemChanged(pos);
+                if (model == null) return;
+                if (direction == ItemTouchHelper.RIGHT) {
+                    adapter.shareBillPdfForModel(model);
+                } else if (direction == ItemTouchHelper.LEFT) {
+                    adapter.printBillForModel(model);
+                }
+            }
+
+            @Override
+            public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder viewHolder,
+                                    float dX, float dY, int actionState, boolean isCurrentlyActive) {
+                View itemView = viewHolder.itemView;
+                if (actionState == ItemTouchHelper.ACTION_STATE_SWIPE && Math.abs(dX) > 4f) {
+                    float top = itemView.getTop() + verticalMargin;
+                    float bottom = itemView.getBottom() - verticalMargin;
+                    float left = itemView.getLeft() + (4f * density);
+                    float right = itemView.getRight() - (4f * density);
+
+                    if (dX > 0) {
+                        bgPaint.setColor(shareColor);
+                        RectF rect = new RectF(left, top, Math.min(right, left + dX + cornerRadius), bottom);
+                        c.save();
+                        c.clipRect(left, top, left + dX, bottom);
+                        c.drawRoundRect(rect, cornerRadius, cornerRadius, bgPaint);
+
+                        Drawable icon = ContextCompat.getDrawable(requireContext(), R.drawable.ic_share);
+                        float iconLeft = left + padding;
+                        if (icon != null) {
+                            Drawable tinted = DrawableCompat.wrap(icon.mutate());
+                            DrawableCompat.setTint(tinted, Color.WHITE);
+                            int iTop = (int) ((top + bottom - iconSize) / 2f);
+                            tinted.setBounds((int) iconLeft, iTop, (int) (iconLeft + iconSize), (int) (iTop + iconSize));
+                            tinted.draw(c);
+                        }
+                        float textY = (top + bottom) / 2f - (textPaint.descent() + textPaint.ascent()) / 2f;
+                        c.drawText(shareLabel, iconLeft + iconSize + (8f * density), textY, textPaint);
+                        c.restore();
+                    } else {
+                        bgPaint.setColor(printColor);
+                        RectF rect = new RectF(Math.max(left, right + dX - cornerRadius), top, right, bottom);
+                        c.save();
+                        c.clipRect(right + dX, top, right, bottom);
+                        c.drawRoundRect(rect, cornerRadius, cornerRadius, bgPaint);
+
+                        Drawable icon = ContextCompat.getDrawable(requireContext(), R.drawable.ic_print);
+                        float iconRight = right - padding;
+                        if (icon != null) {
+                            Drawable tinted = DrawableCompat.wrap(icon.mutate());
+                            DrawableCompat.setTint(tinted, Color.WHITE);
+                            int iTop = (int) ((top + bottom - iconSize) / 2f);
+                            tinted.setBounds((int) (iconRight - iconSize), iTop, (int) iconRight, (int) (iTop + iconSize));
+                            tinted.draw(c);
+                        }
+                        float textWidth = textPaint.measureText(printLabel);
+                        float textY = (top + bottom) / 2f - (textPaint.descent() + textPaint.ascent()) / 2f;
+                        c.drawText(printLabel, iconRight - iconSize - (8f * density) - textWidth, textY, textPaint);
+                        c.restore();
+                    }
+                }
+                super.onChildDraw(c, rv, viewHolder, dX, dY, actionState, isCurrentlyActive);
+            }
+        };
+        new ItemTouchHelper(callback).attachToRecyclerView(recyclerView);
     }
 
     private void loadBillHistory() {
@@ -525,7 +625,7 @@ public class BillHistoryFragment extends Fragment {
                     String locationMsg = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                             ? getString(R.string.bill_hist_saved_csv_downloads_fmt, snapshot.size(), fileName)
                             : getString(R.string.bill_hist_saved_csv_path_fmt, snapshot.size(), localFile.getAbsolutePath());
-                    new AlertDialog.Builder(requireContext())
+                    com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                             .setTitle(R.string.bill_hist_csv_exported)
                             .setMessage(locationMsg)
                             .setPositiveButton(R.string.share_csv, (d, w) -> {
@@ -536,8 +636,7 @@ public class BillHistoryFragment extends Fragment {
                                 shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                                 startActivity(Intent.createChooser(shareIntent, getString(R.string.chooser_share_bill_csv)));
                             })
-                            .setNegativeButton(R.string.action_done, null)
-                            .show();
+                            .setNegativeButton(R.string.action_done, null));
                 });
             } catch (Exception e) {
                 Log.e(TAG, "Error exporting bill history CSV", e);
@@ -641,7 +740,7 @@ public class BillHistoryFragment extends Fragment {
                 getString(R.string.bill_hist_pdf_opt_separate_all)
         };
 
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.bill_hist_detailed_pdf_dialog_title)
                 .setItems(options, (dialog, which) -> {
                     switch (which) {
@@ -690,8 +789,7 @@ public class BillHistoryFragment extends Fragment {
                             break;
                     }
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void exportDetailedPdfAsync(List<BillHistoryModel> bills, String reportTitle, String baseFileName) {

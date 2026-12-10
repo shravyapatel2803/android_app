@@ -1,8 +1,8 @@
 package com.example.billgenerator.fragments;
 
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.text.InputType;
 import android.text.Editable;
@@ -30,6 +30,8 @@ import com.example.billgenerator.database.databaseSystem;
 import com.example.billgenerator.databinding.FragmentDebtCustomersBinding;
 import com.example.billgenerator.models.DebtCustomerItem;
 import com.example.billgenerator.ui.UiAnimationHelper;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.textfield.TextInputEditText;
 
 import java.util.ArrayList;
@@ -85,7 +87,7 @@ public class DebtCustomersFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        dbHelper = new databaseSystem(requireContext());
+        dbHelper = databaseSystem.getInstance(requireContext());
 
         adapter = new DebtCustomerAdapter(requireContext(), filteredItems, this::openDebtHistory);
         
@@ -190,45 +192,70 @@ public class DebtCustomersFragment extends Fragment {
     }
 
     private void showFilterDialog() {
-        View dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_debt_filters, null);
-        AutoCompleteTextView dueDropdown = dialogView.findViewById(R.id.dialog_debt_due_filter_dropdown);
-        AutoCompleteTextView amountDropdown = dialogView.findViewById(R.id.dialog_debt_amount_filter_dropdown);
+        BottomSheetDialog dialog = new BottomSheetDialog(requireContext());
+        dialog.setContentView(R.layout.dialog_debt_filters);
+        com.example.billgenerator.security.ScreenSecurityHelper.secureDialog(requireContext(), dialog);
+        dialog.setOnShowListener(d -> {
+            View sheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (sheet != null) {
+                sheet.setBackgroundColor(Color.TRANSPARENT);
+                BottomSheetBehavior<View> behavior = BottomSheetBehavior.from(sheet);
+                behavior.setSkipCollapsed(true);
+                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+            }
+        });
+
+        AutoCompleteTextView dueDropdown = dialog.findViewById(R.id.dialog_debt_due_filter_dropdown);
+        AutoCompleteTextView amountDropdown = dialog.findViewById(R.id.dialog_debt_amount_filter_dropdown);
+        View resetBtn = dialog.findViewById(R.id.btn_debt_filter_reset);
+        View cancelBtn = dialog.findViewById(R.id.btn_debt_filter_cancel);
+        View applyBtn = dialog.findViewById(R.id.btn_debt_filter_apply);
         String[] dueOptions = getDueFilterOptions();
         String[] amountOptions = getAmountFilterOptions();
 
-        ArrayAdapter<String> dueAdapter = new ArrayAdapter<>(
-                requireContext(),
-                android.R.layout.simple_list_item_1,
-                dueOptions
-        );
-        dueDropdown.setAdapter(dueAdapter);
-        dueDropdown.setText(dueOptions[Math.max(0, Math.min(dueFilter, dueOptions.length - 1))], false);
+        if (dueDropdown != null) {
+            ArrayAdapter<String> dueAdapter = new ArrayAdapter<>(
+                    requireContext(),
+                    android.R.layout.simple_list_item_1,
+                    dueOptions
+            );
+            dueDropdown.setAdapter(dueAdapter);
+            dueDropdown.setText(dueOptions[Math.max(0, Math.min(dueFilter, dueOptions.length - 1))], false);
+        }
 
-        ArrayAdapter<String> amountAdapter = new ArrayAdapter<>(
-                requireContext(),
-                android.R.layout.simple_list_item_1,
-                amountOptions
-        );
-        amountDropdown.setAdapter(amountAdapter);
-        amountDropdown.setText(amountOptions[Math.max(0, Math.min(amountFilter, amountOptions.length - 1))], false);
+        if (amountDropdown != null) {
+            ArrayAdapter<String> amountAdapter = new ArrayAdapter<>(
+                    requireContext(),
+                    android.R.layout.simple_list_item_1,
+                    amountOptions
+            );
+            amountDropdown.setAdapter(amountAdapter);
+            amountDropdown.setText(amountOptions[Math.max(0, Math.min(amountFilter, amountOptions.length - 1))], false);
+        }
 
-        new AlertDialog.Builder(requireContext())
-                .setTitle(R.string.debt_filters_title)
-                .setView(dialogView)
-                .setNegativeButton(R.string.action_cancel, null)
-                .setNeutralButton(R.string.action_reset, (dialog, which) -> {
-                    dueFilter = 0;
-                    amountFilter = 0;
-                    updateFilterButtonLabel();
-                    applyFilters();
-                })
-                .setPositiveButton(R.string.action_apply, (dialog, which) -> {
-                    dueFilter = indexOfOption(dueDropdown.getText() == null ? null : dueDropdown.getText().toString(), dueOptions);
-                    amountFilter = indexOfOption(amountDropdown.getText() == null ? null : amountDropdown.getText().toString(), amountOptions);
-                    updateFilterButtonLabel();
-                    applyFilters();
-                })
-                .show();
+        if (cancelBtn != null) {
+            cancelBtn.setOnClickListener(v -> dialog.dismiss());
+        }
+        if (resetBtn != null) {
+            resetBtn.setOnClickListener(v -> {
+                dueFilter = 0;
+                amountFilter = 0;
+                updateFilterButtonLabel();
+                applyFilters();
+                dialog.dismiss();
+            });
+        }
+        if (applyBtn != null) {
+            applyBtn.setOnClickListener(v -> {
+                dueFilter = indexOfOption(dueDropdown != null && dueDropdown.getText() != null ? dueDropdown.getText().toString() : null, dueOptions);
+                amountFilter = indexOfOption(amountDropdown != null && amountDropdown.getText() != null ? amountDropdown.getText().toString() : null, amountOptions);
+                updateFilterButtonLabel();
+                applyFilters();
+                dialog.dismiss();
+            });
+        }
+
+        dialog.show();
     }
 
     private int indexOfOption(String value, String[] options) {
@@ -352,7 +379,7 @@ public class DebtCustomersFragment extends Fragment {
         input.setPadding(padding, padding, padding, padding);
 
         String hint = getString(R.string.debt_whatsapp_hint);
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.debt_customize_msg_title)
                 .setMessage(hint)
                 .setView(input)
@@ -368,7 +395,6 @@ public class DebtCustomersFragment extends Fragment {
                     }
                     prefs.edit().putString(KEY_DEBT_WHATSAPP_TEMPLATE, template).apply();
                     Toast.makeText(requireContext(), R.string.toast_template_saved, Toast.LENGTH_SHORT).show();
-                })
-                .show();
+                }));
     }
 }

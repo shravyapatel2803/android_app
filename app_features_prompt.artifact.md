@@ -82,6 +82,7 @@ The app balances high-speed retail operations with strict financial and tax inte
 
 ## 5. Security & Privacy
 *   **Biometric Vault**: `BiometricPrompt` with `DeviceCredential` fallback. It manages session-level authentication via `isAuthenticatedForSession` to prevent intrusive prompts during active use.
+*   **Screenshot & Screen Recording Protection**: Centralized security mechanism (`ScreenSecurityHelper`) applied to all Activities and Dialogs using `WindowManager.LayoutParams.FLAG_SECURE`. Utilizes Android 14+ `ScreenCaptureCallback` and Android 15+ `ScreenRecordingCallback` to display debounced Toast warnings when capture attempts are detected, ensuring complete data privacy for shop operations.
 *   **Privacy Mode**: A `SharedPreferences` toggle. When active, `DashboardFragment` applies a masking transformation (replacing text with `****`) for all currency `TextView` elements.
 *   **Offline Philosophy**: Zero network dependencies. All data (SQLite), images (internal storage), and configurations are stored locally on the device.
 

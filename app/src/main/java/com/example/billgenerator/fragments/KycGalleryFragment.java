@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Bundle;
+import android.util.LruCache;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -36,6 +37,7 @@ public class KycGalleryFragment extends Fragment {
     private databaseSystem dbHelper;
     private KycAdapter adapter;
     private ArrayList<KycItem> kycList = new ArrayList<>();
+    private LruCache<String, Bitmap> thumbnailCache;
 
     @Nullable
     @Override
@@ -48,13 +50,30 @@ public class KycGalleryFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         recyclerView = view.findViewById(R.id.kyc_recycler_view);
         emptyText = view.findViewById(R.id.kyc_empty_text);
-        dbHelper = new databaseSystem(requireContext());
+        dbHelper = databaseSystem.getInstance(requireContext());
+
+        int maxMemoryKb = (int) (Runtime.getRuntime().maxMemory() / 1024L);
+        int cacheSizeKb = Math.min(4 * 1024, Math.max(512, maxMemoryKb / 16));
+        thumbnailCache = new LruCache<>(cacheSizeKb) {
+            @Override
+            protected int sizeOf(String key, Bitmap value) {
+                return Math.max(1, value.getByteCount() / 1024);
+            }
+        };
 
         recyclerView.setLayoutManager(new GridLayoutManager(requireContext(), 2));
         adapter = new KycAdapter();
         recyclerView.setAdapter(adapter);
 
         loadKycPhotos();
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        if (thumbnailCache != null) {
+            thumbnailCache.evictAll();
+        }
     }
 
     private void loadKycPhotos() {
@@ -100,6 +119,7 @@ public class KycGalleryFragment extends Fragment {
 
         Window window = dialog.getWindow();
         if (window != null) {
+            com.example.billgenerator.security.ScreenSecurityHelper.secureWindow(requireContext(), window);
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         }
 
@@ -111,10 +131,9 @@ public class KycGalleryFragment extends Fragment {
 
         nameText.setText(item.name);
         phoneText.setText(item.phone);
-
-        Bitmap fullBitmap = decodeSampledBitmap(item.photoPath, 1024, 1024);
-        if (fullBitmap != null) {
-            fullImage.setImageBitmap(fullBitmap);
+        Bitmap cachedThumb = (thumbnailCache != null && item.photoPath != null) ? thumbnailCache.get(item.photoPath) : null;
+        if (cachedThumb != null && !cachedThumb.isRecycled()) {
+            fullImage.setImageBitmap(cachedThumb);
         } else {
             fullImage.setImageResource(android.R.drawable.ic_menu_gallery);
         }
@@ -122,6 +141,7 @@ public class KycGalleryFragment extends Fragment {
         billsRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
 
         databaseSystem.databaseExecutor.execute(() -> {
+            Bitmap fullBitmap = decodeSampledBitmap(item.photoPath, 900, 900);
             ArrayList<BillHistoryModel> bills = new ArrayList<>();
             SQLiteDatabase db = dbHelper.getReadableDatabase();
             String query = "SELECT b.id, c.name, b.bill_date, b.total_amount, b.debt_amount " +
@@ -145,6 +165,9 @@ public class KycGalleryFragment extends Fragment {
             if (getActivity() != null && isAdded()) {
                 getActivity().runOnUiThread(() -> {
                     if (!isAdded() || !dialog.isShowing()) return;
+                    if (fullBitmap != null) {
+                        fullImage.setImageBitmap(fullBitmap);
+                    }
                     BillHistoryAdapter billsAdapter = new BillHistoryAdapter(requireContext(), bills);
                     billsRecyclerView.setAdapter(billsAdapter);
                 });
@@ -172,6 +195,7 @@ public class KycGalleryFragment extends Fragment {
         }
         options.inSampleSize = inSampleSize;
         options.inJustDecodeBounds = false;
+        options.inPreferredConfig = Bitmap.Config.RGB_565;
         return BitmapFactory.decodeFile(path, options);
     }
 
@@ -192,11 +216,33 @@ public class KycGalleryFragment extends Fragment {
             h.name.setText(item.name);
             h.phone.setText(item.phone);
 
-            Bitmap bitmap = decodeSampledBitmap(item.photoPath, 300, 300);
-            if (bitmap != null) {
-                h.img.setImageBitmap(bitmap);
+            final String path = item.photoPath;
+            h.img.setTag(path);
+            Bitmap cached = (thumbnailCache != null && path != null) ? thumbnailCache.get(path) : null;
+            if (cached != null && !cached.isRecycled()) {
+                h.img.setImageBitmap(cached);
             } else {
                 h.img.setImageResource(android.R.drawable.ic_menu_gallery);
+                if (path != null && !path.trim().isEmpty()) {
+                    databaseSystem.databaseExecutor.execute(() -> {
+                        Bitmap decoded = decodeSampledBitmap(path, 260, 260);
+                        if (decoded != null && thumbnailCache != null) {
+                            thumbnailCache.put(path, decoded);
+                        }
+                        if (getActivity() != null && isAdded()) {
+                            getActivity().runOnUiThread(() -> {
+                                if (!isAdded()) return;
+                                if (path.equals(h.img.getTag())) {
+                                    if (decoded != null && !decoded.isRecycled()) {
+                                        h.img.setImageBitmap(decoded);
+                                    } else {
+                                        h.img.setImageResource(android.R.drawable.ic_menu_gallery);
+                                    }
+                                }
+                            });
+                        }
+                    });
+                }
             }
 
             h.itemView.setOnClickListener(v -> showKycDetails(item));

@@ -88,7 +88,7 @@ public class LocaleHelper {
 
     private static Context updateResources(Context context, String language) {
         String localeCode = getLocaleCode(language);
-        Locale locale = new Locale(localeCode);
+        Locale locale = Locale.forLanguageTag(localeCode);
         Locale.setDefault(locale);
 
         Configuration configuration = new Configuration(context.getResources().getConfiguration());

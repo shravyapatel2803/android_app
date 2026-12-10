@@ -25,7 +25,15 @@
                 android:background="@color/jewells_hero_bg"
                 android:orientation="vertical"
                 android:paddingHorizontal="20dp"
-                android:paddingVertical="16dp">
+                android:paddingTop="10dp"
+                android:paddingBottom="16dp">
+
+                <View
+                    android:layout_width="36dp"
+                    android:layout_height="4dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginBottom="12dp"
+                    android:background="@drawable/bg_soft_pill" />
 
                 <TextView
                     android:id="@+id/dialog_title"

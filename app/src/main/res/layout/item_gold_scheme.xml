@@ -195,7 +195,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Action Buttons -->
+        <!-- Action Buttons (Minimalist 2-Action Strip; tap card for History) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -206,43 +206,28 @@
                 android:id="@+id/btn_scheme_pay"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginEnd="4dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:minHeight="44dp"
-                android:paddingHorizontal="6dp"
+                android:minHeight="40dp"
+                android:paddingHorizontal="8dp"
                 android:text="@string/schemes_card_plus_pay"
-                android:textSize="11.5sp"
-                app:cornerRadius="10dp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_scheme_history"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginHorizontal="4dp"
-                android:layout_weight="1"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minHeight="44dp"
-                android:paddingHorizontal="6dp"
-                android:text="@string/schemes_card_history"
-                android:textSize="11.5sp"
-                app:cornerRadius="10dp" />
+                android:textSize="12sp"
+                app:cornerRadius="12dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_scheme_redeem"
                 style="@style/Widget.Jewells.Button.Primary"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="4dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:minHeight="44dp"
-                android:paddingHorizontal="6dp"
+                android:minHeight="40dp"
+                android:paddingHorizontal="8dp"
                 android:text="@string/schemes_card_redeem"
                 android:textColor="?attr/colorOnSecondary"
                 android:textSize="12sp"

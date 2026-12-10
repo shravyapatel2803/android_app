@@ -18,6 +18,7 @@ import com.example.billgenerator.fragments.GenerateBillFragment;
 import com.example.billgenerator.models.item_recycler_model_stocks;
 // Needs the correct model for the bill list
 import com.example.billgenerator.models.SelectedItem; // <-- Changed from item_recycler_model
+import com.example.billgenerator.utils.BarcodeUtils;
 
 
 import java.util.ArrayList;
@@ -27,7 +28,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.ImageView;
 import androidx.recyclerview.widget.DiffUtil;
-import java.util.List;
 
 public class generate_add_item_adapter extends RecyclerView.Adapter<generate_add_item_adapter.ViewHolder> {
     // --- Context and Fragment Reference ---
@@ -40,7 +40,6 @@ public class generate_add_item_adapter extends RecyclerView.Adapter<generate_add
     ArrayList<SelectedItem> billItemsList; // <-- Changed to use SelectedItem model (list IN the bill)
 
     // --- Helpers ---
-    databaseSystem dbHelper;
     Dialog parentDialog; // The dialog this adapter lives in
     private static final String TAG = "GenAddItemAdapter"; // For logging
 
@@ -59,7 +58,6 @@ public class generate_add_item_adapter extends RecyclerView.Adapter<generate_add
         this.allAvailableItemsList = new ArrayList<>(availableItemsList); // Use a copy for source
         this.filteredAvailableItemsList = new ArrayList<>(availableItemsList); // Initialize filtered list
         this.billItemsList = billItemsList; // <-- Store reference to bill's item list
-        this.dbHelper = new databaseSystem(context);
         this.parentDialog = parentDialog;
         Log.d(TAG, "Adapter created. Available items source: " + this.allAvailableItemsList.size());
     }
@@ -112,14 +110,29 @@ public class generate_add_item_adapter extends RecyclerView.Adapter<generate_add
 
         holder.itemName.setText(model.getName());
         holder.itemWeight.setText(String.format(Locale.getDefault(), "%.3f g", model.getWeight()));
-        
+
+        if (holder.itemType != null) {
+            String safeType = model.getType() == null ? "" : model.getType();
+            holder.itemType.setText(safeType.toUpperCase(Locale.getDefault()));}
+
+        if (holder.itemBarcode != null) {
+            String normalizedBarcode = BarcodeUtils.normalize(model.getBarcode());
+            if (normalizedBarcode != null && !normalizedBarcode.isEmpty()) {
+                holder.itemBarcode.setText(String.format(Locale.getDefault(), "• %s", normalizedBarcode));
+                holder.itemBarcode.setVisibility(View.VISIBLE);
+            } else {
+                holder.itemBarcode.setText("");
+                holder.itemBarcode.setVisibility(View.GONE);
+            }
+        }
+
         if (holder.itemIcon != null) {
-            holder.itemIcon.setImageResource("Gold".equalsIgnoreCase(model.getType()) ? 
+            holder.itemIcon.setImageResource("Gold".equalsIgnoreCase(model.getType()) ?
                     R.drawable.ic_gold_ingot : R.drawable.ic_silver_bar);
         }
 
-        if (holder.deleteButton != null) {
-            holder.deleteButton.setVisibility(View.GONE);
+        if (holder.moreButton != null) {
+            holder.moreButton.setVisibility(View.GONE);
         }
 
         holder.itemView.setOnClickListener(v -> {
@@ -178,10 +191,7 @@ public class generate_add_item_adapter extends RecyclerView.Adapter<generate_add
             }
 
 
-            // 3. Mark item as "sold" in the database
-            dbHelper.updateItemSoldStatus(selectedItem.getId(), true);
-            GenerateBillFragment.invalidateStockCache();
-            Log.d(TAG, "Marked item ID " + selectedItem.getId() + " as sold in DB.");
+            // 3. Keep item as available in DB until bill is finalized or parked as draft
             Toast.makeText(context, context.getString(R.string.toast_item_added_bill, selectedItem.getName()), Toast.LENGTH_SHORT).show();
 
             // 4. IMPORTANT: Remove the item from *this adapter's lists* (filtered and source)
@@ -231,9 +241,9 @@ public class generate_add_item_adapter extends RecyclerView.Adapter<generate_add
 
     // --- Filter Method ---
     public void filter(String text) {
-        String searchText = (text == null) ? "" : text.toLowerCase(Locale.getDefault()).trim();
+        String searchText = BarcodeUtils.canonicalKey(text);
         ArrayList<item_recycler_model_stocks> oldList = new ArrayList<>(filteredAvailableItemsList);
-        
+
         databaseSystem.databaseExecutor.execute(() -> {
             ArrayList<item_recycler_model_stocks> newList = new ArrayList<>();
 
@@ -241,8 +251,12 @@ public class generate_add_item_adapter extends RecyclerView.Adapter<generate_add
                 newList.addAll(allAvailableItemsList);
             } else {
                 for (item_recycler_model_stocks item : allAvailableItemsList) {
-                    if (item.getName().toLowerCase(Locale.getDefault()).contains(searchText) ||
-                            item.getType().toLowerCase(Locale.getDefault()).contains(searchText)) {
+                    String name = item.getName() == null ? "" : item.getName().toLowerCase(Locale.ROOT);
+                    String type = item.getType() == null ? "" : item.getType().toLowerCase(Locale.ROOT);
+                    String barcode = BarcodeUtils.canonicalKey(item.getBarcode());
+                    if (name.contains(searchText)
+                            || type.contains(searchText)
+                            || barcode.contains(searchText)) {
                         newList.add(item);
                     }
                 }
@@ -269,16 +283,18 @@ public class generate_add_item_adapter extends RecyclerView.Adapter<generate_add
 
     // --- ViewHolder ---
     public static class ViewHolder extends RecyclerView.ViewHolder {
-        TextView itemName, itemWeight;
+        TextView itemName, itemWeight, itemType, itemBarcode;
         ImageView itemIcon;
-        View deleteButton;
+        View moreButton;
 
         public ViewHolder(@NonNull View itemView) {
             super(itemView);
             itemName = itemView.findViewById(R.id.item_name_textview);
             itemWeight = itemView.findViewById(R.id.item_weight_textview);
+            itemType = itemView.findViewById(R.id.item_type_textview);
+            itemBarcode = itemView.findViewById(R.id.item_barcode_textview);
             itemIcon = itemView.findViewById(R.id.item_icon);
-            deleteButton = itemView.findViewById(R.id.delete_button);
+            moreButton = itemView.findViewById(R.id.item_more_button);
         }
     }
 }

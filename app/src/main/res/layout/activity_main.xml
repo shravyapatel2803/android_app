@@ -6,7 +6,6 @@
     android:id="@+id/drawer_layout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
     tools:context=".MainActivity">
 
     <androidx.coordinatorlayout.widget.CoordinatorLayout
@@ -15,22 +14,28 @@
         android:background="@drawable/background_main_gradient">
 
         <com.google.android.material.appbar.AppBarLayout
+            android:id="@+id/app_bar_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@android:color/transparent"
             android:elevation="0dp"
+            android:stateListAnimator="@null"
             app:elevation="0dp"
-            android:theme="@style/ThemeOverlay.Material3.ActionBar">
+            app:liftOnScroll="false"
+            app:statusBarForeground="@null">
 
             <androidx.appcompat.widget.Toolbar
                 android:id="@+id/toolbar"
                 android:layout_width="match_parent"
-                android:layout_height="?attr/actionBarSize"
+                android:layout_height="48dp"
                 android:background="@android:color/transparent"
                 android:elevation="0dp"
-                app:title="@string/app_name"
-                app:titleTextColor="@color/jewells_on_surface"
-                app:subtitleTextColor="@color/jewells_on_surface_variant" />
+                android:minHeight="48dp"
+                app:contentInsetStartWithNavigation="0dp"
+                app:subtitleTextColor="@color/jewells_on_surface_variant"
+                app:title="@string/nav_dashboard"
+                app:titleTextAppearance="@style/TextAppearance.Jewells.ToolbarTitle"
+                app:titleTextColor="@color/jewells_on_surface" />
         </com.google.android.material.appbar.AppBarLayout>
 
         <androidx.viewpager2.widget.ViewPager2

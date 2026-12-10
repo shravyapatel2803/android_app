@@ -10,7 +10,7 @@ import java.util.Locale;
 
 public class CurrencyUtils {
 
-    private static final NumberFormat indianCurrencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
+    private static final NumberFormat indianCurrencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"));
 
     static {
         // Remove the currency symbol (₹) from the format for use in EditText

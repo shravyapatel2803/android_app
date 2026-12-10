@@ -159,7 +159,8 @@ public final class RateAlertManager {
         SharedPreferences sp = appContext.getSharedPreferences(PREFS_RATE_ALERTS, Context.MODE_PRIVATE);
         ensureChannel(appContext);
 
-        try (databaseSystem dbHelper = new databaseSystem(appContext)) {
+        try {
+            databaseSystem dbHelper = databaseSystem.getInstance(appContext);
             for (AlertRule rule : triggered) {
                 String notifiedKey = KEY_NOTIFIED_PREFIX + rule.name();
                 if (todayIso.equals(sp.getString(notifiedKey, ""))) {

@@ -62,7 +62,7 @@ public class ReturnItemAdapter extends RecyclerView.Adapter<ReturnItemAdapter.Vi
         return items.size();
     }
 
-    static class ViewHolder extends RecyclerView.ViewHolder {
+    public static class ViewHolder extends RecyclerView.ViewHolder {
         TextView nameText;
         TextView weightText;
         ImageButton removeButton;

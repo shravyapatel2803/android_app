@@ -3,18 +3,30 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
+        android:id="@+id/action_quick_history"
+        android:icon="@drawable/ic_nav_history"
+        android:title="@string/nav_bill_history"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/action_quick_stock"
+        android:icon="@drawable/ic_inventory"
+        android:title="@string/nav_stock"
+        app:showAsAction="ifRoom" />
+
+    <item
         android:id="@+id/action_backup"
         android:title="@string/menu_backup"
-        app:showAsAction="never"/>
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/action_restore_backup"
         android:title="@string/menu_restore_backup"
-        app:showAsAction="never"/>
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/action_run_debt_reminder_now"
         android:title="@string/run_debt_reminder_now"
-        app:showAsAction="never"/>
+        app:showAsAction="never" />
 
 </menu>

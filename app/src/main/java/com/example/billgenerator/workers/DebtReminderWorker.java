@@ -42,7 +42,7 @@ public class DebtReminderWorker extends Worker {
     @Override
     public Result doWork() {
         Context context = LocaleHelper.onAttach(getApplicationContext());
-        databaseSystem dbHelper = new databaseSystem(context);
+        databaseSystem dbHelper = databaseSystem.getInstance(context);
         ensureNotificationChannel(context);
 
         SimpleDateFormat isoFmt = new SimpleDateFormat("yyyy-MM-dd", Locale.US);

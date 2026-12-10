@@ -5,13 +5,13 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
 import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -19,40 +19,50 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatDelegate;
+import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.os.LocaleListCompat;
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.fragment.app.Fragment;
 
 import com.example.billgenerator.MainActivity;
 import com.example.billgenerator.R;
 import com.example.billgenerator.database.databaseSystem;
+import com.example.billgenerator.security.ScreenSecurityHelper;
 import com.example.billgenerator.security.SubscriptionDialogHelper;
+import com.example.billgenerator.security.SubscriptionLicenseCodec;
 import com.example.billgenerator.security.SubscriptionManager;
 import com.example.billgenerator.utils.LiveMetalRateManager;
 import com.example.billgenerator.utils.LocaleHelper;
 import com.example.billgenerator.workers.AutoBackupWorker;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.materialswitch.MaterialSwitch;
-import com.google.android.material.textfield.MaterialAutoCompleteTextView;
+import com.google.android.material.snackbar.Snackbar;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.List;
 
 public class SettingsFragment extends Fragment {
 
-    private MaterialAutoCompleteTextView appLanguageDropdown, pdfLanguageDropdown, fontSizeDropdown, searchPriorityDropdown, defaultBillTypeDropdown, autoBackupDropdown;
-    private MaterialSwitch pdcSwitch, photoSwitch, privacySwitch, barcodeBeepSwitch, autoLiveRatesSwitch, debtLimitWarningSwitch;
-    private EditText termsEditText, debtLimitAmountEditText;
-    private View debtLimitAmountLayout;
+    private TextView valAppLanguage, valPdfLanguage, valFontSize, valSearchPriority, valDefaultBillType, valAutoBackup;
+    private TextView valTermsConditions, valDebtLimitAmount;
+    private View rowAppLanguage, rowPdfLanguage, rowFontSize, rowSearchPriority, rowDefaultBillType, rowAutoBackup;
+    private View rowTermsConditions, rowDebtLimitAmount, rowRestorePdfs;
+    private View restoreOldBackupRow, archiveBillsRow, openRecycleBinRow;
+
+    private MaterialSwitch pdcSwitch, photoSwitch, screenSecuritySwitch, privacySwitch, barcodeBeepSwitch, autoLiveRatesSwitch, debtLimitWarningSwitch;
     private TextView lastAutoBackupText, archiveSummaryText, recycleSummaryText;
     private TextView subPlanTitleText, subPlanDetailText, subDeviceIdText;
-    private Button saveButton, runBackupNowButton, restoreOldBackupButton, archiveBillsButton, openRecycleBinButton;
+    private Button runBackupNowButton;
     private Button subCopyIdButton, subEnterOtpButton, subRequestOtpButton, subDebugResetButton;
+
     private SharedPreferences sharedPrefs;
     private databaseSystem dbHelper;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private boolean suppressSwitchCallbacks = false;
 
     private static final String PREFS_NAME = "app_settings_prefs";
     public static final String KEY_DEBT_LIMIT_WARNING_ENABLED = "debt_limit_warning_enabled";
@@ -85,33 +95,42 @@ public class SettingsFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
 
         sharedPrefs = requireContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        dbHelper = new databaseSystem(requireContext());
+        dbHelper = databaseSystem.getInstance(requireContext());
 
-        appLanguageDropdown = view.findViewById(R.id.spinner_app_language);
-        pdfLanguageDropdown = view.findViewById(R.id.spinner_pdf_language);
-        fontSizeDropdown = view.findViewById(R.id.spinner_font_size);
-        searchPriorityDropdown = view.findViewById(R.id.spinner_search_priority);
-        defaultBillTypeDropdown = view.findViewById(R.id.spinner_default_bill_type);
-        autoBackupDropdown = view.findViewById(R.id.spinner_auto_backup);
+        rowAppLanguage = view.findViewById(R.id.row_app_language);
+        rowPdfLanguage = view.findViewById(R.id.row_pdf_language);
+        rowFontSize = view.findViewById(R.id.row_font_size);
+        rowSearchPriority = view.findViewById(R.id.row_search_priority);
+        rowDefaultBillType = view.findViewById(R.id.row_default_bill_type);
+        rowAutoBackup = view.findViewById(R.id.row_auto_backup);
+        rowTermsConditions = view.findViewById(R.id.row_terms_conditions);
+        rowDebtLimitAmount = view.findViewById(R.id.row_debt_limit_amount);
+        rowRestorePdfs = view.findViewById(R.id.row_restore_pdfs);
+
+        valAppLanguage = view.findViewById(R.id.val_app_language);
+        valPdfLanguage = view.findViewById(R.id.val_pdf_language);
+        valFontSize = view.findViewById(R.id.val_font_size);
+        valSearchPriority = view.findViewById(R.id.val_search_priority);
+        valDefaultBillType = view.findViewById(R.id.val_default_bill_type);
+        valAutoBackup = view.findViewById(R.id.val_auto_backup);
+        valTermsConditions = view.findViewById(R.id.val_terms_conditions);
+        valDebtLimitAmount = view.findViewById(R.id.val_debt_limit_amount);
 
         pdcSwitch = view.findViewById(R.id.switch_enable_pdc);
         photoSwitch = view.findViewById(R.id.switch_customer_photo);
+        screenSecuritySwitch = view.findViewById(R.id.switch_screen_security);
         privacySwitch = view.findViewById(R.id.switch_privacy_mode);
         barcodeBeepSwitch = view.findViewById(R.id.switch_barcode_beep);
         autoLiveRatesSwitch = view.findViewById(R.id.switch_auto_live_rates);
         debtLimitWarningSwitch = view.findViewById(R.id.switch_debt_limit_warning);
 
-        termsEditText = view.findViewById(R.id.edit_terms_conditions);
-        debtLimitAmountLayout = view.findViewById(R.id.layout_debt_limit_amount);
-        debtLimitAmountEditText = view.findViewById(R.id.edit_debt_limit_amount);
         lastAutoBackupText = view.findViewById(R.id.text_last_auto_backup);
         runBackupNowButton = view.findViewById(R.id.btn_run_auto_backup_now);
-        restoreOldBackupButton = view.findViewById(R.id.btn_restore_old_backup);
-        archiveBillsButton = view.findViewById(R.id.btn_archive_settled_bills);
+        restoreOldBackupRow = view.findViewById(R.id.btn_restore_old_backup);
+        archiveBillsRow = view.findViewById(R.id.btn_archive_settled_bills);
         archiveSummaryText = view.findViewById(R.id.text_archive_summary);
-        openRecycleBinButton = view.findViewById(R.id.btn_open_recycle_bin);
+        openRecycleBinRow = view.findViewById(R.id.btn_open_recycle_bin);
         recycleSummaryText = view.findViewById(R.id.text_recycle_summary);
-        saveButton = view.findViewById(R.id.btn_save_settings);
 
         subPlanTitleText = view.findViewById(R.id.settings_sub_plan_title);
         subPlanDetailText = view.findViewById(R.id.settings_sub_plan_detail);
@@ -121,31 +140,32 @@ public class SettingsFragment extends Fragment {
         subRequestOtpButton = view.findViewById(R.id.settings_sub_request_otp_btn);
         subDebugResetButton = view.findViewById(R.id.settings_sub_debug_reset_btn);
 
+        initOptionLabels();
         bindSubscriptionCard();
-        setupDropdowns();
         loadSettings();
-
-        debtLimitWarningSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (debtLimitAmountLayout != null) {
-                debtLimitAmountLayout.setVisibility(isChecked ? View.VISIBLE : View.GONE);
-            }
-        });
+        wireAutoSaveControls();
 
         runBackupNowButton.setOnClickListener(v -> runAutoBackupNow());
-        if (restoreOldBackupButton != null) {
-            restoreOldBackupButton.setOnClickListener(v -> {
+        if (restoreOldBackupRow != null) {
+            restoreOldBackupRow.setOnClickListener(v -> {
                 if (getActivity() instanceof MainActivity) {
                     ((MainActivity) getActivity()).openRestoreBackupPicker();
                 }
             });
         }
-        if (archiveBillsButton != null) {
-            archiveBillsButton.setOnClickListener(v -> showArchiveSettledBillsDialog());
+        if (rowRestorePdfs != null) {
+            rowRestorePdfs.setOnClickListener(v -> {
+                if (getActivity() instanceof MainActivity) {
+                    ((MainActivity) getActivity()).openPdfRestoreFromSettings();
+                }
+            });
         }
-        if (openRecycleBinButton != null) {
-            openRecycleBinButton.setOnClickListener(v -> showRecycleBinDialog());
+        if (archiveBillsRow != null) {
+            archiveBillsRow.setOnClickListener(v -> showArchiveSettledBillsSheet());
         }
-        saveButton.setOnClickListener(v -> saveSettings());
+        if (openRecycleBinRow != null) {
+            openRecycleBinRow.setOnClickListener(v -> showRecycleBinSheet());
+        }
         refreshMaintenanceCounts();
     }
 
@@ -154,6 +174,342 @@ public class SettingsFragment extends Fragment {
         super.onResume();
         refreshSubscriptionCard();
         refreshMaintenanceCounts();
+    }
+
+    private void initOptionLabels() {
+        languageLabels = new String[]{
+                getString(R.string.lang_english),
+                getString(R.string.lang_hindi),
+                getString(R.string.lang_gujarati)
+        };
+        fontSizeLabels = new String[]{
+                getString(R.string.font_small),
+                getString(R.string.font_normal),
+                getString(R.string.font_large),
+                getString(R.string.font_extra_large)
+        };
+        searchPriorityLabels = new String[]{
+                getString(R.string.search_priority_name),
+                getString(R.string.search_priority_phone)
+        };
+        billTypeLabels = new String[]{
+                getString(R.string.bill_type_estimate),
+                getString(R.string.bill_type_gst)
+        };
+        autoBackupLabels = new String[]{
+                getString(R.string.auto_backup_off),
+                getString(R.string.auto_backup_daily),
+                getString(R.string.auto_backup_weekly)
+        };
+    }
+
+    private void loadSettings() {
+        suppressSwitchCallbacks = true;
+
+        String appLangKey = LocaleHelper.normalizeLanguageKey(sharedPrefs.getString("app_language", "English"));
+        String pdfLangKey = LocaleHelper.normalizeLanguageKey(sharedPrefs.getString("pdf_language", "English"));
+        String fontKey = sharedPrefs.getString("font_size", "Normal");
+        String priorityKey = sharedPrefs.getString("search_priority", "Name first");
+        String billTypeKey = sharedPrefs.getString("default_bill_type", "Estimate Bill");
+        String backupFreqKey = sharedPrefs.getString(AutoBackupWorker.KEY_AUTO_BACKUP_FREQ, AutoBackupWorker.FREQ_OFF);
+
+        valAppLanguage.setText(labelForKey(appLangKey, LANGUAGE_KEYS, languageLabels));
+        valPdfLanguage.setText(labelForKey(pdfLangKey, LANGUAGE_KEYS, languageLabels));
+        valFontSize.setText(labelForKey(fontKey, FONT_SIZE_KEYS, fontSizeLabels));
+        valSearchPriority.setText(labelForKey(priorityKey, SEARCH_PRIORITY_KEYS, searchPriorityLabels));
+        valDefaultBillType.setText(labelForKey(billTypeKey, BILL_TYPE_KEYS, billTypeLabels));
+        valAutoBackup.setText(labelForKey(backupFreqKey, AUTO_BACKUP_KEYS, autoBackupLabels));
+
+        pdcSwitch.setChecked(sharedPrefs.getBoolean("enable_pdc", true));
+        photoSwitch.setChecked(sharedPrefs.getBoolean("enable_customer_photo", true));
+        screenSecuritySwitch.setChecked(sharedPrefs.getBoolean("enable_screen_security", true));
+        privacySwitch.setChecked(sharedPrefs.getBoolean("enable_privacy_mode", false));
+        barcodeBeepSwitch.setChecked(sharedPrefs.getBoolean("enable_barcode_beep", true));
+        autoLiveRatesSwitch.setChecked(sharedPrefs.getBoolean(LiveMetalRateManager.KEY_AUTO_LIVE_RATES, true));
+
+        boolean debtLimitEnabled = sharedPrefs.getBoolean(KEY_DEBT_LIMIT_WARNING_ENABLED, false);
+        debtLimitWarningSwitch.setChecked(debtLimitEnabled);
+        rowDebtLimitAmount.setVisibility(debtLimitEnabled ? View.VISIBLE : View.GONE);
+        String limitVal = sharedPrefs.getString(KEY_DEBT_LIMIT_AMOUNT, "50000");
+        valDebtLimitAmount.setText(getString(R.string.settings_debt_limit_fmt, limitVal));
+
+        String terms = sharedPrefs.getString("pdf_terms", getString(R.string.default_pdf_terms));
+        valTermsConditions.setText(TextUtils.isEmpty(terms) ? getString(R.string.settings_terms_not_set) : terms);
+
+        updateLastBackupLabel();
+        suppressSwitchCallbacks = false;
+    }
+
+    private void wireAutoSaveControls() {
+        rowAppLanguage.setOnClickListener(v -> showSingleChoiceSheet(
+                getString(R.string.settings_hint_app_language),
+                LANGUAGE_KEYS, languageLabels,
+                LocaleHelper.normalizeLanguageKey(sharedPrefs.getString("app_language", "English")),
+                selectedKey -> {
+                    sharedPrefs.edit().putString("app_language", selectedKey).apply();
+                    valAppLanguage.setText(labelForKey(selectedKey, LANGUAGE_KEYS, languageLabels));
+                    LocaleHelper.setLocale(requireContext(), selectedKey);
+                    LocaleListCompat targetLocales = LocaleListCompat.forLanguageTags(LocaleHelper.getLocaleCode(selectedKey));
+                    LocaleListCompat currentLocales = AppCompatDelegate.getApplicationLocales();
+                    if (!targetLocales.toLanguageTags().equals(currentLocales.toLanguageTags())) {
+                        AppCompatDelegate.setApplicationLocales(targetLocales);
+                    } else if (getActivity() != null) {
+                        getActivity().recreate();
+                    }
+                }
+        ));
+
+        rowPdfLanguage.setOnClickListener(v -> showSingleChoiceSheet(
+                getString(R.string.settings_hint_pdf_language),
+                LANGUAGE_KEYS, languageLabels,
+                LocaleHelper.normalizeLanguageKey(sharedPrefs.getString("pdf_language", "English")),
+                selectedKey -> {
+                    sharedPrefs.edit().putString("pdf_language", selectedKey).apply();
+                    valPdfLanguage.setText(labelForKey(selectedKey, LANGUAGE_KEYS, languageLabels));
+                    showSavedSnackbar();
+                }
+        ));
+
+        rowFontSize.setOnClickListener(v -> showSingleChoiceSheet(
+                getString(R.string.settings_hint_font_size),
+                FONT_SIZE_KEYS, fontSizeLabels,
+                sharedPrefs.getString("font_size", "Normal"),
+                selectedKey -> {
+                    sharedPrefs.edit().putString("font_size", selectedKey).apply();
+                    valFontSize.setText(labelForKey(selectedKey, FONT_SIZE_KEYS, fontSizeLabels));
+                    if (getActivity() != null) {
+                        getActivity().recreate();
+                    }
+                }
+        ));
+
+        rowSearchPriority.setOnClickListener(v -> showSingleChoiceSheet(
+                getString(R.string.settings_hint_search_priority),
+                SEARCH_PRIORITY_KEYS, searchPriorityLabels,
+                sharedPrefs.getString("search_priority", "Name first"),
+                selectedKey -> {
+                    sharedPrefs.edit().putString("search_priority", selectedKey).apply();
+                    valSearchPriority.setText(labelForKey(selectedKey, SEARCH_PRIORITY_KEYS, searchPriorityLabels));
+                    showSavedSnackbar();
+                }
+        ));
+
+        rowDefaultBillType.setOnClickListener(v -> showSingleChoiceSheet(
+                getString(R.string.settings_hint_default_bill_type),
+                BILL_TYPE_KEYS, billTypeLabels,
+                sharedPrefs.getString("default_bill_type", "Estimate Bill"),
+                selectedKey -> {
+                    sharedPrefs.edit().putString("default_bill_type", selectedKey).apply();
+                    valDefaultBillType.setText(labelForKey(selectedKey, BILL_TYPE_KEYS, billTypeLabels));
+                    showSavedSnackbar();
+                }
+        ));
+
+        rowAutoBackup.setOnClickListener(v -> showSingleChoiceSheet(
+                getString(R.string.settings_hint_auto_backup),
+                AUTO_BACKUP_KEYS, autoBackupLabels,
+                sharedPrefs.getString(AutoBackupWorker.KEY_AUTO_BACKUP_FREQ, AutoBackupWorker.FREQ_OFF),
+                selectedKey -> {
+                    sharedPrefs.edit().putString(AutoBackupWorker.KEY_AUTO_BACKUP_FREQ, selectedKey).apply();
+                    valAutoBackup.setText(labelForKey(selectedKey, AUTO_BACKUP_KEYS, autoBackupLabels));
+                    AutoBackupWorker.scheduleAutoBackup(requireContext(), selectedKey);
+                    showSavedSnackbar();
+                }
+        ));
+
+        rowTermsConditions.setOnClickListener(v -> showTextInputSheet(
+                getString(R.string.settings_hint_terms),
+                sharedPrefs.getString("pdf_terms", getString(R.string.default_pdf_terms)),
+                true,
+                newValue -> {
+                    sharedPrefs.edit().putString("pdf_terms", newValue).apply();
+                    valTermsConditions.setText(TextUtils.isEmpty(newValue)
+                            ? getString(R.string.settings_terms_not_set) : newValue);
+                    showSavedSnackbar();
+                }
+        ));
+
+        rowDebtLimitAmount.setOnClickListener(v -> showTextInputSheet(
+                getString(R.string.settings_hint_debt_limit),
+                sharedPrefs.getString(KEY_DEBT_LIMIT_AMOUNT, "50000"),
+                false,
+                newValue -> {
+                    String clean = newValue.trim().replace(",", "");
+                    try {
+                        double parsed = Double.parseDouble(clean);
+                        if (parsed <= 0) {
+                            Toast.makeText(getContext(), R.string.toast_invalid_debt_limit, Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        sharedPrefs.edit().putString(KEY_DEBT_LIMIT_AMOUNT, clean).apply();
+                        valDebtLimitAmount.setText(getString(R.string.settings_debt_limit_fmt, clean));
+                        showSavedSnackbar();
+                    } catch (NumberFormatException e) {
+                        Toast.makeText(getContext(), R.string.toast_invalid_debt_limit, Toast.LENGTH_SHORT).show();
+                    }
+                }
+        ));
+
+        bindBooleanSwitch(pdcSwitch, "enable_pdc", null);
+        bindBooleanSwitch(photoSwitch, "enable_customer_photo", null);
+        bindBooleanSwitch(screenSecuritySwitch, "enable_screen_security", checked -> {
+            if (getActivity() != null) {
+                ScreenSecurityHelper.secureActivity(getActivity());
+            }
+        });
+        bindBooleanSwitch(privacySwitch, "enable_privacy_mode", null);
+        bindBooleanSwitch(barcodeBeepSwitch, "enable_barcode_beep", null);
+        bindBooleanSwitch(autoLiveRatesSwitch, LiveMetalRateManager.KEY_AUTO_LIVE_RATES, null);
+        bindBooleanSwitch(debtLimitWarningSwitch, KEY_DEBT_LIMIT_WARNING_ENABLED, checked ->
+                rowDebtLimitAmount.setVisibility(checked ? View.VISIBLE : View.GONE));
+    }
+
+    private interface BooleanCallback {
+        void onChanged(boolean isChecked);
+    }
+
+    private interface StringCallback {
+        void onSelected(String value);
+    }
+
+    private void bindBooleanSwitch(MaterialSwitch sw, String prefKey, @Nullable BooleanCallback extra) {
+        sw.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (suppressSwitchCallbacks) return;
+            sharedPrefs.edit().putBoolean(prefKey, isChecked).apply();
+            if (extra != null) extra.onChanged(isChecked);
+            showSavedSnackbar();
+        });
+    }
+
+    private void showSavedSnackbar() {
+        if (!isAdded() || getView() == null) return;
+        Snackbar.make(getView(), R.string.settings_auto_saved_toast, Snackbar.LENGTH_SHORT).show();
+    }
+
+    private void showSingleChoiceSheet(String title, String[] keys, String[] labels, String currentKey, StringCallback onSelect) {
+        if (!isAdded() || getContext() == null) return;
+        BottomSheetDialog sheet = new BottomSheetDialog(requireContext());
+        ScreenSecurityHelper.secureDialog(requireContext(), sheet);
+
+        int pad = dp(20);
+        int smallPad = dp(8);
+        LinearLayout root = new LinearLayout(requireContext());
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(pad, dp(12), pad, dp(24));
+
+        addSheetHandle(root);
+
+        TextView titleTv = new TextView(requireContext());
+        titleTv.setText(title);
+        titleTv.setTextSize(17f);
+        titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        titleTv.setTextColor(ContextCompat.getColor(requireContext(), R.color.jewells_on_surface));
+        titleTv.setPadding(0, dp(10), 0, dp(12));
+        root.addView(titleTv);
+
+        for (int i = 0; i < keys.length; i++) {
+            final String key = keys[i];
+            boolean selected = key.equalsIgnoreCase(currentKey);
+
+            MaterialCardView rowCard = new MaterialCardView(requireContext());
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = smallPad;
+            rowCard.setLayoutParams(lp);
+            rowCard.setRadius(dp(14));
+            rowCard.setCardElevation(0f);
+            rowCard.setStrokeWidth(dp(1));
+            rowCard.setStrokeColor(ContextCompat.getColor(requireContext(),
+                    selected ? R.color.jewells_gold : R.color.jewells_card_stroke));
+            rowCard.setCardBackgroundColor(ContextCompat.getColor(requireContext(),
+                    selected ? R.color.jewells_gold_container : R.color.jewells_card_bg));
+
+            TextView itemTv = new TextView(requireContext());
+            itemTv.setText(labels[i]);
+            itemTv.setTextSize(15f);
+            itemTv.setTypeface(null, selected ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+            itemTv.setTextColor(ContextCompat.getColor(requireContext(),
+                    selected ? R.color.jewells_on_gold_container : R.color.jewells_on_surface));
+            itemTv.setPadding(dp(16), dp(14), dp(16), dp(14));
+
+            rowCard.addView(itemTv);
+            rowCard.setOnClickListener(v -> {
+                sheet.dismiss();
+                if (!key.equalsIgnoreCase(currentKey)) {
+                    onSelect.onSelected(key);
+                }
+            });
+            root.addView(rowCard);
+        }
+
+        sheet.setContentView(root);
+        sheet.show();
+    }
+
+    private void showTextInputSheet(String title, String initialValue, boolean multiline, StringCallback onSave) {
+        if (!isAdded() || getContext() == null) return;
+        BottomSheetDialog sheet = new BottomSheetDialog(requireContext());
+        ScreenSecurityHelper.secureDialog(requireContext(), sheet);
+
+        int pad = dp(20);
+        LinearLayout root = new LinearLayout(requireContext());
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(pad, dp(12), pad, dp(24));
+
+        addSheetHandle(root);
+
+        TextView titleTv = new TextView(requireContext());
+        titleTv.setText(title);
+        titleTv.setTextSize(17f);
+        titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        titleTv.setTextColor(ContextCompat.getColor(requireContext(), R.color.jewells_on_surface));
+        titleTv.setPadding(0, dp(10), 0, dp(12));
+        root.addView(titleTv);
+
+        TextInputLayout inputLayout = new TextInputLayout(requireContext(), null,
+                com.google.android.material.R.style.Widget_Material3_TextInputLayout_OutlinedBox);
+        inputLayout.setBoxCornerRadii(dp(12), dp(12), dp(12), dp(12));
+        TextInputEditText editText = new TextInputEditText(inputLayout.getContext());
+        editText.setText(initialValue);
+        if (multiline) {
+            editText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+            editText.setMinLines(3);
+            editText.setGravity(Gravity.TOP | Gravity.START);
+        } else {
+            editText.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        }
+        inputLayout.addView(editText);
+        root.addView(inputLayout);
+
+        MaterialButton saveBtn = new MaterialButton(requireContext());
+        saveBtn.setText(R.string.action_save);
+        saveBtn.setCornerRadius(dp(14));
+        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        btnLp.topMargin = dp(16);
+        saveBtn.setLayoutParams(btnLp);
+        saveBtn.setOnClickListener(v -> {
+            String val = editText.getText() == null ? "" : editText.getText().toString();
+            sheet.dismiss();
+            onSave.onSelected(val);
+        });
+        root.addView(saveBtn);
+
+        sheet.setContentView(root);
+        sheet.show();
+    }
+
+    private void addSheetHandle(LinearLayout root) {
+        View handle = new View(requireContext());
+        LinearLayout.LayoutParams handleLp = new LinearLayout.LayoutParams(dp(36), dp(4));
+        handleLp.gravity = Gravity.CENTER_HORIZONTAL;
+        handle.setLayoutParams(handleLp);
+        handle.setBackgroundResource(R.drawable.bg_soft_pill);
+        root.addView(handle);
+    }
+
+    private int dp(int val) {
+        return Math.round(val * getResources().getDisplayMetrics().density);
     }
 
     private void bindSubscriptionCard() {
@@ -166,9 +522,9 @@ public class SettingsFragment extends Fragment {
         }
         if (subEnterOtpButton != null) {
             subEnterOtpButton.setOnClickListener(v -> {
-                if (getActivity() instanceof androidx.appcompat.app.AppCompatActivity) {
+                if (getActivity() instanceof AppCompatActivity) {
                     SubscriptionDialogHelper.showActivationDialog(
-                            (androidx.appcompat.app.AppCompatActivity) getActivity(),
+                            (AppCompatActivity) getActivity(),
                             false,
                             this::refreshSubscriptionCard,
                             null
@@ -181,7 +537,7 @@ public class SettingsFragment extends Fragment {
                 if (!isAdded()) return;
                 String devId = SubscriptionManager.getDeviceId(requireContext());
                 SubscriptionManager.SubscriptionStatus st = SubscriptionManager.getStatus(requireContext());
-                String planLabel = st.planType == com.example.billgenerator.security.SubscriptionLicenseCodec.PlanType.MONTHLY
+                String planLabel = st.planType == SubscriptionLicenseCodec.PlanType.MONTHLY
                         ? getString(R.string.sub_plan_monthly)
                         : getString(R.string.sub_plan_lifetime);
                 SubscriptionDialogHelper.openWhatsAppOtpRequest(requireContext(), devId, planLabel);
@@ -234,75 +590,6 @@ public class SettingsFragment extends Fragment {
         mainHandler.removeCallbacksAndMessages(null);
     }
 
-    private void setupDropdowns() {
-        languageLabels = new String[]{
-                getString(R.string.lang_english),
-                getString(R.string.lang_hindi),
-                getString(R.string.lang_gujarati)
-        };
-        appLanguageDropdown.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_list_item_1, languageLabels));
-        pdfLanguageDropdown.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_list_item_1, languageLabels));
-
-        fontSizeLabels = new String[]{
-                getString(R.string.font_small),
-                getString(R.string.font_normal),
-                getString(R.string.font_large),
-                getString(R.string.font_extra_large)
-        };
-        fontSizeDropdown.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_list_item_1, fontSizeLabels));
-
-        searchPriorityLabels = new String[]{
-                getString(R.string.search_priority_name),
-                getString(R.string.search_priority_phone)
-        };
-        searchPriorityDropdown.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_list_item_1, searchPriorityLabels));
-
-        billTypeLabels = new String[]{
-                getString(R.string.bill_type_estimate),
-                getString(R.string.bill_type_gst)
-        };
-        defaultBillTypeDropdown.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_list_item_1, billTypeLabels));
-
-        autoBackupLabels = new String[]{
-                getString(R.string.auto_backup_off),
-                getString(R.string.auto_backup_daily),
-                getString(R.string.auto_backup_weekly)
-        };
-        autoBackupDropdown.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_list_item_1, autoBackupLabels));
-    }
-
-    private void loadSettings() {
-        String appLangKey = LocaleHelper.normalizeLanguageKey(sharedPrefs.getString("app_language", "English"));
-        String pdfLangKey = LocaleHelper.normalizeLanguageKey(sharedPrefs.getString("pdf_language", "English"));
-        String fontKey = sharedPrefs.getString("font_size", "Normal");
-        String priorityKey = sharedPrefs.getString("search_priority", "Name first");
-        String billTypeKey = sharedPrefs.getString("default_bill_type", "Estimate Bill");
-        String backupFreqKey = sharedPrefs.getString(AutoBackupWorker.KEY_AUTO_BACKUP_FREQ, AutoBackupWorker.FREQ_OFF);
-
-        appLanguageDropdown.setText(labelForKey(appLangKey, LANGUAGE_KEYS, languageLabels), false);
-        pdfLanguageDropdown.setText(labelForKey(pdfLangKey, LANGUAGE_KEYS, languageLabels), false);
-        fontSizeDropdown.setText(labelForKey(fontKey, FONT_SIZE_KEYS, fontSizeLabels), false);
-        searchPriorityDropdown.setText(labelForKey(priorityKey, SEARCH_PRIORITY_KEYS, searchPriorityLabels), false);
-        defaultBillTypeDropdown.setText(labelForKey(billTypeKey, BILL_TYPE_KEYS, billTypeLabels), false);
-        autoBackupDropdown.setText(labelForKey(backupFreqKey, AUTO_BACKUP_KEYS, autoBackupLabels), false);
-
-        pdcSwitch.setChecked(sharedPrefs.getBoolean("enable_pdc", true));
-        photoSwitch.setChecked(sharedPrefs.getBoolean("enable_customer_photo", true));
-        privacySwitch.setChecked(sharedPrefs.getBoolean("enable_privacy_mode", false));
-        barcodeBeepSwitch.setChecked(sharedPrefs.getBoolean("enable_barcode_beep", true));
-        autoLiveRatesSwitch.setChecked(sharedPrefs.getBoolean(LiveMetalRateManager.KEY_AUTO_LIVE_RATES, true));
-
-        boolean debtLimitEnabled = sharedPrefs.getBoolean(KEY_DEBT_LIMIT_WARNING_ENABLED, false);
-        debtLimitWarningSwitch.setChecked(debtLimitEnabled);
-        if (debtLimitAmountLayout != null) {
-            debtLimitAmountLayout.setVisibility(debtLimitEnabled ? View.VISIBLE : View.GONE);
-        }
-        debtLimitAmountEditText.setText(sharedPrefs.getString(KEY_DEBT_LIMIT_AMOUNT, "50000"));
-
-        termsEditText.setText(sharedPrefs.getString("pdf_terms", getString(R.string.default_pdf_terms)));
-        updateLastBackupLabel();
-    }
-
     private void updateLastBackupLabel() {
         if (lastAutoBackupText == null) return;
         String lastAt = sharedPrefs.getString(AutoBackupWorker.KEY_LAST_AUTO_BACKUP_AT, "");
@@ -341,75 +628,6 @@ public class SettingsFragment extends Fragment {
         return labels[0];
     }
 
-    private String resolveSelectedKey(MaterialAutoCompleteTextView dropdown, String[] keys, String[] labels, String fallbackKey) {
-        if (dropdown.getText() == null) return fallbackKey;
-        String text = dropdown.getText().toString().trim();
-        for (int i = 0; i < labels.length; i++) {
-            if (labels[i].equalsIgnoreCase(text) || keys[i].equalsIgnoreCase(text)) {
-                return keys[i];
-            }
-        }
-        return fallbackKey;
-    }
-
-    private void saveSettings() {
-        String appLang = resolveSelectedKey(appLanguageDropdown, LANGUAGE_KEYS, languageLabels, "English");
-        String pdfLang = resolveSelectedKey(pdfLanguageDropdown, LANGUAGE_KEYS, languageLabels, "English");
-        String fontSize = resolveSelectedKey(fontSizeDropdown, FONT_SIZE_KEYS, fontSizeLabels, "Normal");
-        String searchPriority = resolveSelectedKey(searchPriorityDropdown, SEARCH_PRIORITY_KEYS, searchPriorityLabels, "Name first");
-        String defaultBillType = resolveSelectedKey(defaultBillTypeDropdown, BILL_TYPE_KEYS, billTypeLabels, "Estimate Bill");
-        String autoBackupFreq = resolveSelectedKey(autoBackupDropdown, AUTO_BACKUP_KEYS, autoBackupLabels, AutoBackupWorker.FREQ_OFF);
-
-        String debtLimitStr = debtLimitAmountEditText.getText() == null
-                ? "" : debtLimitAmountEditText.getText().toString().trim().replace(",", "");
-        if (debtLimitWarningSwitch.isChecked()) {
-            try {
-                double parsedLimit = Double.parseDouble(debtLimitStr);
-                if (parsedLimit <= 0) {
-                    Toast.makeText(getContext(), R.string.toast_invalid_debt_limit, Toast.LENGTH_SHORT).show();
-                    return;
-                }
-            } catch (NumberFormatException e) {
-                Toast.makeText(getContext(), R.string.toast_invalid_debt_limit, Toast.LENGTH_SHORT).show();
-                return;
-            }
-        } else if (debtLimitStr.isEmpty()) {
-            debtLimitStr = "50000";
-        }
-
-        SharedPreferences.Editor editor = sharedPrefs.edit();
-        editor.putString("app_language", appLang);
-        editor.putString("pdf_language", pdfLang);
-        editor.putString("font_size", fontSize);
-        editor.putString("search_priority", searchPriority);
-        editor.putString("default_bill_type", defaultBillType);
-        editor.putString(AutoBackupWorker.KEY_AUTO_BACKUP_FREQ, autoBackupFreq);
-
-        editor.putBoolean("enable_pdc", pdcSwitch.isChecked());
-        editor.putBoolean("enable_customer_photo", photoSwitch.isChecked());
-        editor.putBoolean("enable_privacy_mode", privacySwitch.isChecked());
-        editor.putBoolean("enable_barcode_beep", barcodeBeepSwitch.isChecked());
-        editor.putBoolean(LiveMetalRateManager.KEY_AUTO_LIVE_RATES, autoLiveRatesSwitch.isChecked());
-        editor.putBoolean(KEY_DEBT_LIMIT_WARNING_ENABLED, debtLimitWarningSwitch.isChecked());
-        editor.putString(KEY_DEBT_LIMIT_AMOUNT, debtLimitStr);
-
-        editor.putString("pdf_terms", termsEditText.getText().toString());
-        editor.apply();
-
-        AutoBackupWorker.scheduleAutoBackup(requireContext(), autoBackupFreq);
-        LocaleHelper.setLocale(requireContext(), appLang);
-
-        Toast.makeText(getContext(), R.string.settings_saved_toast, Toast.LENGTH_SHORT).show();
-
-        LocaleListCompat targetLocales = LocaleListCompat.forLanguageTags(LocaleHelper.getLocaleCode(appLang));
-        LocaleListCompat currentLocales = AppCompatDelegate.getApplicationLocales();
-        if (!targetLocales.toLanguageTags().equals(currentLocales.toLanguageTags())) {
-            AppCompatDelegate.setApplicationLocales(targetLocales);
-        } else if (getActivity() != null) {
-            getActivity().recreate();
-        }
-    }
-
     private void refreshMaintenanceCounts() {
         if (dbHelper == null || !isAdded()) return;
         databaseSystem.databaseExecutor.execute(() -> {
@@ -427,25 +645,32 @@ public class SettingsFragment extends Fragment {
         });
     }
 
-    private void showArchiveSettledBillsDialog() {
+    private void showArchiveSettledBillsSheet() {
         if (!isAdded() || getContext() == null) return;
-        int pad = Math.round(16 * getResources().getDisplayMetrics().density);
+        BottomSheetDialog sheet = new BottomSheetDialog(requireContext());
+        ScreenSecurityHelper.secureDialog(requireContext(), sheet);
+
+        int pad = dp(20);
         LinearLayout container = new LinearLayout(requireContext());
         container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(pad, pad / 2, pad, pad / 2);
+        container.setPadding(pad, dp(12), pad, dp(24));
+
+        addSheetHandle(container);
+
+        TextView title = new TextView(requireContext());
+        title.setText(R.string.settings_archive_dialog_title);
+        title.setTextSize(17f);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        title.setTextColor(ContextCompat.getColor(requireContext(), R.color.jewells_on_surface));
+        title.setPadding(0, dp(10), 0, dp(4));
+        container.addView(title);
 
         TextView msg = new TextView(requireContext());
         msg.setText(R.string.settings_archive_dialog_msg);
-        msg.setTextColor(ContextCompat.getColor(requireContext(), R.color.jewells_on_surface));
-        msg.setTextSize(13.5f);
-        msg.setPadding(0, 0, 0, pad);
+        msg.setTextColor(ContextCompat.getColor(requireContext(), R.color.jewells_on_surface_variant));
+        msg.setTextSize(13f);
+        msg.setPadding(0, 0, 0, dp(14));
         container.addView(msg);
-
-        AlertDialog dialog = new AlertDialog.Builder(requireContext())
-                .setTitle(R.string.settings_archive_dialog_title)
-                .setView(container)
-                .setNegativeButton(R.string.action_cancel, null)
-                .create();
 
         int[] monthsChoices = new int[]{6, 12, 24};
         int[] labelIds = new int[]{
@@ -459,12 +684,13 @@ public class SettingsFragment extends Fragment {
             MaterialButton btn = new MaterialButton(requireContext(), null,
                     com.google.android.material.R.attr.materialButtonTonalStyle);
             btn.setText(labelIds[i]);
+            btn.setCornerRadius(dp(12));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.bottomMargin = Math.round(8 * getResources().getDisplayMetrics().density);
+            lp.bottomMargin = dp(8);
             btn.setLayoutParams(lp);
             btn.setOnClickListener(v -> {
-                dialog.dismiss();
+                sheet.dismiss();
                 databaseSystem.databaseExecutor.execute(() -> {
                     int archived = dbHelper.archiveSettledBillsOlderThanMonths(months);
                     mainHandler.post(() -> {
@@ -485,30 +711,56 @@ public class SettingsFragment extends Fragment {
             container.addView(btn);
         }
 
-        dialog.show();
+        sheet.setContentView(container);
+        sheet.show();
     }
 
-    private void showRecycleBinDialog() {
+    private void showRecycleBinSheet() {
         if (!isAdded() || getContext() == null) return;
-        int pad = Math.round(16 * getResources().getDisplayMetrics().density);
-        int smallPad = Math.round(8 * getResources().getDisplayMetrics().density);
+        BottomSheetDialog sheet = new BottomSheetDialog(requireContext());
+        ScreenSecurityHelper.secureDialog(requireContext(), sheet);
+
+        int pad = dp(16);
+        int smallPad = dp(8);
 
         LinearLayout root = new LinearLayout(requireContext());
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, smallPad, pad, smallPad);
+        root.setPadding(pad, dp(12), pad, dp(20));
+
+        addSheetHandle(root);
+
+        LinearLayout headerRow = new LinearLayout(requireContext());
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        headerRow.setPadding(0, dp(10), 0, dp(4));
+
+        TextView titleTv = new TextView(requireContext());
+        titleTv.setText(R.string.recycle_bin_title);
+        titleTv.setTextSize(17f);
+        titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
+        titleTv.setTextColor(ContextCompat.getColor(requireContext(), R.color.jewells_on_surface));
+        titleTv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        headerRow.addView(titleTv);
+
+        MaterialButton emptyAllBtn = new MaterialButton(requireContext(), null,
+                android.R.attr.borderlessButtonStyle);
+        emptyAllBtn.setText(R.string.recycle_bin_empty_all);
+        emptyAllBtn.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_error));
+        headerRow.addView(emptyAllBtn);
+        root.addView(headerRow);
 
         TextView subtitle = new TextView(requireContext());
         subtitle.setText(R.string.recycle_bin_subtitle);
         subtitle.setTextSize(12.5f);
-        subtitle.setTextColor(ContextCompat.getColor(requireContext(), R.color.jewells_on_surface));
+        subtitle.setTextColor(ContextCompat.getColor(requireContext(), R.color.jewells_on_surface_variant));
         subtitle.setPadding(0, 0, 0, smallPad);
         root.addView(subtitle);
 
         TextView emptyView = new TextView(requireContext());
         emptyView.setText(R.string.recycle_bin_empty);
         emptyView.setTextSize(14f);
-        emptyView.setPadding(0, pad, 0, pad);
-        emptyView.setGravity(android.view.Gravity.CENTER);
+        emptyView.setPadding(0, pad * 2, 0, pad * 2);
+        emptyView.setGravity(Gravity.CENTER);
         emptyView.setVisibility(View.GONE);
         root.addView(emptyView);
 
@@ -517,24 +769,17 @@ public class SettingsFragment extends Fragment {
         listContainer.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(listContainer);
         LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                Math.round(320 * getResources().getDisplayMetrics().density));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(340));
         scroll.setLayoutParams(scrollLp);
         root.addView(scroll);
-
-        AlertDialog dialog = new AlertDialog.Builder(requireContext())
-                .setTitle(R.string.recycle_bin_title)
-                .setView(root)
-                .setNeutralButton(R.string.recycle_bin_empty_all, null)
-                .setPositiveButton(R.string.action_close, null)
-                .create();
 
         final Runnable[] reloadRef = new Runnable[1];
         reloadRef[0] = () -> databaseSystem.databaseExecutor.execute(() -> {
             List<databaseSystem.RecycleBinItem> items = dbHelper.fetchRecycleBinItems();
             mainHandler.post(() -> {
-                if (!isAdded() || getContext() == null || !dialog.isShowing()) return;
+                if (!isAdded() || getContext() == null || !sheet.isShowing()) return;
                 listContainer.removeAllViews();
+                emptyAllBtn.setVisibility(items.isEmpty() ? View.GONE : View.VISIBLE);
                 if (items.isEmpty()) {
                     emptyView.setVisibility(View.VISIBLE);
                     scroll.setVisibility(View.GONE);
@@ -547,8 +792,8 @@ public class SettingsFragment extends Fragment {
                                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                         cardLp.bottomMargin = smallPad;
                         card.setLayoutParams(cardLp);
-                        card.setRadius(12 * getResources().getDisplayMetrics().density);
-                        card.setStrokeWidth(Math.round(1 * getResources().getDisplayMetrics().density));
+                        card.setRadius(dp(12));
+                        card.setStrokeWidth(dp(1));
                         card.setStrokeColor(ContextCompat.getColor(requireContext(), R.color.jewells_card_stroke));
                         card.setCardElevation(0f);
 
@@ -556,13 +801,13 @@ public class SettingsFragment extends Fragment {
                         cardBody.setOrientation(LinearLayout.VERTICAL);
                         cardBody.setPadding(smallPad + 4, smallPad + 2, smallPad + 4, smallPad + 2);
 
-                        TextView titleTv = new TextView(requireContext());
+                        TextView itemTitleTv = new TextView(requireContext());
                         String headerTitle = "[" + item.entityType + "] " + (item.title == null ? "" : item.title);
-                        titleTv.setText(headerTitle);
-                        titleTv.setTextSize(14f);
-                        titleTv.setTypeface(null, android.graphics.Typeface.BOLD);
-                        titleTv.setTextColor(ContextCompat.getColor(requireContext(), R.color.jewells_on_surface));
-                        cardBody.addView(titleTv);
+                        itemTitleTv.setText(headerTitle);
+                        itemTitleTv.setTextSize(14f);
+                        itemTitleTv.setTypeface(null, android.graphics.Typeface.BOLD);
+                        itemTitleTv.setTextColor(ContextCompat.getColor(requireContext(), R.color.jewells_on_surface));
+                        cardBody.addView(itemTitleTv);
 
                         if (item.subtitle != null && !item.subtitle.isEmpty()) {
                             TextView subTv = new TextView(requireContext());
@@ -584,6 +829,7 @@ public class SettingsFragment extends Fragment {
                                 com.google.android.material.R.attr.materialButtonTonalStyle);
                         restoreBtn.setText(R.string.recycle_bin_restore);
                         restoreBtn.setTextSize(12f);
+                        restoreBtn.setCornerRadius(dp(10));
                         LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
                                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
                         btnLp.setMarginEnd(smallPad);
@@ -607,6 +853,7 @@ public class SettingsFragment extends Fragment {
                                 com.google.android.material.R.attr.materialButtonOutlinedStyle);
                         delBtn.setText(R.string.recycle_bin_delete_forever);
                         delBtn.setTextSize(12f);
+                        delBtn.setCornerRadius(dp(10));
                         delBtn.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_error));
                         delBtn.setLayoutParams(new LinearLayout.LayoutParams(
                                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -630,22 +877,18 @@ public class SettingsFragment extends Fragment {
             });
         });
 
-        dialog.setOnShowListener(d -> {
-            Button emptyAllBtn = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
-            if (emptyAllBtn != null) {
-                emptyAllBtn.setOnClickListener(v -> databaseSystem.databaseExecutor.execute(() -> {
-                    dbHelper.emptyRecycleBin();
-                    mainHandler.post(() -> {
-                        if (!isAdded() || getContext() == null) return;
-                        Toast.makeText(getContext(), R.string.toast_recycle_emptied, Toast.LENGTH_SHORT).show();
-                        refreshMaintenanceCounts();
-                        if (reloadRef[0] != null) reloadRef[0].run();
-                    });
-                }));
-            }
-        });
+        emptyAllBtn.setOnClickListener(v -> databaseSystem.databaseExecutor.execute(() -> {
+            dbHelper.emptyRecycleBin();
+            mainHandler.post(() -> {
+                if (!isAdded() || getContext() == null) return;
+                Toast.makeText(getContext(), R.string.toast_recycle_emptied, Toast.LENGTH_SHORT).show();
+                refreshMaintenanceCounts();
+                if (reloadRef[0] != null) reloadRef[0].run();
+            });
+        }));
 
-        dialog.show();
+        sheet.setContentView(root);
+        sheet.show();
         reloadRef[0].run();
     }
 }

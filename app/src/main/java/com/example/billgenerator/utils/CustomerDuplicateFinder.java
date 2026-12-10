@@ -220,7 +220,7 @@ public class CustomerDuplicateFinder {
                 occupiedPhones.add(c.phone);
                 String cleaned = normalizeIndianPhoneDisplay(c.phone);
                 if (!cleaned.isEmpty()) {
-                    cleanedTargetCounts.put(cleaned, cleanedTargetCounts.getOrDefault(cleaned, 0) + 1);
+                    cleanedTargetCounts.merge(cleaned, 1, Integer::sum);
                 }
             }
         }

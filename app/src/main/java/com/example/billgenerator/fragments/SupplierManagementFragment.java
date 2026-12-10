@@ -110,7 +110,7 @@ public class SupplierManagementFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        dbHelper = new databaseSystem(requireContext());
+        dbHelper = databaseSystem.getInstance(requireContext());
 
         boolean isTablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
         binding.supplierRecyclerView.setLayoutManager(
@@ -118,6 +118,7 @@ public class SupplierManagementFragment extends Fragment {
         adapter = new SupplierAdapter();
         binding.supplierRecyclerView.setAdapter(adapter);
         UiAnimationHelper.setupRecyclerViewAnimations(binding.supplierRecyclerView);
+        UiAnimationHelper.attachFabScrollBehavior(binding.supplierRecyclerView, binding.fabAddSupplier);
 
         UiAnimationHelper.configureEmptyState(
                 binding.supplierEmptyState.getRoot(),
@@ -617,13 +618,12 @@ public class SupplierManagementFragment extends Fragment {
                 }
 
                 scroll.addView(list);
-                new AlertDialog.Builder(requireContext())
+                com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                         .setTitle(getString(R.string.supplier_ledger_title_fmt, supplier.name))
                         .setView(scroll)
                         .setPositiveButton(R.string.supplier_settle_btn, (d, w) -> showSettleBalanceDialog(supplier))
                         .setNeutralButton(R.string.supplier_share_ledger, (d, w) -> shareSupplierSummary(supplier, entries))
-                        .setNegativeButton(R.string.action_close, null)
-                        .show();
+                        .setNegativeButton(R.string.action_close, null));
             });
         });
     }
@@ -708,7 +708,7 @@ public class SupplierManagementFragment extends Fragment {
                 getString(R.string.ocr_source_camera),
                 getString(R.string.ocr_source_gallery)
         };
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.ocr_source_title)
                 .setItems(opts, (d, which) -> {
                     if (which == 0) {
@@ -722,8 +722,7 @@ public class SupplierManagementFragment extends Fragment {
                         ocrGalleryLauncher.launch("image/*");
                     }
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void launchCameraOcr() {
@@ -759,7 +758,7 @@ public class SupplierManagementFragment extends Fragment {
     }
 
     private void confirmDeleteSupplier(SupplierSummary supplier) {
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.supplier_delete_title)
                 .setMessage(getString(R.string.supplier_delete_msg_ledger_fmt, supplier.name))
                 .setPositiveButton(R.string.action_delete, (d, w) -> databaseSystem.databaseExecutor.execute(() -> {
@@ -770,8 +769,7 @@ public class SupplierManagementFragment extends Fragment {
                         loadSuppliers();
                     });
                 }))
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private int dp(int value) {
@@ -849,14 +847,15 @@ public class SupplierManagementFragment extends Fragment {
 
             h.btnAddPurchase.setOnClickListener(v -> showLogPurchaseDialog(s));
             h.btnSettle.setOnClickListener(v -> showSettleBalanceDialog(s));
-            h.btnHistory.setOnClickListener(v -> showSupplierLedgerDialog(s));
             h.btnCall.setOnClickListener(v -> dialPhone(s.phone));
             h.btnMore.setOnClickListener(v -> {
                 PopupMenu popup = new PopupMenu(requireContext(), v);
-                popup.getMenu().add(0, 1, 0, R.string.supplier_edit_menu);
-                popup.getMenu().add(0, 2, 1, R.string.supplier_delete_title);
+                popup.getMenu().add(0, 3, 0, R.string.supplier_ledger_btn);
+                popup.getMenu().add(0, 1, 1, R.string.supplier_edit_menu);
+                popup.getMenu().add(0, 2, 2, R.string.supplier_delete_title);
                 popup.setOnMenuItemClickListener(item -> {
-                    if (item.getItemId() == 1) showAddOrEditSupplierDialog(s);
+                    if (item.getItemId() == 3) showSupplierLedgerDialog(s);
+                    else if (item.getItemId() == 1) showAddOrEditSupplierDialog(s);
                     else if (item.getItemId() == 2) confirmDeleteSupplier(s);
                     return true;
                 });
@@ -873,7 +872,7 @@ public class SupplierManagementFragment extends Fragment {
         class VH extends RecyclerView.ViewHolder {
             final TextView name, contact, spend, count, lastDate;
             final TextView cashBadge, goldBadge, silverBadge, settledBadge;
-            final MaterialButton btnAddPurchase, btnSettle, btnHistory, btnCall, btnMore;
+            final MaterialButton btnAddPurchase, btnSettle, btnCall, btnMore;
 
             VH(@NonNull View v) {
                 super(v);
@@ -888,7 +887,6 @@ public class SupplierManagementFragment extends Fragment {
                 settledBadge = v.findViewById(R.id.item_supplier_settled_badge);
                 btnAddPurchase = v.findViewById(R.id.btn_supplier_add_purchase);
                 btnSettle = v.findViewById(R.id.btn_supplier_settle);
-                btnHistory = v.findViewById(R.id.btn_supplier_history);
                 btnCall = v.findViewById(R.id.btn_supplier_call);
                 btnMore = v.findViewById(R.id.btn_supplier_more);
             }

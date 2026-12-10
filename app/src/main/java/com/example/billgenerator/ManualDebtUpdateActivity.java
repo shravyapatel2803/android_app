@@ -34,7 +34,7 @@ public class ManualDebtUpdateActivity extends BaseActivity {
 
         customerId = getIntent().getLongExtra(EXTRA_CUSTOMER_ID, -1);
         customerName = getIntent().getStringExtra(EXTRA_CUSTOMER_NAME);
-        dbHelper = new databaseSystem(this);
+        dbHelper = databaseSystem.getInstance(this);
 
         Toolbar toolbar = findViewById(R.id.manual_debt_toolbar);
         toolbar.setTitle(R.string.manual_debt_title);
@@ -149,7 +149,7 @@ public class ManualDebtUpdateActivity extends BaseActivity {
                 calendar.get(Calendar.MONTH),
                 calendar.get(Calendar.DAY_OF_MONTH)
         );
-        datePickerDialog.show();
+        showSecureDialog(datePickerDialog);
     }
 
     private String valueOf(TextInputEditText editText) {

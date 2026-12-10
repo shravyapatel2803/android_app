@@ -85,7 +85,7 @@ public class DashboardFragment extends Fragment {
     private boolean networkCallbackRegistered = false;
     private final ExecutorService importExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
+    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"));
     private databaseSystem.DailyCashbookSummary latestCashbook = new databaseSystem.DailyCashbookSummary();
     private double latestTodaySales = 0.0;
     private int latestTodayBills = 0;
@@ -124,7 +124,7 @@ public class DashboardFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         binding = FragmentDashboardBinding.inflate(inflater, container, false);
 
-        dbHelper = new databaseSystem(requireContext());
+        dbHelper = databaseSystem.getInstance(requireContext());
 
         binding.dashboardOpenDebtCustomers.setOnClickListener(v -> {
             if (requireActivity() instanceof MainActivity) {
@@ -174,8 +174,6 @@ public class DashboardFragment extends Fragment {
             binding.dashboardBtnShareClosing.setOnClickListener(v -> shareDayClosingReport());
         }
 
-        binding.restoreFromPdfsButton.setOnClickListener(v -> showRestoreConfirmation());
-
         if (binding.dashboardOpenStatsBtn != null) {
             binding.dashboardOpenStatsBtn.setOnClickListener(v -> {
                 if (requireActivity() instanceof MainActivity) {
@@ -195,6 +193,21 @@ public class DashboardFragment extends Fragment {
         if (binding.dashboardRateAlertsBtn != null) {
             binding.dashboardRateAlertsBtn.setOnClickListener(v -> showRateAlertsDialog());
         }
+
+        final View gallaBreakdown = binding.dashboardGallaBreakdownContainer;
+        final View gallaChevron = binding.dashboardGallaChevron;
+        if (binding.dashboardGallaHeader != null && gallaBreakdown != null) {
+            binding.dashboardGallaHeader.setOnClickListener(v -> {
+                boolean expanded = gallaBreakdown.getVisibility() == View.VISIBLE;
+                gallaBreakdown.setVisibility(expanded ? View.GONE : View.VISIBLE);
+                if (gallaChevron != null) {
+                    gallaChevron.animate().rotation(expanded ? 0f : 180f).setDuration(180).start();
+                }
+            });
+        }
+
+        String dateStr = new SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(new Date());
+        binding.dashboardLiveStatusText.setText(getString(R.string.dashboard_live_status_fmt, dateStr, 0));
 
         UiAnimationHelper.configureEmptyState(
                 binding.dashboardDebtorsEmpty.getRoot(),
@@ -314,6 +327,12 @@ public class DashboardFragment extends Fragment {
         binding.dashboardTodayBills.setText(todayBills == 1
                 ? getString(R.string.dashboard_bill_today_one_fmt, todayBills)
                 : getString(R.string.dashboard_bills_today_fmt, todayBills));
+        if (binding.dashboardLiveStatusText != null) {
+            String dateStr = new SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(new Date());
+            binding.dashboardLiveStatusText.setText(todayBills == 1
+                    ? getString(R.string.dashboard_live_status_one_fmt, dateStr, todayBills)
+                    : getString(R.string.dashboard_live_status_fmt, dateStr, todayBills));
+        }
         binding.dashboardTodayCollected.setText(currencyFormat.format(todayCollected));
         binding.dashboardTodayExpenses.setText(getString(R.string.dashboard_expenses_fmt, currencyFormat.format(todayExpenses)));
     }
@@ -386,19 +405,36 @@ public class DashboardFragment extends Fragment {
         String location = sp.getString(LiveMetalRateManager.KEY_LOCATION, "");
 
         String notSet = getString(R.string.dashboard_rate_not_set);
-        binding.dashboardGold24kValue.setText(g24.isEmpty() ? notSet : "₹" + g24);
-        binding.dashboardGold22kValue.setText(g22.isEmpty() ? notSet : "₹" + g22);
-        binding.dashboardSilverValue.setText(silver.isEmpty() ? notSet : "₹" + silver);
+        binding.dashboardGold24kValue.setText(formatRateDisplay(g24, notSet));
+        binding.dashboardGold22kValue.setText(formatRateDisplay(g22, notSet));
+        binding.dashboardSilverValue.setText(formatRateDisplay(silver, notSet));
         if (binding.dashboardRatesUpdatedText != null) {
+            String conciseUpdated = updated;
+            int commaIdx = updated.indexOf(", ");
+            if (commaIdx != -1 && commaIdx + 2 < updated.length()) {
+                conciseUpdated = updated.substring(commaIdx + 2);
+            }
             if (updated.isEmpty()) {
                 binding.dashboardRatesUpdatedText.setText(R.string.dashboard_rates_subtitle);
             } else if (LiveMetalRateManager.SOURCE_LIVE.equals(source) && !TextUtils.isEmpty(location)) {
-                binding.dashboardRatesUpdatedText.setText(getString(R.string.dashboard_rates_live_loc_fmt, location, updated));
+                binding.dashboardRatesUpdatedText.setText(getString(R.string.dashboard_rates_live_loc_fmt, location, conciseUpdated));
             } else if (LiveMetalRateManager.SOURCE_MANUAL.equals(source)) {
-                binding.dashboardRatesUpdatedText.setText(getString(R.string.dashboard_rates_manual_fmt, updated));
+                binding.dashboardRatesUpdatedText.setText(getString(R.string.dashboard_rates_manual_fmt, conciseUpdated));
             } else {
-                binding.dashboardRatesUpdatedText.setText(getString(R.string.dashboard_rates_updated_fmt, updated));
+                binding.dashboardRatesUpdatedText.setText(getString(R.string.dashboard_rates_updated_fmt, conciseUpdated));
             }
+        }
+    }
+
+    private String formatRateDisplay(String raw, String fallback) {
+        if (raw == null || raw.trim().isEmpty()) return fallback;
+        try {
+            double val = Double.parseDouble(raw.trim().replace(",", ""));
+            java.text.NumberFormat inFmt = java.text.NumberFormat.getNumberInstance(Locale.forLanguageTag("en-IN"));
+            inFmt.setMaximumFractionDigits(0);
+            return "₹" + inFmt.format(Math.round(val));
+        } catch (NumberFormatException e) {
+            return "₹" + raw.trim();
         }
     }
 
@@ -503,7 +539,7 @@ public class DashboardFragment extends Fragment {
         container.addView(et22k);
         container.addView(etSilver);
 
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.dialog_rates_title)
                 .setView(container)
                 .setPositiveButton(R.string.action_save, (d, w) -> {
@@ -515,8 +551,7 @@ public class DashboardFragment extends Fragment {
                     loadMetalRates();
                     Toast.makeText(getContext(), R.string.toast_rates_updated, Toast.LENGTH_SHORT).show();
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void showRateAlertsDialog() {
@@ -578,7 +613,7 @@ public class DashboardFragment extends Fragment {
         container.addView(etSilverHigh);
         scrollView.addView(container);
 
-        new AlertDialog.Builder(ctx)
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(ctx)
                 .setTitle(R.string.rate_alerts_dialog_title)
                 .setView(scrollView)
                 .setPositiveButton(R.string.action_save, (d, w) -> {
@@ -600,8 +635,7 @@ public class DashboardFragment extends Fragment {
                                 com.example.billgenerator.utils.RateAlertManager.checkAndNotifyIfTriggered(ctx, g24, sil));
                     }
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private long parseLongSafe(String raw) {
@@ -874,14 +908,14 @@ public class DashboardFragment extends Fragment {
         return Math.round(value * density);
     }
 
-    private void showRestoreConfirmation() {
+    public void showRestoreConfirmation() {
         String[] options = {
                 getString(R.string.restore_opt_full),
                 getString(R.string.restore_opt_customers),
                 getString(R.string.restore_opt_stock),
                 getString(R.string.restore_opt_bills)
         };
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.dialog_restore_option_title)
                 .setItems(options, (dialog, which) -> {
                     switch (which) {
@@ -892,8 +926,7 @@ public class DashboardFragment extends Fragment {
                     }
                     proceedWithPdfSelection();
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void proceedWithPdfSelection() {
@@ -901,7 +934,7 @@ public class DashboardFragment extends Fragment {
                 ? getString(R.string.dashboard_restore_full_msg)
                 : getString(R.string.dashboard_restore_append_msg);
 
-        new AlertDialog.Builder(requireContext())
+        com.example.billgenerator.security.ScreenSecurityHelper.showSecureAlertDialog(new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.dialog_restore_pdfs_title)
                 .setMessage(message)
                 .setPositiveButton(R.string.action_continue, (dialog, which) -> {
@@ -909,8 +942,7 @@ public class DashboardFragment extends Fragment {
                         importPdfsLauncher.launch(new String[]{"application/pdf"});
                     }
                 })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                .setNegativeButton(R.string.action_cancel, null));
     }
 
     private void onPdfFilesSelected(List<Uri> uris) {

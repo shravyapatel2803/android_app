@@ -29,7 +29,7 @@ public class customer_recycler_adapter extends RecyclerView.Adapter<customer_rec
     ArrayList<customer_recycler_model> arrayList;
     ArrayList<customer_recycler_model> arrayListFull;
     Context context;
-    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
+    private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"));
     private static final String TAG = "CustomerAdapter";
     private boolean privacyMode = false;
 
@@ -81,7 +81,7 @@ public class customer_recycler_adapter extends RecyclerView.Adapter<customer_rec
         });
 
         holder.itemView.setOnLongClickListener(v -> {
-            new AlertDialog.Builder(context)
+            com.example.billgenerator.security.ScreenSecurityHelper.showSecurePlatformAlertDialog(new AlertDialog.Builder(context)
                     .setTitle(R.string.cust_delete_title)
                     .setMessage(context.getString(R.string.cust_delete_msg, model.name))
                     .setIcon(android.R.drawable.ic_dialog_alert)
@@ -89,7 +89,7 @@ public class customer_recycler_adapter extends RecyclerView.Adapter<customer_rec
                         int currentPosition = holder.getBindingAdapterPosition();
                         if (currentPosition != RecyclerView.NO_POSITION) {
                             customer_recycler_model target = arrayList.get(currentPosition);
-                            databaseSystem db = new databaseSystem(context);
+                            databaseSystem db = databaseSystem.getInstance(context);
                             boolean isDeleted = db.deleteCustomer(target.id);
 
                             if (isDeleted) {
@@ -105,8 +105,7 @@ public class customer_recycler_adapter extends RecyclerView.Adapter<customer_rec
                             }
                         }
                     })
-                    .setNegativeButton(R.string.action_no, null)
-                    .show();
+                    .setNegativeButton(R.string.action_no, null));
             return true;
         });
     }

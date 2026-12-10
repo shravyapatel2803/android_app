@@ -11,12 +11,19 @@ import android.util.Log;
 import com.example.billgenerator.models.Item;
 import com.example.billgenerator.models.ReturnItem;
 import com.example.billgenerator.models.SelectedItem;
+import com.example.billgenerator.utils.BarcodeUtils;
 import com.example.billgenerator.utils.CustomerDuplicateFinder;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.lang.ref.WeakReference;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import android.text.TextUtils;
 
@@ -28,6 +35,8 @@ import java.util.concurrent.Executors;
 public class databaseSystem extends SQLiteOpenHelper {
 
     public static final ExecutorService databaseExecutor = Executors.newFixedThreadPool(4);
+    private static final List<WeakReference<databaseSystem>> TRACKED_INSTANCES = new ArrayList<>();
+    private static volatile databaseSystem instance;
     private static final String DATABASE_NAME = "my_database.db";
     private static final int DATABASE_VERSION = 21;
 
@@ -205,8 +214,117 @@ public class databaseSystem extends SQLiteOpenHelper {
     private static final String COLUMN_INST_PAID_DATE = "paid_date";
     private static final String COLUMN_INST_NOTE = "note";
 
+    public static databaseSystem getInstance(Context context) {
+        if (instance == null) {
+            synchronized (databaseSystem.class) {
+                if (instance == null) {
+                    instance = new databaseSystem(context.getApplicationContext(), true);
+                }
+            }
+        }
+        return instance;
+    }
+
     public databaseSystem(Context context) {
+        this(context.getApplicationContext(), true);
+    }
+
+    private databaseSystem(Context context, boolean trackInstance) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
+        if (trackInstance) {
+            synchronized (TRACKED_INSTANCES) {
+                Iterator<WeakReference<databaseSystem>> it = TRACKED_INSTANCES.iterator();
+                while (it.hasNext()) {
+                    if (it.next().get() == null) {
+                        it.remove();
+                    }
+                }
+                TRACKED_INSTANCES.add(new WeakReference<>(this));
+            }
+        }
+    }
+
+    public static void closeAllTrackedInstances() {
+        synchronized (databaseSystem.class) {
+            instance = null;
+        }
+        synchronized (TRACKED_INSTANCES) {
+            Iterator<WeakReference<databaseSystem>> it = TRACKED_INSTANCES.iterator();
+            while (it.hasNext()) {
+                databaseSystem helper = it.next().get();
+                if (helper == null) {
+                    it.remove();
+                } else {
+                    try {
+                        helper.close();
+                    } catch (Exception e) {
+                        Log.w("Database", "Ignoring error closing tracked helper", e);
+                    }
+                }
+            }
+        }
+    }
+
+    public static boolean prepareStandaloneBackupForRestore(Context context, File stagedFile) {
+        if (stagedFile == null || !stagedFile.exists() || stagedFile.length() < 100) {
+            return false;
+        }
+        byte[] header = new byte[16];
+        try (FileInputStream fis = new FileInputStream(stagedFile)) {
+            if (fis.read(header) != 16) return false;
+            String magic = new String(header, StandardCharsets.US_ASCII);
+            if (!"SQLite format 3\u0000".equals(magic)) return false;
+        } catch (IOException e) {
+            return false;
+        }
+
+        try (SQLiteDatabase db = SQLiteDatabase.openDatabase(
+                stagedFile.getAbsolutePath(), null, SQLiteDatabase.OPEN_READWRITE)) {
+            try (Cursor jm = db.rawQuery("PRAGMA journal_mode=DELETE", null)) {
+                jm.moveToFirst();
+            } catch (Exception ignored) {}
+
+            try (Cursor c = db.rawQuery("PRAGMA quick_check", null)) {
+                if (!c.moveToFirst() || !"ok".equalsIgnoreCase(c.getString(0))) {
+                    return false;
+                }
+            }
+            try (Cursor t = db.rawQuery(
+                    "SELECT COUNT(1) FROM sqlite_master WHERE type='table' AND name IN ('customer', 'bills', 'items')",
+                    null)) {
+                if (!t.moveToFirst() || t.getInt(0) <= 0) {
+                    return false;
+                }
+            }
+
+            int oldVersion = db.getVersion();
+            try (databaseSystem schemaHelper = new databaseSystem(context.getApplicationContext(), false)) {
+                db.beginTransaction();
+                try {
+                    if (oldVersion < DATABASE_VERSION) {
+                        schemaHelper.onUpgrade(db, oldVersion, DATABASE_VERSION);
+                    } else {
+                        schemaHelper.ensureSchemaIntegrity(db);
+                    }
+                    db.setVersion(DATABASE_VERSION);
+                    db.setTransactionSuccessful();
+                } finally {
+                    db.endTransaction();
+                }
+            }
+            return true;
+        } catch (Exception e) {
+            Log.e("Database", "Failed preparing backup file for restore", e);
+            return false;
+        } finally {
+            for (String suffix : new String[]{"-wal", "-shm", "-journal"}) {
+                File sidecar = new File(stagedFile.getAbsolutePath() + suffix);
+                if (sidecar.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    sidecar.delete();
+                }
+            }
+        }
     }
 
     @Override
@@ -470,6 +588,7 @@ public class databaseSystem extends SQLiteOpenHelper {
         db.execSQL(CREATE_SCHEME_INSTALLMENTS_TABLE);
 
         createRecycleBinTable(db);
+        createPerformanceIndexes(db);
 
         Log.i("Database", "Database tables created successfully.");
     }
@@ -898,18 +1017,35 @@ public class databaseSystem extends SQLiteOpenHelper {
                     + COLUMN_ORDER_CREATED_AT + " DATETIME DEFAULT CURRENT_TIMESTAMP)");
 
             createRecycleBinTable(db);
+            createPerformanceIndexes(db);
         } catch (Exception e) {
             Log.e("DatabaseUpgrade", "Error ensuring schema integrity", e);
         }
     }
 
-    public void insertItem(String name, double weight, String type, String barcode, boolean isSold) {
+    private void createPerformanceIndexes(SQLiteDatabase db) {
+        try {
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_items_barcode_sold ON " + TABLE_ITEMS + "(" + COLUMN_BARCODE + ", " + COLUMN_IS_SOLD + ")");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_items_sold ON " + TABLE_ITEMS + "(" + COLUMN_IS_SOLD + ")");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_bill_items_bill_id ON " + TABLE_BILL_ITEMS + "(" + COLUMN_BILL_ID + ")");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_bill_items_item_id ON " + TABLE_BILL_ITEMS + "(" + COLUMN_ITEM_ID + ")");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_bills_customer_id ON " + TABLE_BILLS + "(" + COLUMN_CUSTOMER_ID + ")");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_bills_date ON " + TABLE_BILLS + "(" + COLUMN_BILL_DATE + ")");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_customers_name ON " + TABLE_CUSTOMERS + "(" + COLUMN_NAME + ")");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_debt_updates_customer ON " + TABLE_DEBT_UPDATES + "(" + COLUMN_CUSTOMER_ID + ", " + COLUMN_ID + ")");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_bill_return_items_bill_id ON " + TABLE_BILL_RETURN_ITEMS + "(" + COLUMN_BILL_ID + ")");
+        } catch (Exception e) {
+            Log.w("Database", "Error creating performance indexes", e);
+        }
+    }
+
+    public long insertItem(String name, double weight, String type, String barcode, boolean isSold) {
         SQLiteDatabase db = this.getWritableDatabase();
         ContentValues values = new ContentValues();
         values.put(COLUMN_NAME, name);
         values.put(COLUMN_WEIGHT, weight);
         values.put(COLUMN_TYPE, type);
-        values.put(COLUMN_BARCODE, barcode);
+        values.put(COLUMN_BARCODE, BarcodeUtils.normalize(barcode));
         values.put(COLUMN_IS_SOLD, isSold ? 1 : 0);
         long result = db.insert(TABLE_ITEMS, null, values);
         if (result == -1) {
@@ -917,6 +1053,7 @@ public class databaseSystem extends SQLiteOpenHelper {
         } else {
             Log.d("Database", "Inserted item ID: " + result + " Name: " + name);
         }
+        return result;
     }
 
     public boolean deleteItem(int id) {
@@ -943,22 +1080,106 @@ public class databaseSystem extends SQLiteOpenHelper {
     }
 
     public Item findItemByBarcode(String barcode) {
+        return findItemByBarcodeInternal(barcode, false);
+    }
+
+    public Item findSoldItemByBarcode(String barcode) {
+        return findItemByBarcodeInternal(barcode, true);
+    }
+
+    public Item findConflictingAvailableItemByBarcode(String barcode, int excludeItemId) {
+        String clean = BarcodeUtils.normalize(barcode);
+        if (clean == null) return null;
+
         SQLiteDatabase db = this.getReadableDatabase();
+        String[] cols = new String[]{COLUMN_ID, COLUMN_NAME, COLUMN_WEIGHT, COLUMN_TYPE, COLUMN_BARCODE};
+        String normalizedSqlCol = "TRIM(REPLACE(REPLACE(REPLACE(IFNULL(" + COLUMN_BARCODE
+                + ", ''), char(13), ''), char(10), ''), char(9), ''))";
+
         try (Cursor cursor = db.query(TABLE_ITEMS,
-                    new String[]{COLUMN_ID, COLUMN_NAME, COLUMN_WEIGHT, COLUMN_TYPE, COLUMN_BARCODE},
-                    COLUMN_BARCODE + " = ? AND " + COLUMN_IS_SOLD + " = 0",
-                    new String[]{barcode}, null, null, null)) {
+                cols,
+                normalizedSqlCol + " = ? COLLATE NOCASE AND " + COLUMN_IS_SOLD + " = 0 AND " + COLUMN_ID + " != ?",
+                new String[]{clean, String.valueOf(excludeItemId)}, null, null, COLUMN_ID + " DESC", "1")) {
             if (cursor != null && cursor.moveToFirst()) {
-                return new Item(
-                        cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_ID)),
-                        cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_NAME)),
-                        cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_WEIGHT)),
-                        cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TYPE)),
-                        cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_BARCODE))
-                );
+                return readItemFromCursor(cursor);
+            }
+        }
+
+        try (Cursor cursor = db.query(TABLE_ITEMS,
+                cols,
+                COLUMN_IS_SOLD + " = 0 AND " + COLUMN_ID + " != ? AND " + COLUMN_BARCODE + " IS NOT NULL AND " + COLUMN_BARCODE + " != ''",
+                new String[]{String.valueOf(excludeItemId)}, null, null, COLUMN_ID + " DESC")) {
+            if (cursor != null) {
+                int bcIdx = cursor.getColumnIndexOrThrow(COLUMN_BARCODE);
+                while (cursor.moveToNext()) {
+                    if (BarcodeUtils.matches(cursor.getString(bcIdx), clean)) {
+                        return readItemFromCursor(cursor);
+                    }
+                }
             }
         }
         return null;
+    }
+
+    private Item findItemByBarcodeInternal(String barcode, boolean sold) {
+        String clean = BarcodeUtils.normalize(barcode);
+        if (clean == null) return null;
+
+        SQLiteDatabase db = this.getReadableDatabase();
+        String soldArg = sold ? "1" : "0";
+        String[] cols = new String[]{COLUMN_ID, COLUMN_NAME, COLUMN_WEIGHT, COLUMN_TYPE, COLUMN_BARCODE};
+
+        // 1. Fast SQL lookup ignoring leading/trailing spaces, CR/LF/TAB, and ASCII case
+        String normalizedSqlCol = "TRIM(REPLACE(REPLACE(REPLACE(IFNULL(" + COLUMN_BARCODE
+                + ", ''), char(13), ''), char(10), ''), char(9), ''))";
+        try (Cursor cursor = db.query(TABLE_ITEMS,
+                cols,
+                normalizedSqlCol + " = ? COLLATE NOCASE AND " + COLUMN_IS_SOLD + " = ?",
+                new String[]{clean, soldArg}, null, null, COLUMN_ID + " DESC", "1")) {
+            if (cursor != null && cursor.moveToFirst()) {
+                return readItemFromCursor(cursor);
+            }
+        }
+
+        // 2. Fallback scan for legacy rows containing non-breaking spaces, zero-width chars, or non-ASCII case
+        try (Cursor cursor = db.query(TABLE_ITEMS,
+                cols,
+                COLUMN_IS_SOLD + " = ? AND " + COLUMN_BARCODE + " IS NOT NULL AND " + COLUMN_BARCODE + " != ''",
+                new String[]{soldArg}, null, null, COLUMN_ID + " DESC")) {
+            if (cursor != null) {
+                int bcIdx = cursor.getColumnIndexOrThrow(COLUMN_BARCODE);
+                while (cursor.moveToNext()) {
+                    if (BarcodeUtils.matches(cursor.getString(bcIdx), clean)) {
+                        return readItemFromCursor(cursor);
+                    }
+                }
+            }
+        }
+
+        // 3. Fallback for printed fallback tag IDs (e.g. JWL-00012)
+        int tagItemId = BarcodeUtils.parseTagItemId(clean);
+        if (tagItemId > 0) {
+            try (Cursor cursor = db.query(TABLE_ITEMS,
+                    cols,
+                    COLUMN_ID + " = ? AND " + COLUMN_IS_SOLD + " = ?",
+                    new String[]{String.valueOf(tagItemId), soldArg}, null, null, null, "1")) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    return readItemFromCursor(cursor);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private Item readItemFromCursor(Cursor cursor) {
+        return new Item(
+                cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_ID)),
+                cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_NAME)),
+                cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_WEIGHT)),
+                cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TYPE)),
+                BarcodeUtils.normalize(cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_BARCODE)))
+        );
     }
 
     public List<Item> fetchAllItems() {
@@ -978,13 +1199,15 @@ public class databaseSystem extends SQLiteOpenHelper {
                 int nameCol = cursor.getColumnIndexOrThrow(COLUMN_NAME);
                 int weightCol = cursor.getColumnIndexOrThrow(COLUMN_WEIGHT);
                 int typeCol = cursor.getColumnIndexOrThrow(COLUMN_TYPE);
+                int barcodeCol = cursor.getColumnIndexOrThrow(COLUMN_BARCODE);
 
                 while (cursor.moveToNext()) {
                     int id = cursor.getInt(idCol);
                     String name = cursor.getString(nameCol);
                     double weight = cursor.getDouble(weightCol);
                     String type = cursor.getString(typeCol);
-                    itemList.add(new Item(id, name, weight, type));
+                    String barcode = BarcodeUtils.normalize(cursor.getString(barcodeCol));
+                    itemList.add(new Item(id, name, weight, type, barcode));
                 }
             } catch (Exception e) {
                 Log.e("Database", "Error fetching unsold items: " + e.getMessage());
@@ -1014,7 +1237,7 @@ public class databaseSystem extends SQLiteOpenHelper {
         values.put(COLUMN_NAME, name);
         values.put(COLUMN_WEIGHT, weight);
         values.put(COLUMN_TYPE, type);
-        values.put(COLUMN_BARCODE, barcode);
+        values.put(COLUMN_BARCODE, BarcodeUtils.normalize(barcode));
         db.update(TABLE_ITEMS, values, COLUMN_ID + " = ?", new String[]{String.valueOf(id)});
     }
 
@@ -1545,8 +1768,11 @@ public class databaseSystem extends SQLiteOpenHelper {
 
             if (billId != -1) {
                 if (items != null && !items.isEmpty()) {
+                    ContentValues soldCv = new ContentValues();
+                    soldCv.put(COLUMN_IS_SOLD, 1);
                     for (SelectedItem item : items) {
                         insertBillItemInternal(db, billId, item.getId());
+                        db.update(TABLE_ITEMS, soldCv, COLUMN_ID + " = ?", new String[]{String.valueOf(item.getId())});
                     }
                 }
 
@@ -2431,7 +2657,7 @@ public class databaseSystem extends SQLiteOpenHelper {
         return resultingBalance;
     }
 
-    // Custom Jewellery Orders & Advance Bookings
+    // Custom Jewelry Orders & Advance Bookings
     public long insertCustomOrder(long customerId, String customerName, String customerPhone, String customerVillage,
                                   String itemTitle, String metalType, String purity, double targetWeight,
                                   double lockedRate, double estimatedTotal, double advancePaid,
@@ -3329,7 +3555,7 @@ public class databaseSystem extends SQLiteOpenHelper {
                 cv.put(COLUMN_NAME, obj.optString(COLUMN_NAME));
                 cv.put(COLUMN_WEIGHT, obj.optDouble(COLUMN_WEIGHT, 0.0));
                 cv.put(COLUMN_TYPE, obj.optString(COLUMN_TYPE));
-                cv.put(COLUMN_BARCODE, obj.optString(COLUMN_BARCODE, ""));
+                cv.put(COLUMN_BARCODE, BarcodeUtils.normalize(obj.optString(COLUMN_BARCODE, "")));
                 cv.put(COLUMN_IS_SOLD, obj.optInt(COLUMN_IS_SOLD, 0));
                 restored = db.insert(TABLE_ITEMS, null, cv) != -1;
             } else if ("EXPENSE".equals(entityType)) {
